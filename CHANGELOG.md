@@ -4,11 +4,34 @@ All notable AgentFlight changes are documented here.
 
 ## Unreleased
 
+## [0.16.2] - 2026-12-23
+
+### Fixed
+
+- Fixed `.baseframe/agent-workflow.json` updates to write under `tools.agentflight`
+  with full `schemaVersion`, `taskId`, `intent`, `createdAt`, and `updatedAt`
+  metadata, fixed the printed `agentloopkit check-gates --baseframe-task-id`
+  command hint, and rejected unsafe paths in `validatePathList`.
+- Hardened `guard`, `handoff`, and `finish` merge-gate behavior: added optional
+  `--base <ref>` for PR commit-range diffs, failed exit codes on blocking
+  Baseframe readiness/signals and blocked review receipts, and emitted valid
+  JSON errors under `guard --once --format json` when no session exists.
+- Stopped read-only `status` and `guard` runs from overwriting
+  `agentflight-result.json` or wiping `artifacts`, preserved sibling artifact
+  entries, and eliminated duplicate `finish` events.
+- Fixed `**/` zero-directory glob matching, NUL-delimited `git status -z`
+  filename parsing, duplicate `stale-verification-proof` gaps, Review Passport
+  integrity hashing and `stableStringify` `undefined` handling, timeout stderr
+  preservation, `parseCommandLine` quoting/empty args, colliding session IDs,
+  and optional `config.verification.commands` handling.
+
 ### Docs
 
-- Maintenance notice; no functional changes.
-- Clarified how AgentFlight checks recorded review claims against proof and
-  complements session viewers, with a comparison table and product-direction FAQ.
+- Maintenance notice; clarified how AgentFlight checks recorded review claims
+  against proof and complements session viewers.
+- Added a static, zero-network "Using this at work?" README section and opt-out
+  post-run CLI hint (hidden in CI, via `BASEFRAME_NO_WORK_HINT=1`, via
+  `--no-work-hint`, and on JSON/report/resume runs).
 
 ## [0.16.1] - 2026-06-29
 
