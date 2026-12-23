@@ -3,8 +3,10 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createTempRepo } from "../helpers/temp.js";
 import {
+  buildAgentFlightResult,
   createAgentFlightResult,
   detectScopeDrift,
+  formatAgentLoopKitReconciliationCommand,
   matchVerificationGates,
   loadBaseframeIntegrationContext,
   updateBaseframeWorkflowManifest
@@ -107,6 +109,86 @@ describe("Baseframe integration contracts", () => {
         taskPath: "../outside/agentloopkit-task.json"
       })
     ).rejects.toThrow("Unsafe Baseframe path");
+  });
+
+  it("rejects unsafe traversal and absolute paths inside contract path lists", async () => {
+    const repoWithTraversal = await createBaseframeFixtureRepo({
+      task: {
+        scope: {
+          allowedPaths: ["../outside/**"],
+          reviewFirst: [],
+          excludedPaths: []
+        }
+      }
+    });
+    await expect(
+      loadBaseframeIntegrationContext({
+        repoRoot: repoWithTraversal,
+        taskPath: `.baseframe/evidence/${taskId}/agentloopkit-task.json`
+      })
+    ).rejects.toThrow("Unsafe Baseframe path in AgentLoopKit scope.allowedPaths");
+
+    const repoWithAbsolute = await createBaseframeFixtureRepo({
+      task: {
+        scope: {
+          allowedPaths: ["src/auth/**"],
+          reviewFirst: [],
+          excludedPaths: ["/etc/passwd"]
+        }
+      }
+    });
+    await expect(
+      loadBaseframeIntegrationContext({
+        repoRoot: repoWithAbsolute,
+        taskPath: `.baseframe/evidence/${taskId}/agentloopkit-task.json`
+      })
+    ).rejects.toThrow("Unsafe Baseframe path in AgentLoopKit scope.excludedPaths");
+  });
+
+  it("formats AgentLoopKit reconciliation commands with --baseframe-task-id", () => {
+    const command = formatAgentLoopKitReconciliationCommand(
+      taskId,
+      `.baseframe/evidence/${taskId}/agentflight-result.json`
+    );
+    expect(command).toContain(`--baseframe-task-id ${taskId}`);
+    expect(command).not.toContain(`--task ${taskId}`);
+    expect(command).toContain(
+      `--from-agentflight .baseframe/evidence/${taskId}/agentflight-result.json`
+    );
+  });
+
+  it("matches zero-directory **/ globs in scope drift detection", () => {
+    expect(
+      detectScopeDrift({
+        changedFiles: ["src/index.ts", "src/auth/reset.ts", ".env", "config/.env"],
+        allowedPaths: ["src/**/*.ts"],
+        excludedPaths: ["**/*.env"]
+      })
+    ).toEqual([
+      { path: ".env", reason: "inside-excluded-scope", severity: "blocking" },
+      { path: "config/.env", reason: "inside-excluded-scope", severity: "blocking" }
+    ]);
+  });
+
+  it("computes Baseframe result without writing to disk via buildAgentFlightResult", async () => {
+    const repoRoot = await createBaseframeFixtureRepo();
+    const context = await loadBaseframeIntegrationContext({
+      repoRoot,
+      taskPath: `.baseframe/evidence/${taskId}/agentloopkit-task.json`
+    });
+    const session = buildBaseframeSession(repoRoot, context);
+
+    const result = await buildAgentFlightResult({
+      repoRoot,
+      session,
+      changedFiles: ["src/auth/reset.ts"],
+      now: new Date("2026-06-26T11:00:00.000Z")
+    });
+
+    expect(result.kind).toBe("agentflight-result");
+    await expect(
+      readFile(join(repoRoot, ".baseframe", "evidence", taskId, "agentflight-result.json"), "utf8")
+    ).rejects.toThrow();
   });
 
   it("detects allowed, outside-scope, excluded, unclassified, and runtime-filtered paths deterministically", () => {
@@ -351,7 +433,7 @@ describe("Baseframe integration contracts", () => {
     );
   });
 
-  it("updates the workflow manifest while preserving other suite sections", async () => {
+  it("updates the workflow manifest under tools.agentflight while preserving other suite sections", async () => {
     const repoRoot = await createTempRepo();
     const manifestPath = join(repoRoot, ".baseframe", "agent-workflow.json");
     await mkdir(dirname(manifestPath), { recursive: true });
@@ -359,28 +441,108 @@ describe("Baseframe integration contracts", () => {
       manifestPath,
       `${JSON.stringify(
         {
-          projscan: { status: "completed", assessmentPath: ".baseframe/evidence/t/projscan.json" },
-          agentloopkit: { status: "active", taskPath: ".baseframe/evidence/t/task.json" }
+          schemaVersion: "1.0",
+          taskId,
+          intent: "Implement password reset",
+          createdAt: "2026-06-26T09:00:00.000Z",
+          updatedAt: "2026-06-26T09:10:00.000Z",
+          tools: {
+            projscan: {
+              status: "completed",
+              assessmentPath: `.baseframe/evidence/${taskId}/projscan-assessment.json`
+            },
+            agentloopkit: {
+              status: "active",
+              taskPath: `.baseframe/evidence/${taskId}/agentloopkit-task.json`
+            }
+          }
         },
         null,
         2
       )}\n`
     );
 
+    const updatedAt = new Date("2026-06-26T11:00:00.000Z");
     await updateBaseframeWorkflowManifest({
       repoRoot,
       taskId,
       resultPath: `.baseframe/evidence/${taskId}/agentflight-result.json`,
-      version: "0.13.0"
+      version: "0.16.1",
+      now: updatedAt
     });
 
     const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
-    expect(manifest.projscan.status).toBe("completed");
-    expect(manifest.agentloopkit.status).toBe("active");
-    expect(manifest.agentflight).toEqual({
-      status: "completed",
+    expect(manifest).toEqual({
+      schemaVersion: "1.0",
+      taskId,
+      intent: "Implement password reset",
+      createdAt: "2026-06-26T09:00:00.000Z",
+      updatedAt: "2026-06-26T11:00:00.000Z",
+      tools: {
+        projscan: {
+          status: "completed",
+          assessmentPath: `.baseframe/evidence/${taskId}/projscan-assessment.json`
+        },
+        agentloopkit: {
+          status: "active",
+          taskPath: `.baseframe/evidence/${taskId}/agentloopkit-task.json`
+        },
+        agentflight: {
+          status: "completed",
+          resultPath: `.baseframe/evidence/${taskId}/agentflight-result.json`,
+          version: "0.16.1"
+        }
+      }
+    });
+    expect(manifest.agentflight).toBeUndefined();
+  });
+
+  it("resets stale task fields in the workflow manifest when switching to a different taskId", async () => {
+    const repoRoot = await createTempRepo();
+    const manifestPath = join(repoRoot, ".baseframe", "agent-workflow.json");
+    await mkdir(dirname(manifestPath), { recursive: true });
+    await writeFile(
+      manifestPath,
+      `${JSON.stringify(
+        {
+          schemaVersion: "1.0",
+          taskId: "previous-task",
+          intent: "Old intent",
+          createdAt: "2026-06-01T00:00:00.000Z",
+          updatedAt: "2026-06-01T00:00:00.000Z",
+          tools: {
+            projscan: { status: "completed", assessmentPath: ".baseframe/evidence/old/p.json" }
+          }
+        },
+        null,
+        2
+      )}\n`
+    );
+
+    const now = new Date("2026-06-26T12:00:00.000Z");
+    await updateBaseframeWorkflowManifest({
+      repoRoot,
+      taskId,
       resultPath: `.baseframe/evidence/${taskId}/agentflight-result.json`,
-      version: "0.13.0"
+      version: "0.16.1",
+      intent: "Implement password reset",
+      now
+    });
+
+    const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+    expect(manifest).toEqual({
+      schemaVersion: "1.0",
+      taskId,
+      intent: "Implement password reset",
+      createdAt: "2026-06-26T12:00:00.000Z",
+      updatedAt: "2026-06-26T12:00:00.000Z",
+      tools: {
+        agentflight: {
+          status: "completed",
+          resultPath: `.baseframe/evidence/${taskId}/agentflight-result.json`,
+          version: "0.16.1"
+        }
+      }
     });
   });
 });

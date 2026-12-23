@@ -1311,7 +1311,12 @@ function addStaleProofGap(
   if (input.proofFreshness.state !== "stale") return;
   if (input.proofKinds.passed.size === 0) return;
 
-  const proofRequiredStaleFiles = staleProofRequiredFiles(input.proofFreshness);
+  const coveredStaleFiles = new Set(
+    gaps.filter((gap) => gap.id === "stale-verification-proof").flatMap((gap) => gap.relatedFiles)
+  );
+  const proofRequiredStaleFiles = staleProofRequiredFiles(input.proofFreshness).filter(
+    (file) => !coveredStaleFiles.has(file)
+  );
   if (proofRequiredStaleFiles.length === 0) return;
 
   const gap: ProofGap = {

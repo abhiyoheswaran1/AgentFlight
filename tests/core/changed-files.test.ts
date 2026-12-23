@@ -112,6 +112,25 @@ describe("changed-file filtering", () => {
     ).toEqual(["src/auth/session.ts", "README.md"]);
   });
 
+  it("matches zero-directory **/ glob segments in ignore patterns", () => {
+    expect(
+      filterChangedFiles(
+        [
+          "src/index.ts",
+          "src/nested/module.ts",
+          ".env",
+          "config/.env",
+          "secret/token.txt",
+          "packages/api/secret/token.txt",
+          "README.md"
+        ],
+        {
+          ignore: ["src/**/*.ts", "**/*.env", "**/secret/**"]
+        }
+      )
+    ).toEqual(["README.md"]);
+  });
+
   it("ignores a malformed ignore list value without crashing", () => {
     expect(
       filterChangedFiles([".projscan-memory/memory.json", "src/auth/session.ts"], {

@@ -240,7 +240,7 @@ async function resolveCommandSets(options: VerifyCommandOptions): Promise<Comman
     return resolveProfileCommandSets(config?.verification, profile.name);
   }
 
-  return resolveConfiguredCommandSets(options.repoRoot, config?.verification.commands);
+  return resolveConfiguredCommandSets(options.repoRoot, config?.verification?.commands);
 }
 
 function hasExplicitCommandArgs(options: VerifyCommandOptions): options is VerifyCommandOptions & {
@@ -260,7 +260,7 @@ async function resolveConfiguredCommandSets(
   repoRoot: string,
   commands: string[] | undefined
 ): Promise<CommandSetResolution> {
-  const commandSets = parseConfiguredCommands(commands ?? []);
+  const commandSets = parseConfiguredCommands(Array.isArray(commands) ? commands : []);
   if (commandSets.length > 0) return { commandSets };
 
   return {

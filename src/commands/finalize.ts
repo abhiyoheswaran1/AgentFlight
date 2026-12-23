@@ -16,6 +16,13 @@ export interface FinalizeCommandOptions {
   taskId?: string | undefined;
   changedFiles?: string[] | undefined;
   now?: Date | undefined;
+  existingArtifacts?:
+    | {
+        reportPath: string;
+        replayPath: string;
+        sessionResumePath: string;
+      }
+    | undefined;
 }
 
 export interface FinalizeCommandResult {
@@ -40,21 +47,33 @@ export async function runFinalizeCommand(
   }
 
   const now = options.now ?? new Date();
-  const report = await runReportCommand({
-    repoRoot: options.repoRoot,
-    changedFiles: options.changedFiles,
-    now
-  });
-  const replay = await runReplayCommand({
-    repoRoot: options.repoRoot,
-    changedFiles: options.changedFiles,
-    now
-  });
-  const resume = await runResumeCommand({
-    repoRoot: options.repoRoot,
-    changedFiles: options.changedFiles,
-    now
-  });
+  let reportPath: string;
+  let replayPath: string;
+  let sessionResumePath: string;
+  if (options.existingArtifacts) {
+    reportPath = options.existingArtifacts.reportPath;
+    replayPath = options.existingArtifacts.replayPath;
+    sessionResumePath = options.existingArtifacts.sessionResumePath;
+  } else {
+    const report = await runReportCommand({
+      repoRoot: options.repoRoot,
+      changedFiles: options.changedFiles,
+      now
+    });
+    const replay = await runReplayCommand({
+      repoRoot: options.repoRoot,
+      changedFiles: options.changedFiles,
+      now
+    });
+    const resume = await runResumeCommand({
+      repoRoot: options.repoRoot,
+      changedFiles: options.changedFiles,
+      now
+    });
+    reportPath = report.reportPath;
+    replayPath = replay.replayPath;
+    sessionResumePath = resume.sessionResumePath;
+  }
   const session = await readCurrentSession(options.repoRoot);
   const relativeResultPath = baseframeResultRelativePath(context.taskId);
   const result = await refreshBaseframeResultIfPresent({
@@ -63,9 +82,9 @@ export async function runFinalizeCommand(
     changedFiles: options.changedFiles,
     now,
     artifacts: [
-      { kind: "report", path: formatRepoRelativePath(options.repoRoot, report.reportPath) },
-      { kind: "replay", path: formatRepoRelativePath(options.repoRoot, replay.replayPath) },
-      { kind: "resume", path: formatRepoRelativePath(options.repoRoot, resume.sessionResumePath) }
+      { kind: "report", path: formatRepoRelativePath(options.repoRoot, reportPath) },
+      { kind: "replay", path: formatRepoRelativePath(options.repoRoot, replayPath) },
+      { kind: "resume", path: formatRepoRelativePath(options.repoRoot, sessionResumePath) }
     ]
   });
   if (!result) {
@@ -76,7 +95,9 @@ export async function runFinalizeCommand(
     repoRoot: options.repoRoot,
     taskId: context.taskId,
     resultPath: relativeResultPath,
-    version: result.producer.version
+    version: result.producer.version,
+    intent: session.task.title,
+    now
   });
   await appendSessionEvent(options.repoRoot, session, {
     type: "baseframe_result_generated",

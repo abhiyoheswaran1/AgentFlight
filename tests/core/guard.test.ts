@@ -240,6 +240,47 @@ describe("AgentFlight Guard core", () => {
       })
     ]);
   });
+
+  it("emits guard signals for blocked and needs_changes review receipts", () => {
+    const blockedSummary = createAgentFlightGuardSummary({
+      generatedAt: new Date("2026-06-28T12:00:00.000Z"),
+      task: { title: "Docs polish" },
+      changedFiles: ["README.md"],
+      verification: {
+        passed: 1,
+        failed: 0,
+        unresolvedFailed: 0,
+        resolvedFailed: 0
+      },
+      review: {
+        ...readyReview(),
+        trustDelta: {
+          summary: "Trust changed because review acceptance is blocked.",
+          items: [
+            {
+              kind: "review_receipt",
+              severity: "blocking",
+              message: "Local review recorded a blocker.",
+              relatedFiles: ["README.md"],
+              relatedProofGapIds: []
+            }
+          ]
+        }
+      },
+      baseframe: null,
+      nextAction: "Resolve the blocker before trusting this handoff."
+    });
+
+    expect(blockedSummary.signals).toContainEqual(
+      expect.objectContaining({
+        id: "review-receipt-review_receipt",
+        severity: "blocking",
+        source: "agentflight",
+        category: "review-receipt",
+        message: "Local review recorded a blocker."
+      })
+    );
+  });
 });
 
 function readyReview() {

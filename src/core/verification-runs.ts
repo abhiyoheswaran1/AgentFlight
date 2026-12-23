@@ -5,6 +5,7 @@ interface CommandParseState {
   current: string;
   quote: "'" | '"' | null;
   escaping: boolean;
+  hasToken: boolean;
 }
 
 export function parseCommandLine(command: string): string[] {
@@ -12,7 +13,8 @@ export function parseCommandLine(command: string): string[] {
     args: [],
     current: "",
     quote: null,
-    escaping: false
+    escaping: false,
+    hasToken: false
   };
 
   for (const char of command) {
@@ -62,24 +64,35 @@ function formatCommandArg(arg: string): string {
 
 function consumeCommandChar(state: CommandParseState, char: string): void {
   if (consumeEscapedChar(state, char)) return;
+  if (state.quote === "'") {
+    if (char === "'") {
+      state.quote = null;
+    } else {
+      state.current += char;
+    }
+    return;
+  }
   if (beginEscape(state, char)) return;
   if (consumeQuotedChar(state, char)) return;
   if (beginQuote(state, char)) return;
   if (consumeWhitespace(state, char)) return;
 
   state.current += char;
+  state.hasToken = true;
 }
 
 function consumeEscapedChar(state: CommandParseState, char: string): boolean {
   if (!state.escaping) return false;
   state.current += char;
   state.escaping = false;
+  state.hasToken = true;
   return true;
 }
 
 function beginEscape(state: CommandParseState, char: string): boolean {
   if (char !== "\\") return false;
   state.escaping = true;
+  state.hasToken = true;
   return true;
 }
 
@@ -96,6 +109,7 @@ function consumeQuotedChar(state: CommandParseState, char: string): boolean {
 function beginQuote(state: CommandParseState, char: string): boolean {
   if (char !== "'" && char !== '"') return false;
   state.quote = char;
+  state.hasToken = true;
   return true;
 }
 
@@ -111,7 +125,8 @@ function finishCommandParse(state: CommandParseState): void {
 }
 
 function pushCurrentArg(state: CommandParseState): void {
-  if (state.current.length === 0) return;
+  if (!state.hasToken) return;
   state.args.push(state.current);
   state.current = "";
+  state.hasToken = false;
 }

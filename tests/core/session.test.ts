@@ -496,4 +496,39 @@ describe("session records", () => {
 
     expect(history.sessions[0]?.latestReview).toBeUndefined();
   });
+
+  it("disambiguates colliding session IDs instead of skipping writes or desyncing current session", async () => {
+    const repoRoot = await createTempRepo();
+    await initAgentFlight({ repoRoot, now: new Date("2026-06-13T12:00:00.000Z") });
+    const sameNow = new Date("2026-06-13T12:34:56.000Z");
+    const common = {
+      repoRoot,
+      task: "Same second task",
+      now: sameNow,
+      git: { branch: "main", commit: "abc123", dirty: false, changedFiles: [] },
+      packageManager: "npm",
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    };
+
+    const first = await startSession(common);
+    const second = await startSession(common);
+    const third = await startSession(common);
+
+    expect(first.session.id).toBe("af-20260613-123456-same-second-task");
+    expect(second.session.id).toBe("af-20260613-123456-same-second-task-2");
+    expect(third.session.id).toBe("af-20260613-123456-same-second-task-3");
+
+    const current = JSON.parse(
+      await readFile(join(repoRoot, ".agentflight", "current", "session.json"), "utf8")
+    );
+    expect(current.id).toBe(third.session.id);
+
+    for (const started of [first, second, third]) {
+      const persisted = JSON.parse(await readFile(started.sessionPath, "utf8"));
+      expect(persisted.id).toBe(started.session.id);
+    }
+  });
 });

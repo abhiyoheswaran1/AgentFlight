@@ -87,7 +87,7 @@ function normalizeIgnorePattern(pattern: string): string | null {
 }
 
 function matchesIgnorePattern(file: string, pattern: string): boolean {
-  if (pattern.endsWith("/**")) {
+  if (pattern.endsWith("/**") && !pattern.slice(0, -3).includes("*")) {
     const prefix = pattern.slice(0, -2);
     return file === prefix.slice(0, -1) || file.startsWith(prefix);
   }
@@ -110,8 +110,13 @@ function globToRegExp(pattern: string): RegExp {
     if (char === "*") {
       const next = pattern[index + 1];
       if (next === "*") {
-        source += ".*";
-        index += 1;
+        if (pattern[index + 2] === "/") {
+          source += "(?:.*/)?";
+          index += 2;
+        } else {
+          source += ".*";
+          index += 1;
+        }
       } else {
         source += "[^/]*";
       }

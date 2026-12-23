@@ -40,6 +40,17 @@ describe("verification command detection", () => {
     ]);
   });
 
+  it("preserves backslashes in single quotes and empty quoted arguments in parseCommandLine", () => {
+    expect(parseCommandLine("echo 'a\\b\\n'")).toEqual(["echo", "a\\b\\n"]);
+    expect(parseCommandLine('node -e "" \'\' --prefix=""')).toEqual([
+      "node",
+      "-e",
+      "",
+      "",
+      "--prefix="
+    ]);
+  });
+
   it("captures stdout, stderr, timing, and passed status for a successful command", async () => {
     const repoRoot = await createTempRepo();
     const session = testSession(repoRoot);

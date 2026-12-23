@@ -21,13 +21,14 @@ export interface GuardCommandOptions {
   intervalMs?: number | undefined;
   clear?: boolean | undefined;
   changedFiles?: string[] | undefined;
+  baseRef?: string | undefined;
   now?: Date | undefined;
 }
 
 export interface GuardCommandResult {
   output: string;
   exitCode: number;
-  summary: AgentFlightGuardSummary;
+  summary?: AgentFlightGuardSummary | undefined;
 }
 
 type GuardFormat = "text" | "json";
@@ -66,11 +67,33 @@ async function runGuardOnce(
   options: GuardCommandOptions & { format: GuardFormat }
 ): Promise<GuardCommandResult> {
   const now = options.now ?? new Date();
-  const status = await readGuardStatus({
-    repoRoot: options.repoRoot,
-    changedFiles: options.changedFiles,
-    now
-  });
+  let status: GuardStatusJson;
+  try {
+    status = await readGuardStatus({
+      repoRoot: options.repoRoot,
+      changedFiles: options.changedFiles,
+      baseRef: options.baseRef,
+      now
+    });
+  } catch (error) {
+    if (options.format === "json") {
+      return {
+        output: `${JSON.stringify(
+          {
+            schemaVersion: "1.0",
+            kind: "agentflight-guard-error",
+            generatedAt: now.toISOString(),
+            error: error instanceof Error ? error.message : String(error),
+            localOnly: true
+          },
+          null,
+          2
+        )}\n`,
+        exitCode: 1
+      };
+    }
+    throw error;
+  }
   const summary = createAgentFlightGuardSummary({
     generatedAt: now,
     task: status.task,
@@ -101,8 +124,16 @@ async function runGuardWatch(
 ): Promise<GuardCommandResult> {
   const intervalMs = normalizeIntervalMs(options.intervalMs);
   let stopped = false;
+  let sleepTimer: ReturnType<typeof setTimeout> | undefined;
+  let resolveSleep: (() => void) | undefined;
   const stop = () => {
     stopped = true;
+    if (sleepTimer !== undefined) {
+      clearTimeout(sleepTimer);
+      sleepTimer = undefined;
+    }
+    resolveSleep?.();
+    resolveSleep = undefined;
   };
   process.once("SIGINT", stop);
 
@@ -113,17 +144,32 @@ async function runGuardWatch(
         process.stdout.write("\x1Bc");
       }
       process.stdout.write(latest.output);
-      await sleep(intervalMs);
+      await new Promise<void>((resolve) => {
+        if (stopped) {
+          resolve();
+          return;
+        }
+        resolveSleep = resolve;
+        sleepTimer = setTimeout(() => {
+          sleepTimer = undefined;
+          resolveSleep = undefined;
+          resolve();
+        }, intervalMs);
+      });
       if (!stopped) {
         latest = await runGuardOnce(watchOnceOptions(options));
       }
     }
   } finally {
+    if (sleepTimer !== undefined) {
+      clearTimeout(sleepTimer);
+      sleepTimer = undefined;
+    }
     process.removeListener("SIGINT", stop);
   }
 
   return {
-    output: "AgentFlight guard stopped.\n",
+    output: options.format === "json" ? "" : "AgentFlight guard stopped.\n",
     exitCode: latest.exitCode,
     summary: latest.summary
   };
@@ -138,18 +184,21 @@ function watchOnceOptions(
     format: options.format,
     intervalMs: options.intervalMs,
     clear: options.clear,
-    changedFiles: options.changedFiles
+    changedFiles: options.changedFiles,
+    baseRef: options.baseRef
   };
 }
 
 async function readGuardStatus(input: {
   repoRoot: string;
   changedFiles?: string[] | undefined;
+  baseRef?: string | undefined;
   now: Date;
 }): Promise<GuardStatusJson> {
   const status = await runStatusCommand({
     repoRoot: input.repoRoot,
     changedFiles: input.changedFiles,
+    baseRef: input.baseRef,
     now: input.now,
     format: "json"
   });
@@ -183,6 +232,12 @@ function normalizeIntervalMs(intervalMs: number | undefined): number {
 }
 
 function guardExitCode(summary: AgentFlightGuardSummary): number {
+  if (summary.baseframe && summary.baseframe.readiness !== "ready_for_review") {
+    return 1;
+  }
+  if (summary.signals.some((signal) => signal.severity === "blocking")) {
+    return 1;
+  }
   if (
     summary.readiness.state === "ready_for_review" ||
     summary.readiness.state === "clean_worktree"
@@ -190,8 +245,4 @@ function guardExitCode(summary: AgentFlightGuardSummary): number {
     return 0;
   }
   return 1;
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }

@@ -414,6 +414,24 @@ describe("verify command", () => {
     expect(stdoutByCommand["first-check"]).toBe("first-check stdout\n");
     expect(stdoutByCommand["second-check"]).toBe("second-check stdout\n");
   });
+
+  it("handles a config file missing the verification section without crashing", async () => {
+    const repoRoot = await startedRepo();
+    const configPath = join(repoRoot, ".agentflight", "config.json");
+    const config = JSON.parse(await readFile(configPath, "utf8")) as Record<string, unknown>;
+    delete config.verification;
+    await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
+
+    const result = await runVerifyCommand({
+      repoRoot,
+      now: () => new Date("2026-06-13T12:00:00.000Z")
+    });
+
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain(
+      "No verification command was provided and no commands are configured"
+    );
+  });
 });
 
 async function startedRepo(

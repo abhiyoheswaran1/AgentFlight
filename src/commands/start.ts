@@ -63,7 +63,9 @@ export async function runStartCommand(options: StartCommandOptions): Promise<Sta
   const config = await loadConfig(options.repoRoot);
   const packageJson = await readPackageJson(options.repoRoot);
   const verificationCommands = detectVerificationCommands(packageJson);
-  const configuredVerificationCommands = config?.verification.commands ?? [];
+  const configuredVerificationCommands = Array.isArray(config?.verification?.commands)
+    ? config.verification.commands
+    : [];
   const baseframeVerificationCommands =
     baseframe?.context.requiredVerification
       .filter((gate) => gate.required)

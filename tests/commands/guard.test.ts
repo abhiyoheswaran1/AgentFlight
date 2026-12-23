@@ -7,6 +7,8 @@ import { runInitCommand } from "../../src/commands/init.js";
 import { runStartCommand } from "../../src/commands/start.js";
 import { runVerifyCommand } from "../../src/commands/verify.js";
 import { runCommand } from "../../src/core/process.js";
+import { appendReviewReceipt } from "../../src/core/session.js";
+import { readCurrentSession } from "../../src/commands/status.js";
 import { createTempRepo } from "../helpers/temp.js";
 
 const taskId = "auth-password-reset-20260626-01";
@@ -117,6 +119,165 @@ describe("guard command", () => {
     expect(createCli().helpInformation()).toContain(
       "guard [options]                Watch local trust state while an agent works."
     );
+  });
+
+  it("exits 1 when Baseframe readiness is not ready_for_review even on docs-only changes", async () => {
+    const repoRoot = await createStartedBaseframeRepo();
+    const guard = await runGuardCommand({
+      repoRoot,
+      once: true,
+      format: "json",
+      changedFiles: ["docs/password-reset.md"],
+      now: new Date("2026-06-28T12:20:00.000Z")
+    });
+
+    const parsed = JSON.parse(guard.output);
+    expect(parsed.readiness.state).toBe("ready_for_review");
+    expect(parsed.baseframe.readiness).not.toBe("ready_for_review");
+    expect(guard.exitCode).toBe(1);
+    await expect(
+      readFile(join(repoRoot, ".baseframe", "evidence", taskId, "agentflight-result.json"), "utf8")
+    ).rejects.toThrow();
+  });
+
+  it("exits 1 when a blocked review receipt produces a blocking signal", async () => {
+    const repoRoot = await createStartedRepo("Docs polish");
+    const session = await readCurrentSession(repoRoot);
+    await appendReviewReceipt(repoRoot, session, {
+      decision: "blocked",
+      recordedAt: new Date("2026-06-28T12:15:00.000Z"),
+      summary: "Reviewer recorded a blocker.",
+      snapshot: {
+        branch: "main",
+        gitCommit: "abc123",
+        changedFiles: ["README.md"],
+        readinessState: "ready_for_review",
+        verificationPassed: 0,
+        verificationFailed: 0
+      }
+    });
+
+    const guard = await runGuardCommand({
+      repoRoot,
+      once: true,
+      format: "json",
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-28T12:20:00.000Z")
+    });
+
+    const parsed = JSON.parse(guard.output);
+    expect(guard.exitCode).toBe(1);
+    expect(parsed.signals).toContainEqual(
+      expect.objectContaining({
+        category: "review-receipt",
+        severity: "blocking"
+      })
+    );
+  });
+
+  it("outputs a valid JSON error payload and exits 1 when no session exists under --format json", async () => {
+    const repoRoot = await createTempRepo();
+    const guard = await runGuardCommand({
+      repoRoot,
+      once: true,
+      format: "json",
+      now: new Date("2026-06-28T12:20:00.000Z")
+    });
+
+    expect(guard.exitCode).toBe(1);
+    const parsed = JSON.parse(guard.output);
+    expect(parsed).toMatchObject({
+      schemaVersion: "1.0",
+      kind: "agentflight-guard-error",
+      localOnly: true
+    });
+    expect(parsed.error).toContain("No active AgentFlight session");
+  });
+
+  it("detects committed branch changes when --base is provided in a clean worktree", async () => {
+    const repoRoot = await createTempRepo();
+    await mkdir(join(repoRoot, "src", "auth"), { recursive: true });
+    await writeFile(join(repoRoot, "README.md"), "base\n");
+    await runInitCommand({
+      repoRoot,
+      now: new Date("2026-06-28T12:00:00.000Z"),
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+    await initializeGitRepo(repoRoot);
+    await runGit(repoRoot, ["branch", "-M", "main"]);
+    await runGit(repoRoot, ["checkout", "-b", "feature/auth-gate"]);
+    await writeFile(join(repoRoot, "src", "auth", "reset.ts"), "export const reset = true;\n");
+    await runGit(repoRoot, ["add", "src/auth/reset.ts"]);
+    await runGit(repoRoot, ["commit", "-m", "Add auth change"]);
+
+    await runStartCommand({
+      repoRoot,
+      task: "PR gate check",
+      now: new Date("2026-06-28T12:05:00.000Z"),
+      packageManager: "npm",
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+
+    const cleanGuard = await runGuardCommand({
+      repoRoot,
+      once: true,
+      format: "json",
+      now: new Date("2026-06-28T12:10:00.000Z")
+    });
+    expect(cleanGuard.exitCode).toBe(0);
+    expect(JSON.parse(cleanGuard.output).readiness.state).toBe("clean_worktree");
+
+    const baseGuard = await runGuardCommand({
+      repoRoot,
+      once: true,
+      format: "json",
+      baseRef: "main",
+      now: new Date("2026-06-28T12:10:00.000Z")
+    });
+    expect(baseGuard.exitCode).toBe(1);
+    const parsedBase = JSON.parse(baseGuard.output);
+    expect(parsedBase.changedFiles.paths).toEqual(["src/auth/reset.ts"]);
+    expect(parsedBase.readiness.state).toBe("needs_verification");
+  });
+
+  it("cancels watch sleep timer on SIGINT and emits no plain text under --format json", async () => {
+    const repoRoot = await createStartedRepo("Watch JSON");
+    const writes: string[] = [];
+    const originalWrite = process.stdout.write.bind(process.stdout);
+    process.stdout.write = ((chunk: string | Uint8Array) => {
+      writes.push(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"));
+      return true;
+    }) as typeof process.stdout.write;
+
+    const startedAt = Date.now();
+    try {
+      const watchPromise = runGuardCommand({
+        repoRoot,
+        once: false,
+        format: "json",
+        intervalMs: 30_000,
+        changedFiles: ["README.md"]
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      process.emit("SIGINT");
+      const result = await watchPromise;
+      const elapsedMs = Date.now() - startedAt;
+
+      expect(elapsedMs).toBeLessThan(5_000);
+      expect(result.output).toBe("");
+      expect(result.exitCode).toBe(0);
+      expect(writes.length).toBeGreaterThanOrEqual(1);
+      expect(() => JSON.parse(writes[0]!)).not.toThrow();
+      expect(writes.join("")).not.toContain("AgentFlight guard stopped.");
+    } finally {
+      process.stdout.write = originalWrite;
+    }
   });
 });
 

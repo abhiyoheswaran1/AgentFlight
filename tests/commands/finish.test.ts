@@ -103,10 +103,36 @@ describe("finish command", () => {
     const manifest = JSON.parse(
       await readFile(join(repoRoot, ".baseframe", "agent-workflow.json"), "utf8")
     );
-    expect(manifest.agentflight).toMatchObject({
+    expect(manifest.schemaVersion).toBe("1.0");
+    expect(manifest.taskId).toBe(taskId);
+    expect(manifest.tools.agentflight).toMatchObject({
       status: "completed",
       resultPath: `.baseframe/evidence/${taskId}/agentflight-result.json`
     });
+    expect(manifest.agentflight).toBeUndefined();
+
+    const session = JSON.parse(
+      await readFile(join(repoRoot, ".agentflight", "current", "session.json"), "utf8")
+    ) as { events: Array<{ type: string }> };
+    expect(session.events.filter((event) => event.type === "report_generated")).toHaveLength(1);
+    expect(session.events.filter((event) => event.type === "replay_generated")).toHaveLength(1);
+    expect(session.events.filter((event) => event.type === "resume_generated")).toHaveLength(1);
+    expect(
+      session.events.filter((event) => event.type === "baseframe_result_generated")
+    ).toHaveLength(1);
+  });
+
+  it("exits 1 when Baseframe readiness is not ready_for_review even for docs-only changes", async () => {
+    const repoRoot = await createStartedBaseframeRepo();
+
+    const finish = await runFinishCommand({
+      repoRoot,
+      changedFiles: ["docs/password-reset.md"],
+      now: new Date("2026-06-27T21:30:00.000Z"),
+      producerVersion: "0.16.1"
+    });
+
+    expect(finish.exitCode).toBe(1);
   });
 
   it("keeps generated Baseframe output out of scope drift during finish", async () => {

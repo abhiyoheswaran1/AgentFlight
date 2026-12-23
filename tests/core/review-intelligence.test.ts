@@ -1399,7 +1399,12 @@ describe("review intelligence", () => {
       })
     });
 
-    expect(review.proofGaps.filter((gap) => gap.id === "stale-verification-proof")).toHaveLength(3);
+    expect(review.proofGaps.filter((gap) => gap.id === "stale-verification-proof")).toHaveLength(2);
+    expect(
+      review.proofGaps
+        .filter((gap) => gap.id === "stale-verification-proof")
+        .map((gap) => gap.relatedFiles)
+    ).toEqual([["src/auth/session.ts"], ["src/core/output.ts"]]);
     expect(
       review.trustDelta?.items.find((item) => item.kind === "stale_proof")?.relatedFiles
     ).toEqual(["src/auth/session.ts", "src/core/output.ts"]);
