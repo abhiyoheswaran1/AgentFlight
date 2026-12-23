@@ -696,6 +696,10 @@ npm run verify
 
 Keep changes scoped, local-first, and honest about proof. Do not claim tests passed unless the commands ran and passed.
 
+## Using this at work?
+
+If you use AgentFlight across a team at work, see [baseframelabs.com/team](https://www.baseframelabs.com/team).
+
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE).
