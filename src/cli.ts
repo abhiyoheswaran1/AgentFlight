@@ -4,6 +4,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Command } from "commander";
 import { getRepositoryRoot } from "./core/git.js";
+import { shouldShowWorkHint, stripNoWorkHintArg, WORK_HINT_LINE } from "./core/work-hint.js";
 import { runDoctorCommand } from "./commands/doctor.js";
 import { runFinalizeCommand } from "./commands/finalize.js";
 import { runFinishCommand } from "./commands/finish.js";
@@ -32,19 +33,42 @@ export type {
   ReviewPassportV1
 } from "./types/index.js";
 
-export function createCli(): Command {
+export interface CreateCliOptions {
+  argv?: readonly string[] | undefined;
+  env?: NodeJS.ProcessEnv | undefined;
+  workHintDisabled?: boolean | undefined;
+}
+
+export function createCli(cliOptions: CreateCliOptions = {}): Command {
   const program = new Command();
 
   program
     .name("agentflight")
     .description("Local-first review layer for coding agent sessions.")
-    .version(readPackageVersion());
+    .version(readPackageVersion())
+    .option("--no-work-hint", "hide the work hint line");
+
+  const emitResult = (
+    promise: Promise<{ output: string; exitCode?: number }>,
+    context: { commandName: string; format?: string | undefined }
+  ) =>
+    printResult(promise, {
+      commandName: context.commandName,
+      format: context.format,
+      argv: cliOptions.argv ?? process.argv.slice(2),
+      env: cliOptions.env ?? process.env,
+      workHintDisabled:
+        cliOptions.workHintDisabled === true ||
+        program.opts<{ workHint?: boolean }>().workHint === false
+    });
 
   program
     .command("init")
     .description("Initialise AgentFlight in this repository.")
     .action(async () => {
-      await printResult(runInitCommand({ repoRoot: await getRepositoryRoot(process.cwd()) }));
+      await emitResult(runInitCommand({ repoRoot: await getRepositoryRoot(process.cwd()) }), {
+        commandName: "init"
+      });
     });
 
   program
@@ -63,7 +87,7 @@ export function createCli(): Command {
         fromProjscan?: string;
         yes?: boolean;
       }) => {
-        await printResult(
+        await emitResult(
           runStartCommand({
             repoRoot: await getRepositoryRoot(process.cwd()),
             task: options.task,
@@ -71,7 +95,8 @@ export function createCli(): Command {
             fromTask: options.fromTask,
             fromProjscan: options.fromProjscan,
             yes: options.yes
-          })
+          }),
+          { commandName: "start" }
         );
       }
     );
@@ -82,12 +107,13 @@ export function createCli(): Command {
     .option("--format <format>", "status output format: text or json", "text")
     .option("--base <ref>", "include committed changes since base git ref (e.g. origin/main)")
     .action(async (options: { format?: string; base?: string }) => {
-      await printResult(
+      await emitResult(
         runStatusCommand({
           repoRoot: await getRepositoryRoot(process.cwd()),
           format: options.format,
           baseRef: options.base
-        })
+        }),
+        { commandName: "status", format: options.format }
       );
     });
 
@@ -107,7 +133,7 @@ export function createCli(): Command {
         base?: string;
         clear?: boolean;
       }) => {
-        await printResult(
+        await emitResult(
           runGuardCommand({
             repoRoot: await getRepositoryRoot(process.cwd()),
             once: options.once,
@@ -115,7 +141,8 @@ export function createCli(): Command {
             intervalMs: options.interval === undefined ? undefined : Number(options.interval),
             baseRef: options.base,
             clear: options.clear
-          })
+          }),
+          { commandName: "guard", format: options.format }
         );
       }
     );
@@ -128,13 +155,14 @@ export function createCli(): Command {
     .allowExcessArguments(true)
     .argument("[command...]", "verification command to run after --")
     .action(async (commandArgs: string[], options: { profile?: string }) => {
-      await printResult(
+      await emitResult(
         runVerifyCommand({
           repoRoot: await getRepositoryRoot(process.cwd()),
           commandArgs,
           profile: options.profile,
           onHeartbeat: (message) => console.log(message)
-        })
+        }),
+        { commandName: "verify" }
       );
     });
 
@@ -143,11 +171,12 @@ export function createCli(): Command {
     .description("Record a timeline snapshot for the current session.")
     .option("--note <note>", "short snapshot note")
     .action(async (options: { note?: string }) => {
-      await printResult(
+      await emitResult(
         runSnapshotCommand({
           repoRoot: await getRepositoryRoot(process.cwd()),
           note: options.note
-        })
+        }),
+        { commandName: "snapshot" }
       );
     });
 
@@ -156,8 +185,9 @@ export function createCli(): Command {
     .description("Generate a Markdown proof report for the current session.")
     .option("--mode <mode>", "Markdown report mode: full, compact, or pr-comment", "full")
     .action(async (options: { mode?: string }) => {
-      await printResult(
-        runReportCommand({ repoRoot: await getRepositoryRoot(process.cwd()), mode: options.mode })
+      await emitResult(
+        runReportCommand({ repoRoot: await getRepositoryRoot(process.cwd()), mode: options.mode }),
+        { commandName: "report" }
       );
     });
 
@@ -165,14 +195,18 @@ export function createCli(): Command {
     .command("replay")
     .description("Generate a local HTML replay of the current session.")
     .action(async () => {
-      await printResult(runReplayCommand({ repoRoot: await getRepositoryRoot(process.cwd()) }));
+      await emitResult(runReplayCommand({ repoRoot: await getRepositoryRoot(process.cwd()) }), {
+        commandName: "replay"
+      });
     });
 
   program
     .command("resume")
     .description("Generate a prompt to continue the current session safely.")
     .action(async () => {
-      await printResult(runResumeCommand({ repoRoot: await getRepositoryRoot(process.cwd()) }));
+      await emitResult(runResumeCommand({ repoRoot: await getRepositoryRoot(process.cwd()) }), {
+        commandName: "resume"
+      });
     });
 
   program
@@ -180,11 +214,12 @@ export function createCli(): Command {
     .description("Write the Baseframe AgentFlight result artifact for AgentLoopKit.")
     .option("--task-id <taskId>", "Baseframe task ID")
     .action(async (options: { taskId?: string }) => {
-      await printResult(
+      await emitResult(
         runFinalizeCommand({
           repoRoot: await getRepositoryRoot(process.cwd()),
           taskId: options.taskId
-        })
+        }),
+        { commandName: "finalize" }
       );
     });
 
@@ -192,7 +227,9 @@ export function createCli(): Command {
     .command("finish")
     .description("Generate the local Review Passport and end-of-session review packet.")
     .action(async () => {
-      await printResult(runFinishCommand({ repoRoot: await getRepositoryRoot(process.cwd()) }));
+      await emitResult(runFinishCommand({ repoRoot: await getRepositoryRoot(process.cwd()) }), {
+        commandName: "finish"
+      });
     });
 
   program
@@ -200,11 +237,12 @@ export function createCli(): Command {
     .description("Generate a local review handoff for the current session.")
     .option("--accept", "record a local accepted review receipt for the generated handoff")
     .action(async (options: { accept?: boolean }) => {
-      await printResult(
+      await emitResult(
         runHandoffCommand({
           repoRoot: await getRepositoryRoot(process.cwd()),
           accept: options.accept
-        })
+        }),
+        { commandName: "handoff" }
       );
     });
 
@@ -218,13 +256,14 @@ export function createCli(): Command {
       "filter sessions by state: ready, blocked, needs_verification, unknown, current"
     )
     .action(async (options: { limit?: string; task?: string; state?: string }) => {
-      await printResult(
+      await emitResult(
         runHistoryCommand({
           repoRoot: await getRepositoryRoot(process.cwd()),
           limit: options.limit === undefined ? undefined : Number(options.limit),
           task: options.task,
           state: options.state
-        })
+        }),
+        { commandName: "history" }
       );
     });
 
@@ -232,7 +271,9 @@ export function createCli(): Command {
     .command("doctor")
     .description("Check whether AgentFlight is correctly configured.")
     .action(async () => {
-      await printResult(runDoctorCommand({ repoRoot: await getRepositoryRoot(process.cwd()) }));
+      await emitResult(runDoctorCommand({ repoRoot: await getRepositoryRoot(process.cwd()) }), {
+        commandName: "doctor"
+      });
     });
 
   for (const commandName of ["upgrade", "license", "login"]) {
@@ -247,19 +288,55 @@ export function createCli(): Command {
   return program;
 }
 
-async function printResult(promise: Promise<{ output: string; exitCode?: number }>): Promise<void> {
+async function printResult(
+  promise: Promise<{ output: string; exitCode?: number }>,
+  options?: {
+    commandName?: string | undefined;
+    format?: string | undefined;
+    argv?: readonly string[] | undefined;
+    env?: NodeJS.ProcessEnv | undefined;
+    workHintDisabled?: boolean | undefined;
+  }
+): Promise<void> {
   try {
     const result = await promise;
     if (result.output.length > 0) {
       console.log(result.output.trimEnd());
     }
+    const exitCode = result.exitCode ?? 0;
     if (result.exitCode !== undefined) {
       process.exitCode = result.exitCode;
+    }
+    if (
+      shouldShowWorkHint({
+        argv: options?.argv ?? process.argv.slice(2),
+        env: options?.env ?? process.env,
+        commandName: options?.commandName,
+        format: options?.format,
+        exitCode,
+        noWorkHint: options?.workHintDisabled
+      })
+    ) {
+      console.log(result.output.length > 0 ? `\n${WORK_HINT_LINE}` : WORK_HINT_LINE);
     }
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;
   }
+}
+
+export async function runCli(
+  argv: readonly string[] = process.argv,
+  env: NodeJS.ProcessEnv = process.env
+): Promise<void> {
+  const cliArgs = argv.slice(2);
+  const { args: cleanedArgs, disabled } = stripNoWorkHintArg(cliArgs);
+  const program = createCli({
+    argv: cliArgs,
+    env,
+    workHintDisabled: disabled
+  });
+  await program.parseAsync([...argv.slice(0, 2), ...cleanedArgs]);
 }
 
 export function isDirectCliInvocation(metaUrl: string, argvPath: string | undefined): boolean {
@@ -288,5 +365,5 @@ function readPackageVersion(): string {
 }
 
 if (isDirectCliInvocation(import.meta.url, process.argv[1])) {
-  await createCli().parseAsync(process.argv);
+  await runCli(process.argv, process.env);
 }
