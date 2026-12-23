@@ -161,7 +161,7 @@ function baseframeGateSignals(
 
 function reviewReceiptSignals(trustDelta: TrustDelta | undefined): AgentFlightGuardSignal[] {
   return (trustDelta?.items ?? [])
-    .filter((item) => item.kind === "stale_receipt")
+    .filter((item) => item.kind === "stale_receipt" || item.kind === "review_receipt")
     .map((item) => ({
       id: `review-receipt-${item.kind}`,
       severity: item.severity,

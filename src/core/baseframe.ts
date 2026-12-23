@@ -31,6 +31,7 @@ export interface CreateAgentFlightResultOptions {
   changedFiles: string[];
   now?: Date | undefined;
   artifacts?: AgentFlightResultV1["artifacts"] | undefined;
+  write?: boolean | undefined;
 }
 
 export interface MatchVerificationGateInput {
@@ -56,6 +57,8 @@ export interface UpdateBaseframeWorkflowManifestOptions {
   taskId: string;
   resultPath: string;
   version: string;
+  intent?: string | undefined;
+  now?: Date | undefined;
 }
 
 export interface BaseframeLoadedContracts {
@@ -100,7 +103,7 @@ export async function loadBaseframeContracts(
   };
 }
 
-export async function createAgentFlightResult(
+export async function buildAgentFlightResult(
   options: CreateAgentFlightResultOptions
 ): Promise<AgentFlightResultV1> {
   const context = options.session.baseframeIntegration;
@@ -164,7 +167,9 @@ export async function createAgentFlightResult(
     incompleteVerification
   });
   const version = await readAgentFlightVersion();
-  const result: AgentFlightResultV1 = {
+  const resultPath = baseframeResultPath(options.repoRoot, context.taskId);
+  const existingArtifacts = await readExistingResultArtifacts(resultPath, context.taskId);
+  return {
     schemaVersion: "1.0",
     kind: "agentflight-result",
     producer: {
@@ -199,11 +204,18 @@ export async function createAgentFlightResult(
     })),
     proofGaps,
     reviewFocus,
-    artifacts: uniqueArtifacts(options.artifacts ?? [])
+    artifacts: uniqueArtifacts([...existingArtifacts, ...(options.artifacts ?? [])])
   };
+}
 
-  const resultPath = baseframeResultPath(options.repoRoot, context.taskId);
-  await writeJsonFileSafe(resultPath, result, { overwrite: true });
+export async function createAgentFlightResult(
+  options: CreateAgentFlightResultOptions
+): Promise<AgentFlightResultV1> {
+  const result = await buildAgentFlightResult(options);
+  if (options.write !== false) {
+    const resultPath = baseframeResultPath(options.repoRoot, result.taskId);
+    await writeJsonFileSafe(resultPath, result, { overwrite: true });
+  }
   return result;
 }
 
@@ -292,15 +304,48 @@ export async function updateBaseframeWorkflowManifest(
   assertSafeTaskId(options.taskId);
   const resultPath = normalizeRepoRelativePath(options.resultPath);
   const manifestPath = join(options.repoRoot, ".baseframe", "agent-workflow.json");
-  const existing = (await pathExists(manifestPath))
-    ? await readJsonFile<Record<string, unknown>>(manifestPath)
+  const nowIso = (options.now ?? new Date()).toISOString();
+  const rawExisting = (await pathExists(manifestPath))
+    ? await readJsonFile<unknown>(manifestPath).catch(() => ({}))
     : {};
+  const existing = isPlainObject(rawExisting) ? rawExisting : {};
+  const existingTaskId =
+    typeof existing.taskId === "string" && existing.taskId.trim().length > 0
+      ? existing.taskId
+      : undefined;
+  const preserveExisting = !existingTaskId || existingTaskId === options.taskId;
+  const preservedFields = preserveExisting ? omitLegacyAgentFlightKey(existing) : {};
+  const existingTools =
+    preserveExisting && isPlainObject(existing.tools) ? { ...existing.tools } : {};
+  const existingIntent =
+    preserveExisting && typeof existing.intent === "string" && existing.intent.trim().length > 0
+      ? existing.intent
+      : undefined;
+  const existingCreatedAt =
+    preserveExisting &&
+    typeof existing.createdAt === "string" &&
+    existing.createdAt.trim().length > 0
+      ? existing.createdAt
+      : undefined;
+  const fallbackIntent =
+    typeof options.intent === "string" && options.intent.trim().length > 0
+      ? options.intent
+      : options.taskId;
+
   const next = {
-    ...existing,
-    agentflight: {
-      status: "completed",
-      resultPath,
-      version: options.version
+    ...preservedFields,
+    schemaVersion: "1.0",
+    taskId: options.taskId,
+    intent: existingIntent ?? fallbackIntent,
+    createdAt: existingCreatedAt ?? nowIso,
+    updatedAt: nowIso,
+    tools: {
+      ...existingTools,
+      agentflight: {
+        status: "completed",
+        resultPath,
+        version: options.version
+      }
     }
   };
   await writeJsonFileSafe(manifestPath, next, { overwrite: true });
@@ -320,7 +365,7 @@ export function formatAgentLoopKitReconciliationCommand(
   resultPath: string
 ): string {
   return `agentloopkit check-gates \\
-  --task ${taskId} \\
+  --baseframe-task-id ${taskId} \\
   --from-agentflight ${resultPath}`;
 }
 
@@ -876,10 +921,53 @@ function normalizePatternList(patterns: string[]): string[] {
   );
 }
 
+async function readExistingResultArtifacts(
+  resultPath: string,
+  taskId: string
+): Promise<AgentFlightResultV1["artifacts"]> {
+  if (!(await pathExists(resultPath))) return [];
+  try {
+    const raw = await readJsonFile<unknown>(resultPath);
+    if (!isPlainObject(raw) || raw.taskId !== taskId || !Array.isArray(raw.artifacts)) {
+      return [];
+    }
+    const validKinds = new Set(["report", "replay", "resume", "log"]);
+    const artifacts: AgentFlightResultV1["artifacts"] = [];
+    for (const item of raw.artifacts) {
+      if (!isPlainObject(item)) continue;
+      if (typeof item.kind !== "string" || !validKinds.has(item.kind)) continue;
+      if (typeof item.path !== "string" || item.path.trim().length === 0) continue;
+      try {
+        artifacts.push({
+          kind: item.kind as AgentFlightResultV1["artifacts"][number]["kind"],
+          path: normalizeRepoRelativePath(item.path)
+        });
+      } catch {
+        continue;
+      }
+    }
+    return artifacts;
+  } catch {
+    return [];
+  }
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function omitLegacyAgentFlightKey(record: Record<string, unknown>): Record<string, unknown> {
+  const rest = { ...record };
+  delete rest.agentflight;
+  return rest;
+}
+
 function normalizePattern(pattern: string): string | null {
+  if (pattern.includes("\0")) return null;
   const normalized = normalizeChangedPath(pattern.trim());
   if (!normalized || normalized === ".." || normalized.startsWith("../")) return null;
-  if (isAbsolute(normalized)) return null;
+  if (normalized.split("/").includes("..")) return null;
+  if (isAbsolute(normalized) || /^[A-Za-z]:\//.test(normalized)) return null;
   return normalized;
 }
 
@@ -889,7 +977,7 @@ function matchesAnyPattern(file: string, patterns: string[]): boolean {
 
 function matchesPattern(fileInput: string, pattern: string): boolean {
   const file = normalizeChangedPath(fileInput);
-  if (pattern.endsWith("/**")) {
+  if (pattern.endsWith("/**") && !pattern.slice(0, -3).includes("*")) {
     const prefix = pattern.slice(0, -3);
     return file === prefix || file.startsWith(`${prefix}/`);
   }
@@ -904,8 +992,13 @@ function globToRegExp(pattern: string): RegExp {
     const char = pattern[index]!;
     if (char === "*") {
       if (pattern[index + 1] === "*") {
-        source += ".*";
-        index += 1;
+        if (pattern[index + 2] === "/") {
+          source += "(?:.*/)?";
+          index += 2;
+        } else {
+          source += ".*";
+          index += 1;
+        }
       } else {
         source += "[^/]*";
       }
@@ -937,10 +1030,17 @@ function resolveSafeLocalPath(
 function normalizeRepoRelativePath(path: string): string {
   if (path.includes("\0")) throw new Error(`Unsafe Baseframe path: ${path}`);
   const normalized = path.replaceAll("\\", "/").replace(/^\.\//, "").trim();
-  if (!normalized || normalized === ".." || normalized.startsWith("../")) {
+  if (
+    !normalized ||
+    normalized === ".." ||
+    normalized.startsWith("../") ||
+    normalized.split("/").includes("..")
+  ) {
     throw new Error(`Unsafe Baseframe path: ${path}`);
   }
-  if (isAbsolute(normalized)) throw new Error(`Unsafe Baseframe path: ${path}`);
+  if (isAbsolute(normalized) || /^[A-Za-z]:\//.test(normalized)) {
+    throw new Error(`Unsafe Baseframe path: ${path}`);
+  }
   return normalized;
 }
 
@@ -951,7 +1051,9 @@ function normalizeChangedPath(path: string): string {
 function validatePathList(paths: string[], label: string): void {
   for (const path of paths) {
     if (typeof path !== "string") throw new Error(`Invalid ${label}: expected path strings.`);
-    normalizePattern(path);
+    if (normalizePattern(path) === null) {
+      throw new Error(`Unsafe Baseframe path in ${label}: ${path}`);
+    }
   }
 }
 

@@ -299,7 +299,7 @@ describe("evidence-aware session outputs", () => {
     expect(status.output).toContain("stale - Sensitive auth, payment, or security review");
     expect(status.output).toContain("Review Contract:");
     expect(status.output).toContain(
-      "Review path: Review 4 stale claims and 2 unsupported claims before sharing."
+      "Review path: Review 3 stale claims and 2 unsupported claims before sharing."
     );
     expect(status.output).toContain("stale - Changed file reviewed: src/auth/reset.ts");
     expect(status.output).toContain("Proof freshness:");
@@ -347,7 +347,7 @@ describe("evidence-aware session outputs", () => {
     });
     expect(snapshot.event.metadata?.review).toMatchObject({
       readiness: "needs_verification",
-      proofGapCount: 2
+      proofGapCount: 1
     });
 
     const handoff = await runHandoffCommand({
@@ -359,7 +359,7 @@ describe("evidence-aware session outputs", () => {
     expect(handoff.output).toContain("Proof: stale");
     expect(handoff.output).toContain("Review contract:");
     expect(handoff.output).toContain(
-      "Review path: Review 4 stale claims and 2 unsupported claims before sharing."
+      "Review path: Review 3 stale claims and 2 unsupported claims before sharing."
     );
     expect(handoff.output).toContain("stale - Changed file reviewed: src/auth/reset.ts");
     expect(handoff.output).toContain("Proof freshness:");

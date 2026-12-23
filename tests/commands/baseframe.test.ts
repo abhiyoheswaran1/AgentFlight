@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createTempRepo } from "../helpers/temp.js";
 import { runFinalizeCommand } from "../../src/commands/finalize.js";
+import { runHandoffCommand } from "../../src/commands/handoff.js";
 import { runInitCommand } from "../../src/commands/init.js";
 import { runReportCommand } from "../../src/commands/report.js";
 import { runReplayCommand } from "../../src/commands/replay.js";
@@ -121,6 +122,59 @@ describe("Baseframe command workflow", () => {
     expect(resume.output).toContain("## Repository Assessment");
     expect(resume.output).toContain("## Verification Gates");
     expect(resume.output).toContain("## Next Action");
+
+    const mergedResult = JSON.parse(
+      await readFile(
+        join(repoRoot, ".baseframe", "evidence", taskId, "agentflight-result.json"),
+        "utf8"
+      )
+    );
+    expect(mergedResult.artifacts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: "report" }),
+        expect.objectContaining({ kind: "replay" }),
+        expect.objectContaining({ kind: "resume" })
+      ])
+    );
+  });
+
+  it("keeps status read-only without writing or wiping agentflight-result.json artifacts", async () => {
+    const repoRoot = await createStartedBaseframeRepo();
+    const resultFile = join(repoRoot, ".baseframe", "evidence", taskId, "agentflight-result.json");
+
+    await runStatusCommand({
+      repoRoot,
+      changedFiles: ["src/auth/reset.ts"],
+      now: new Date("2026-06-26T10:05:00.000Z")
+    });
+    await expect(readFile(resultFile, "utf8")).rejects.toThrow();
+
+    await runFinalizeCommand({
+      repoRoot,
+      changedFiles: ["src/auth/reset.ts"],
+      now: new Date("2026-06-26T10:15:00.000Z")
+    });
+    const beforeStatus = await readFile(resultFile, "utf8");
+    const parsedBefore = JSON.parse(beforeStatus);
+    expect(parsedBefore.artifacts).toHaveLength(3);
+
+    await runStatusCommand({
+      repoRoot,
+      changedFiles: ["src/auth/reset.ts"],
+      now: new Date("2026-06-26T10:20:00.000Z")
+    });
+    const afterStatus = await readFile(resultFile, "utf8");
+    expect(afterStatus).toBe(beforeStatus);
+  });
+
+  it("exits 1 from handoff when Baseframe readiness is not ready_for_review", async () => {
+    const repoRoot = await createStartedBaseframeRepo();
+    const handoff = await runHandoffCommand({
+      repoRoot,
+      changedFiles: ["docs/password-reset.md"],
+      now: new Date("2026-06-26T10:15:00.000Z")
+    });
+    expect(handoff.exitCode).toBe(1);
   });
 
   it("finalizes the Baseframe result, writes workflow manifest, and prints AgentLoopKit reconciliation", async () => {
@@ -147,7 +201,7 @@ describe("Baseframe command workflow", () => {
     expect(finalize.output).toContain("AgentFlight result written:");
     expect(finalize.output).toContain(`.baseframe/evidence/${taskId}/agentflight-result.json`);
     expect(finalize.output).toContain("agentloopkit check-gates");
-    expect(finalize.output).toContain(`--task ${taskId}`);
+    expect(finalize.output).toContain(`--baseframe-task-id ${taskId}`);
     expect(finalize.output).toContain(
       `--from-agentflight .baseframe/evidence/${taskId}/agentflight-result.json`
     );
@@ -176,12 +230,18 @@ describe("Baseframe command workflow", () => {
     const manifest = JSON.parse(
       await readFile(join(repoRoot, ".baseframe", "agent-workflow.json"), "utf8")
     );
-    expect(manifest.projscan.status).toBe("completed");
-    expect(manifest.agentloopkit.status).toBe("active");
-    expect(manifest.agentflight).toMatchObject({
+    expect(manifest.schemaVersion).toBe("1.0");
+    expect(manifest.taskId).toBe(taskId);
+    expect(manifest.intent).toBe("Implement password reset");
+    expect(manifest.createdAt).toBe("2026-06-26T09:00:00.000Z");
+    expect(manifest.updatedAt).toBe("2026-06-26T10:40:00.000Z");
+    expect(manifest.tools.projscan.status).toBe("completed");
+    expect(manifest.tools.agentloopkit.status).toBe("active");
+    expect(manifest.tools.agentflight).toMatchObject({
       status: "completed",
       resultPath: `.baseframe/evidence/${taskId}/agentflight-result.json`
     });
+    expect(manifest.agentflight).toBeUndefined();
   });
 
   it("runs an end-to-end Baseframe fixture flow without runtime dependencies on sibling packages", async () => {
@@ -296,13 +356,20 @@ async function writeWorkflowManifest(repoRoot: string): Promise<void> {
     manifestPath,
     `${JSON.stringify(
       {
-        projscan: {
-          status: "completed",
-          assessmentPath: `.baseframe/evidence/${taskId}/projscan-assessment.json`
-        },
-        agentloopkit: {
-          status: "active",
-          taskPath: `.baseframe/evidence/${taskId}/agentloopkit-task.json`
+        schemaVersion: "1.0",
+        taskId,
+        intent: "Implement password reset",
+        createdAt: "2026-06-26T09:00:00.000Z",
+        updatedAt: "2026-06-26T09:10:00.000Z",
+        tools: {
+          projscan: {
+            status: "completed",
+            assessmentPath: `.baseframe/evidence/${taskId}/projscan-assessment.json`
+          },
+          agentloopkit: {
+            status: "active",
+            taskPath: `.baseframe/evidence/${taskId}/agentloopkit-task.json`
+          }
         }
       },
       null,

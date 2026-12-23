@@ -40,7 +40,7 @@ agentflight snapshot --note "Implementation complete"
 agentflight finish
 
 agentloopkit check-gates \
-  --task auth-password-reset-20260626-01 \
+  --baseframe-task-id auth-password-reset-20260626-01 \
   --from-agentflight .baseframe/evidence/auth-password-reset-20260626-01/agentflight-result.json
 ```
 
@@ -82,14 +82,21 @@ finalize` remains available for Baseframe result generation.
 .baseframe/evidence/<task-id>/agentflight-result.json
 ```
 
-It updates the `agentflight` section of `.baseframe/agent-workflow.json`:
+It updates the `tools.agentflight` section of `.baseframe/agent-workflow.json`:
 
 ```json
 {
-  "agentflight": {
-    "status": "completed",
-    "resultPath": ".baseframe/evidence/<task-id>/agentflight-result.json",
-    "version": "0.13.0"
+  "schemaVersion": "1.0",
+  "taskId": "<task-id>",
+  "intent": "Implement password reset",
+  "createdAt": "2026-06-26T09:00:00.000Z",
+  "updatedAt": "2026-06-26T11:00:00.000Z",
+  "tools": {
+    "agentflight": {
+      "status": "completed",
+      "resultPath": ".baseframe/evidence/<task-id>/agentflight-result.json",
+      "version": "0.16.1"
+    }
   }
 }
 ```

@@ -91,8 +91,13 @@ interface HandoffStatus {
     proofGaps: HandoffProofGap[];
     readiness: HandoffReadiness;
   };
+  baseframe: HandoffBaseframeStatus | null;
   reason: string;
   nextAction: string;
+}
+
+interface HandoffBaseframeStatus {
+  readiness: string;
 }
 
 interface HandoffVerificationRun {
@@ -276,7 +281,7 @@ export async function runHandoffCommand(
 
   return {
     output,
-    exitCode: exitsSuccessfully(status.review.readiness) ? 0 : 1,
+    exitCode: exitsSuccessfully(status) ? 0 : 1,
     handoffPath: artifactPaths.handoffPath,
     sessionHandoffPath: artifactPaths.sessionHandoffPath,
     reportPath: artifacts.reportPath,
@@ -497,8 +502,20 @@ function isReadyForSharing(readiness: HandoffReadiness): boolean {
   return readiness.state === "ready_for_review" || readiness.state === "clean_worktree";
 }
 
-function exitsSuccessfully(readiness: HandoffReadiness): boolean {
-  return readiness.state === "ready_for_review" || readiness.state === "clean_worktree";
+function exitsSuccessfully(status: HandoffStatus): boolean {
+  if (status.baseframe && status.baseframe.readiness !== "ready_for_review") {
+    return false;
+  }
+  if (
+    status.review.proofGaps.some((gap) => gap.severity === "blocking") ||
+    status.review.trustDelta.items.some((item) => item.severity === "blocking")
+  ) {
+    return false;
+  }
+  return (
+    status.review.readiness.state === "ready_for_review" ||
+    status.review.readiness.state === "clean_worktree"
+  );
 }
 
 function formatOpenFirstArtifact(ready: boolean, handoffPath: string, reportPath: string): string {
@@ -741,9 +758,17 @@ function parseHandoffStatus(payload: Record<string, unknown>): HandoffStatus {
       proofGaps: readArray(review.proofGaps).map(parseProofGap),
       readiness
     },
+    baseframe: parseHandoffBaseframe(payload.baseframe),
     reason: readString(payload.reason, readiness.reason),
     nextAction: readString(payload.nextAction, readiness.nextAction)
   };
+}
+
+function parseHandoffBaseframe(value: unknown): HandoffBaseframeStatus | null {
+  const object = readObject(value);
+  const readiness = readString(object.readiness, "");
+  if (!readiness) return null;
+  return { readiness };
 }
 
 function parseProjectReviewContract(value: Record<string, unknown>): HandoffProjectReviewContract {

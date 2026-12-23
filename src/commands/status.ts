@@ -66,6 +66,7 @@ export interface StatusCommandOptions {
   repoRoot: string;
   now?: Date | undefined;
   changedFiles?: string[] | undefined;
+  baseRef?: string | undefined;
   format?: string | undefined;
 }
 
@@ -81,7 +82,11 @@ export async function runStatusCommand(
   const now = options.now ?? new Date();
   const config = await loadConfig(options.repoRoot);
   const changedFiles = filterChangedFiles(
-    options.changedFiles ?? (await listChangedFiles(options.repoRoot)),
+    options.changedFiles ??
+      (await listChangedFiles(
+        options.repoRoot,
+        options.baseRef ? { baseRef: options.baseRef } : undefined
+      )),
     { ignore: config?.changedFileFilters?.ignore }
   );
   const risk = analyzeRisk(changedFiles);
@@ -111,7 +116,8 @@ export async function runStatusCommand(
     repoRoot: options.repoRoot,
     session,
     changedFiles,
-    now
+    now,
+    write: false
   });
   const latestSnapshot = getLatestSessionEvent(session, "snapshot_created");
   const readinessReason = compactCommandInText(

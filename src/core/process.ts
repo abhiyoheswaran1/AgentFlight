@@ -37,12 +37,42 @@ export const runCommand: CommandRunner = async (command, args, options = {}) => 
       stdout?: string;
       stderr?: string;
       message?: string;
+      killed?: boolean;
+      signal?: NodeJS.Signals | null;
     };
+
+    const rawStderr = failure.stderr ?? "";
+    const fallbackMessage = failure.message || "Command failed.";
+    let stderr = rawStderr || fallbackMessage;
+    if (failure.killed || failure.signal) {
+      const terminationReason = formatTerminationReason(failure);
+      if (terminationReason && !stderr.includes(terminationReason)) {
+        stderr = rawStderr
+          ? `${rawStderr.trimEnd()}\n${terminationReason}\n`
+          : `${stderr} (${terminationReason})`;
+      }
+    }
 
     return {
       exitCode: typeof failure.code === "number" ? failure.code : 1,
       stdout: failure.stdout ?? "",
-      stderr: failure.stderr ?? failure.message ?? "Command failed."
+      stderr
     };
   }
 };
+
+function formatTerminationReason(failure: {
+  killed?: boolean;
+  signal?: NodeJS.Signals | null;
+}): string {
+  if (failure.killed && failure.signal) {
+    return `Process terminated (killed, signal ${failure.signal}).`;
+  }
+  if (failure.killed) {
+    return "Process terminated (killed/timed out).";
+  }
+  if (failure.signal) {
+    return `Process terminated by signal ${failure.signal}.`;
+  }
+  return "";
+}

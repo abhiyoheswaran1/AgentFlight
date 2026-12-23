@@ -80,11 +80,13 @@ export function createCli(): Command {
     .command("status")
     .description("Show what changed since the session started.")
     .option("--format <format>", "status output format: text or json", "text")
-    .action(async (options: { format?: string }) => {
+    .option("--base <ref>", "include committed changes since base git ref (e.g. origin/main)")
+    .action(async (options: { format?: string; base?: string }) => {
       await printResult(
         runStatusCommand({
           repoRoot: await getRepositoryRoot(process.cwd()),
-          format: options.format
+          format: options.format,
+          baseRef: options.base
         })
       );
     });
@@ -95,15 +97,23 @@ export function createCli(): Command {
     .option("--once", "print one Guard summary and exit")
     .option("--format <format>", "guard output format: text or json", "text")
     .option("--interval <ms>", "watch interval in milliseconds", "2000")
+    .option("--base <ref>", "include committed changes since base git ref (e.g. origin/main)")
     .option("--no-clear", "do not clear the terminal between watch updates")
     .action(
-      async (options: { once?: boolean; format?: string; interval?: string; clear?: boolean }) => {
+      async (options: {
+        once?: boolean;
+        format?: string;
+        interval?: string;
+        base?: string;
+        clear?: boolean;
+      }) => {
         await printResult(
           runGuardCommand({
             repoRoot: await getRepositoryRoot(process.cwd()),
             once: options.once,
             format: options.format,
             intervalMs: options.interval === undefined ? undefined : Number(options.interval),
+            baseRef: options.base,
             clear: options.clear
           })
         );
@@ -240,7 +250,9 @@ export function createCli(): Command {
 async function printResult(promise: Promise<{ output: string; exitCode?: number }>): Promise<void> {
   try {
     const result = await promise;
-    console.log(result.output.trimEnd());
+    if (result.output.length > 0) {
+      console.log(result.output.trimEnd());
+    }
     if (result.exitCode !== undefined) {
       process.exitCode = result.exitCode;
     }

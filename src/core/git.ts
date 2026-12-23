@@ -11,6 +11,11 @@ export async function getRepositoryRoot(
   return result.exitCode === 0 && result.stdout.trim() ? result.stdout.trim() : cwd;
 }
 
+export interface ListChangedFilesOptions {
+  baseRef?: string | undefined;
+  run?: CommandRunner | undefined;
+}
+
 export async function getGitInfo(
   repoRoot: string,
   run: CommandRunner = runCommand
@@ -18,7 +23,7 @@ export async function getGitInfo(
   const [branch, commit, status] = await Promise.all([
     run("git", ["branch", "--show-current"], { cwd: repoRoot, timeoutMs: 10_000 }),
     run("git", ["rev-parse", "--short", "HEAD"], { cwd: repoRoot, timeoutMs: 10_000 }),
-    run("git", ["status", "--porcelain", "-uall"], { cwd: repoRoot, timeoutMs: 10_000 })
+    run("git", ["status", "--porcelain", "-uall", "-z"], { cwd: repoRoot, timeoutMs: 10_000 })
   ]);
 
   const changedFiles =
@@ -34,21 +39,48 @@ export async function getGitInfo(
 
 export async function listChangedFiles(
   repoRoot: string,
-  run: CommandRunner = runCommand
+  optionsOrRun?: CommandRunner | ListChangedFilesOptions
 ): Promise<string[]> {
-  const result = await run("git", ["status", "--porcelain", "-uall"], {
+  const run = typeof optionsOrRun === "function" ? optionsOrRun : (optionsOrRun?.run ?? runCommand);
+  const baseRef = typeof optionsOrRun === "function" ? undefined : optionsOrRun?.baseRef;
+
+  const statusResult = await run("git", ["status", "--porcelain", "-uall", "-z"], {
     cwd: repoRoot,
     timeoutMs: 10_000
   });
-  if (result.exitCode !== 0) {
+  if (statusResult.exitCode !== 0) {
     throw new Error(
-      `Unable to inspect changed files with git status: ${formatGitStatusFailure(result)}`
+      `Unable to inspect changed files with git status: ${formatGitFailure(statusResult, "git status")}`
     );
   }
-  return filterBuiltInRuntimePaths(parseGitStatusFiles(result.stdout));
+  const workingTreeFiles = parseGitStatusFiles(statusResult.stdout);
+
+  if (baseRef === undefined) {
+    return filterBuiltInRuntimePaths(workingTreeFiles);
+  }
+
+  const normalizedBaseRef = normalizeGitBaseRef(baseRef);
+  const diffResult = await run(
+    "git",
+    ["diff", "--name-only", "-z", `${normalizedBaseRef}...HEAD`],
+    {
+      cwd: repoRoot,
+      timeoutMs: 10_000
+    }
+  );
+  if (diffResult.exitCode !== 0) {
+    throw new Error(
+      `Unable to inspect changed files against base ref "${normalizedBaseRef}" with git diff: ${formatGitFailure(diffResult, "git diff")}`
+    );
+  }
+  const committedFiles = parseGitDiffFiles(diffResult.stdout);
+  return filterBuiltInRuntimePaths(uniquePreserveOrder([...committedFiles, ...workingTreeFiles]));
 }
 
 export function parseGitStatusFiles(output: string): string[] {
+  if (output.includes("\0")) {
+    return parseGitStatusZFiles(output);
+  }
   return output
     .split("\n")
     .filter((line) => line.trim().length > 0)
@@ -61,6 +93,46 @@ export function parseGitStatusFiles(output: string): string[] {
     .filter(Boolean);
 }
 
-function formatGitStatusFailure(result: { stdout: string; stderr: string }): string {
-  return (result.stderr || result.stdout || "git status exited without output").trim();
+function parseGitStatusZFiles(output: string): string[] {
+  const entries = output.split("\0");
+  const files: string[] = [];
+
+  for (let index = 0; index < entries.length; index += 1) {
+    const entry = entries[index];
+    if (!entry || entry.length < 4) continue;
+    const status = entry.slice(0, 2);
+    const pathPart = entry.slice(3);
+    if (pathPart) files.push(pathPart);
+    if (status.includes("R") || status.includes("C")) {
+      index += 1;
+    }
+  }
+
+  return files;
+}
+
+function parseGitDiffFiles(output: string): string[] {
+  if (output.includes("\0")) {
+    return output.split("\0").filter(Boolean);
+  }
+  return output
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+function normalizeGitBaseRef(baseRef: string): string {
+  const trimmed = baseRef.trim();
+  if (!trimmed || trimmed.startsWith("-") || /[\s\0]/.test(trimmed)) {
+    throw new Error(`Invalid git base ref: "${baseRef}".`);
+  }
+  return trimmed;
+}
+
+function uniquePreserveOrder(files: string[]): string[] {
+  return [...new Set(files)];
+}
+
+function formatGitFailure(result: { stdout: string; stderr: string }, commandName: string): string {
+  return (result.stderr || result.stdout || `${commandName} exited without output`).trim();
 }

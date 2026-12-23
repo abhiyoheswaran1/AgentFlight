@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -5,6 +6,7 @@ import { createTempRepo } from "../helpers/temp.js";
 import {
   createReviewPassport,
   renderReviewPassportMarkdown,
+  stableStringify,
   writeReviewPassportArtifacts
 } from "../../src/core/review-passport.js";
 import type {
@@ -142,6 +144,50 @@ describe("review passport", () => {
     await expect(readFile(result.markdownPath, "utf8")).resolves.toContain(
       "# AgentFlight Review Passport"
     );
+  });
+
+  it("computes integrity hashes from the exact serialized passport session and readiness payloads", () => {
+    const passport = createReviewPassport({
+      generatedAt: new Date("2026-06-27T21:00:00.000Z"),
+      producerVersion: "0.16.1",
+      session: sampleSession(),
+      changedFiles: ["src/auth/reset.ts"],
+      risk: sampleRisk(),
+      verification: sampleVerification(),
+      review: sampleReview(),
+      artifacts: sampleArtifacts(),
+      baseframeResult: sampleBaseframeResult()
+    });
+
+    const serialized = JSON.parse(JSON.stringify(passport)) as typeof passport;
+    const sha256 = (value: unknown) =>
+      createHash("sha256").update(stableStringify(value)).digest("hex");
+
+    const sessionHash = serialized.integrity.inputs.find((item) => item.kind === "session")?.sha256;
+    const reviewHash = serialized.integrity.inputs.find((item) => item.kind === "review")?.sha256;
+
+    expect(sessionHash).toBe(sha256(serialized.session));
+    expect(reviewHash).toBe(
+      sha256({
+        readiness: serialized.readiness,
+        proofGaps: serialized.proofGaps,
+        reviewFocus: serialized.reviewFocus,
+        reviewQueue: serialized.reviewQueue,
+        reviewRoutes: serialized.reviewRoutes,
+        trustDelta: serialized.trustDelta
+      })
+    );
+    expect(serialized.integrity.fingerprintHash).toBe(sha256(serialized.integrity.inputs));
+  });
+
+  it("omits undefined object properties and serializes undefined array elements as null in stableStringify", () => {
+    expect(
+      stableStringify({
+        b: 2,
+        skipped: undefined,
+        a: [1, undefined, { y: undefined, x: "ok" }]
+      })
+    ).toBe('{"a":[1,null,{"x":"ok"}],"b":2}');
   });
 });
 

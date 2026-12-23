@@ -1,6 +1,11 @@
 import { readdir, readFile } from "node:fs/promises";
 import { basename } from "node:path";
-import { withFileLock, writeJsonFileSafe, writeTextFileSafe } from "./fs-safe.js";
+import {
+  tryWriteTextFileExclusive,
+  withFileLock,
+  writeJsonFileSafe,
+  writeTextFileSafe
+} from "./fs-safe.js";
 import { escapeMarkdownTextForDisplay } from "./output.js";
 import { resolveAgentFlightPaths } from "./paths.js";
 import { assertSafeSessionId } from "./session-id.js";
@@ -169,12 +174,10 @@ export function buildSessionRecord(options: BuildSessionRecordOptions): AgentFli
 }
 
 export async function startSession(options: StartSessionOptions): Promise<StartSessionResult> {
-  const session = buildSessionRecord(options);
-  assertSafeSessionId(session.id);
+  const baseSession = buildSessionRecord(options);
   const paths = resolveAgentFlightPaths(options.repoRoot);
-  const sessionPath = `${paths.sessions}/${session.id}.json`;
+  const { session, sessionPath } = await reserveAndWriteSession(paths.sessions, baseSession);
 
-  await writeJsonFileSafe(sessionPath, session);
   await writeJsonFileSafe(paths.currentSession, session, { overwrite: true });
   await writeTextFileSafe(paths.currentHandoff, renderInitialHandoff(session), { overwrite: true });
 
@@ -184,6 +187,28 @@ export async function startSession(options: StartSessionOptions): Promise<StartS
     currentSessionPath: paths.currentSession,
     handoffPath: paths.currentHandoff
   };
+}
+
+async function reserveAndWriteSession(
+  sessionsDir: string,
+  baseSession: AgentFlightSession
+): Promise<{ session: AgentFlightSession; sessionPath: string }> {
+  const baseId = baseSession.id;
+  for (let suffix = 1; suffix <= 10_000; suffix += 1) {
+    const id = suffix === 1 ? baseId : `${baseId}-${suffix}`;
+    assertSafeSessionId(id);
+    const session = id === baseId ? baseSession : { ...baseSession, id };
+    const sessionPath = `${sessionsDir}/${id}.json`;
+    const created = await tryWriteTextFileExclusive(
+      sessionPath,
+      `${JSON.stringify(session, null, 2)}\n`
+    );
+    if (created) {
+      return { session, sessionPath };
+    }
+  }
+
+  throw new Error(`Unable to allocate a unique AgentFlight session id for "${baseId}".`);
 }
 
 export function getVerificationRuns(session: AgentFlightSession): VerificationRun[] {

@@ -78,7 +78,12 @@ export async function runFinishCommand(
     const finalized = await runFinalizeCommand({
       repoRoot: options.repoRoot,
       changedFiles: stableChangedFiles,
-      now
+      now,
+      existingArtifacts: {
+        reportPath: handoff.reportPath,
+        replayPath: handoff.replayPath,
+        sessionResumePath: handoff.sessionResumePath
+      }
     });
     baseframeResultPath = formatRepoRelativePath(options.repoRoot, finalized.resultPath);
     baseframeResult = await readBaseframeResult(finalized.resultPath);
@@ -152,10 +157,32 @@ export async function runFinishCommand(
       baseframeResultPath,
       agentLoopKitCommand
     }),
-    exitCode: handoff.exitCode,
+    exitCode: finishExitCode({
+      handoffExitCode: handoff.exitCode,
+      baseframeResult,
+      review
+    }),
     passportPath: written.jsonPath,
     passportMarkdownPath: written.markdownPath
   };
+}
+
+function finishExitCode(input: {
+  handoffExitCode: number;
+  baseframeResult?: AgentFlightResultV1 | undefined;
+  review: ReviewIntelligence;
+}): number {
+  if (input.handoffExitCode !== 0) return 1;
+  if (input.baseframeResult && input.baseframeResult.readiness !== "ready_for_review") {
+    return 1;
+  }
+  if (
+    input.review.proofGaps.some((gap) => gap.severity === "blocking") ||
+    input.review.trustDelta?.items.some((item) => item.severity === "blocking")
+  ) {
+    return 1;
+  }
+  return 0;
 }
 
 async function readFinishStatus(input: {

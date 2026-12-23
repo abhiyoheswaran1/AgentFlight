@@ -11,7 +11,8 @@ import { runReportCommand } from "../../src/commands/report.js";
 import { runResumeCommand } from "../../src/commands/resume.js";
 import { runSnapshotCommand } from "../../src/commands/snapshot.js";
 import { inspectStartTools, runStartCommand } from "../../src/commands/start.js";
-import { runStatusCommand } from "../../src/commands/status.js";
+import { readCurrentSession, runStatusCommand } from "../../src/commands/status.js";
+import { appendReviewReceipt } from "../../src/core/session.js";
 
 describe("AgentFlight command workflow", () => {
   it("initialises, starts, reports, replays, resumes, and doctors a local session", async () => {
@@ -957,5 +958,81 @@ npm test`);
       version: "0.35.2",
       taskLinked: true
     });
+  });
+
+  it("handles start cleanly when .agentflight/config.json omits verification", async () => {
+    const repoRoot = await createTempRepo();
+    await runInitCommand({
+      repoRoot,
+      now: new Date("2026-06-13T12:00:00.000Z"),
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+    const configPath = join(repoRoot, ".agentflight", "config.json");
+    const config = JSON.parse(await readFile(configPath, "utf8")) as Record<string, unknown>;
+    delete config.verification;
+    await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
+
+    const start = await runStartCommand({
+      repoRoot,
+      task: "Missing verification key",
+      now: new Date("2026-06-13T12:05:00.000Z"),
+      git: { branch: "main", commit: "abc123", dirty: false, changedFiles: [] },
+      packageManager: "npm",
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+
+    expect(start.output).toContain("AgentFlight started");
+  });
+
+  it("exits 1 from handoff when a blocked review receipt is recorded", async () => {
+    const repoRoot = await createTempRepo();
+    await runInitCommand({
+      repoRoot,
+      now: new Date("2026-06-13T12:00:00.000Z"),
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+    await runStartCommand({
+      repoRoot,
+      task: "Docs with blocker",
+      now: new Date("2026-06-13T12:05:00.000Z"),
+      git: { branch: "main", commit: "abc123", dirty: true, changedFiles: ["README.md"] },
+      packageManager: "npm",
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+
+    const session = await readCurrentSession(repoRoot);
+    await appendReviewReceipt(repoRoot, session, {
+      decision: "blocked",
+      recordedAt: new Date("2026-06-13T12:10:00.000Z"),
+      summary: "Reviewer blocked this handoff.",
+      snapshot: {
+        branch: "main",
+        gitCommit: "abc123",
+        changedFiles: ["README.md"],
+        readinessState: "ready_for_review",
+        verificationPassed: 0,
+        verificationFailed: 0
+      }
+    });
+
+    const handoff = await runHandoffCommand({
+      repoRoot,
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-13T12:15:00.000Z")
+    });
+
+    expect(handoff.exitCode).toBe(1);
   });
 });

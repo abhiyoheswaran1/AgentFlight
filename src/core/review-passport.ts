@@ -49,18 +49,21 @@ export function createReviewPassport(options: CreateReviewPassportOptions): Revi
   const reviewQueue = buildPassportReviewQueue(options.review);
   const reviewRoutes = buildPassportReviewRoutes(options.review);
   const trustDelta = buildPassportTrustDelta(options.review);
+  const passportSession: ReviewPassportV1["session"] = {
+    id: options.session.id,
+    task: options.session.task.title,
+    startedAt: options.session.startedAt,
+    branch: options.session.git.branch,
+    commit: options.session.git.commit,
+    packageManager: options.session.packageManager
+  };
+  const readiness = buildPassportReadiness(options.review);
   const integrityInputs = buildIntegrityInputs({
-    session: {
-      id: options.session.id,
-      task: options.session.task.title,
-      startedAt: options.session.startedAt,
-      branch: options.session.git.branch,
-      commit: options.session.git.commit
-    },
+    session: passportSession,
     changedFiles: options.changedFiles,
     verification: verificationRuns,
     review: {
-      readiness: options.review.readiness,
+      readiness,
       proofGaps,
       reviewFocus,
       reviewQueue,
@@ -79,15 +82,8 @@ export function createReviewPassport(options: CreateReviewPassportOptions): Revi
       version: options.producerVersion
     },
     generatedAt: generatedAt.toISOString(),
-    session: {
-      id: options.session.id,
-      task: options.session.task.title,
-      startedAt: options.session.startedAt,
-      branch: options.session.git.branch,
-      commit: options.session.git.commit,
-      packageManager: options.session.packageManager
-    },
-    readiness: buildPassportReadiness(options.review),
+    session: passportSession,
+    readiness,
     summary: buildPassportSummary({
       changedFiles: options.changedFiles.length,
       riskLevel: options.risk.level,
@@ -374,15 +370,27 @@ function sha256Json(value: unknown): string {
   return createHash("sha256").update(stableStringify(value)).digest("hex");
 }
 
-function stableStringify(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+export function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value
+      .map((entry) =>
+        entry === undefined || typeof entry === "function" || typeof entry === "symbol"
+          ? "null"
+          : stableStringify(entry)
+      )
+      .join(",")}]`;
+  }
   if (value && typeof value === "object") {
     return `{${Object.entries(value as Record<string, unknown>)
+      .filter(
+        ([, entry]) =>
+          entry !== undefined && typeof entry !== "function" && typeof entry !== "symbol"
+      )
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([key, entry]) => `${JSON.stringify(key)}:${stableStringify(entry)}`)
       .join(",")}}`;
   }
-  return JSON.stringify(value);
+  return JSON.stringify(value) ?? "null";
 }
 
 function md(value: string): string {
