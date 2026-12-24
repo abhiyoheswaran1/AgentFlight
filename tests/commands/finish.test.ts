@@ -7,6 +7,8 @@ import { runInitCommand } from "../../src/commands/init.js";
 import { runStartCommand } from "../../src/commands/start.js";
 import { runVerifyCommand } from "../../src/commands/verify.js";
 import { runCommand } from "../../src/core/process.js";
+import { appendReviewReceipt } from "../../src/core/session.js";
+import { readCurrentSession } from "../../src/commands/status.js";
 import type { ReviewPassportV1 } from "../../src/types/index.js";
 import { createTempRepo } from "../helpers/temp.js";
 
@@ -133,6 +135,48 @@ describe("finish command", () => {
     });
 
     expect(finish.exitCode).toBe(1);
+    expect(finish.output).not.toContain("Readiness:\nReady for review");
+    expect(finish.output).toContain("Readiness:\nNeeds verification");
+    expect(finish.output).not.toContain("Blocking signals:\n- none");
+    expect(finish.output).toContain("Required verification gate is missing:");
+    expect(finish.output).not.toContain(
+      "Share the Review Passport and handoff packet for scoped review."
+    );
+
+    const passport = JSON.parse(await readFile(finish.passportPath, "utf8")) as ReviewPassportV1;
+    expect(passport.readiness.state).toBe("needs_verification");
+    expect(passport.proofGaps.some((gap) => gap.severity === "blocking")).toBe(true);
+  });
+
+  it("surfaces blocked review receipt in finish readiness, blocking signals, and next action (AF-06)", async () => {
+    const repoRoot = await createStartedRepo("Update docs with blocker");
+    const session = await readCurrentSession(repoRoot);
+    await appendReviewReceipt(repoRoot, session, {
+      decision: "blocked",
+      recordedAt: new Date("2026-06-27T21:20:00.000Z"),
+      summary: "Reviewer recorded a blocker.",
+      snapshot: {
+        branch: "main",
+        gitCommit: "abc123",
+        changedFiles: ["README.md"],
+        readinessState: "ready_for_review",
+        verificationPassed: 0,
+        verificationFailed: 0
+      }
+    });
+
+    const finish = await runFinishCommand({
+      repoRoot,
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-27T21:30:00.000Z"),
+      producerVersion: "0.16.3"
+    });
+
+    expect(finish.exitCode).toBe(1);
+    expect(finish.output).toContain("Readiness:\nNot ready for review");
+    expect(finish.output).not.toContain("Blocking signals:\n- none");
+    expect(finish.output).toContain("Local review recorded a blocker.");
+    expect(finish.output).toContain("Resolve the blocker before trusting this handoff.");
   });
 
   it("keeps generated Baseframe output out of scope drift during finish", async () => {
@@ -187,7 +231,7 @@ describe("finish command", () => {
 
   it("exposes finish in CLI help", () => {
     expect(createCli().helpInformation()).toContain(
-      "finish                         Generate the local Review Passport"
+      "finish [options]               Generate the local Review Passport"
     );
   });
 });

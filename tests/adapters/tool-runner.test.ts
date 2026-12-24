@@ -3,17 +3,17 @@ import { normalizeCliVersion, runToolWithFallback } from "../../src/adapters/too
 import type { CommandRunner } from "../../src/core/process.js";
 
 describe("tool adapter runner", () => {
-  it("prefers repo-local binaries, then npx latest, then PATH", async () => {
+  it("prefers repo-local binaries, then PATH, then npx latest", async () => {
     const commands: string[] = [];
     const run: CommandRunner = async (command, args) => {
       commands.push(`${command} ${args.join(" ")}`);
       if (command.includes("node_modules/.bin/example")) {
         return { exitCode: 127, stdout: "", stderr: "missing local binary" };
       }
-      if (command === "npx") {
-        return { exitCode: 1, stdout: "", stderr: "npx failed" };
-      }
       if (command === "example") {
+        return { exitCode: 127, stdout: "", stderr: "path missing" };
+      }
+      if (command === "npx") {
         return { exitCode: 0, stdout: "ok", stderr: "" };
       }
       return { exitCode: 1, stdout: "", stderr: "unexpected command" };
@@ -34,9 +34,38 @@ describe("tool adapter runner", () => {
 
     expect(commands).toEqual([
       "/repo/node_modules/.bin/example --version",
-      "npx --yes example@latest --version",
-      "example --version"
+      "example --version",
+      "npx --yes example@latest --version"
     ]);
+  });
+
+  it("uses PATH before hitting network npx when repo-local binary is missing", async () => {
+    const commands: string[] = [];
+    const run: CommandRunner = async (command, args) => {
+      commands.push(`${command} ${args.join(" ")}`);
+      if (command.includes("node_modules/.bin/example")) {
+        return { exitCode: 127, stdout: "", stderr: "missing local binary" };
+      }
+      if (command === "example") {
+        return { exitCode: 0, stdout: "path-ok", stderr: "" };
+      }
+      return { exitCode: 1, stdout: "", stderr: "unexpected command" };
+    };
+
+    await expect(
+      runToolWithFallback({
+        run,
+        localCommand: "example",
+        packageName: "example@latest",
+        args: ["--version"],
+        cwd: "/repo"
+      })
+    ).resolves.toMatchObject({
+      exitCode: 0,
+      stdout: "path-ok"
+    });
+
+    expect(commands).toEqual(["/repo/node_modules/.bin/example --version", "example --version"]);
   });
 
   it("summarizes every failed fallback in the returned stderr", async () => {
@@ -44,10 +73,10 @@ describe("tool adapter runner", () => {
       if (command.includes("node_modules/.bin/example")) {
         return { exitCode: 127, stdout: "", stderr: "missing local binary" };
       }
-      if (command === "npx") {
-        return { exitCode: 1, stdout: "npx stdout", stderr: "" };
+      if (command === "example") {
+        return { exitCode: 127, stdout: "", stderr: "path missing" };
       }
-      return { exitCode: 127, stdout: "", stderr: "path missing" };
+      return { exitCode: 1, stdout: "npx stdout", stderr: "" };
     };
 
     const result = await runToolWithFallback({
@@ -59,11 +88,11 @@ describe("tool adapter runner", () => {
     });
 
     expect(result).toMatchObject({
-      exitCode: 127,
+      exitCode: 1,
       stderr: expect.stringContaining("missing local binary")
     });
-    expect(result.stderr).toContain("npx fallback failed: npx stdout");
     expect(result.stderr).toContain("PATH command failed: path missing");
+    expect(result.stderr).toContain("npx fallback failed: npx stdout");
   });
 
   it("normalizes decorated CLI version output", () => {

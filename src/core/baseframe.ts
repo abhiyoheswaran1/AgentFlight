@@ -1,8 +1,10 @@
-import { readFile } from "node:fs/promises";
+import { lstat, readFile, readlink, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { filterBuiltInRuntimePaths } from "./changed-files.js";
-import { pathExists, readJsonFile, writeJsonFileSafe } from "./fs-safe.js";
+import { pathExists, readJsonFile, withFileLock, writeJsonFileSafe } from "./fs-safe.js";
+import { escapeMarkdownTextForDisplay } from "./output.js";
+import { compareProofSnapshotToCurrent } from "./proof-snapshot.js";
 import { categorizeFile } from "./risk.js";
 import { getSessionEvents, getVerificationRuns } from "./session.js";
 import { getUnresolvedFailedRuns, normalizeCommandString } from "./verification-runs.js";
@@ -13,6 +15,7 @@ import type {
   BaseframeIntegrationContext,
   GateEvidenceStatus,
   ProjScanAssessmentV1,
+  ProofSnapshot,
   ScopeDriftFinding,
   SessionEvent,
   VerificationRun
@@ -29,6 +32,7 @@ export interface CreateAgentFlightResultOptions {
   repoRoot: string;
   session: AgentFlightSession;
   changedFiles: string[];
+  currentProofSnapshot?: ProofSnapshot | undefined;
   now?: Date | undefined;
   artifacts?: AgentFlightResultV1["artifacts"] | undefined;
   write?: boolean | undefined;
@@ -76,7 +80,7 @@ export async function loadBaseframeIntegrationContext(
 export async function loadBaseframeContracts(
   options: LoadBaseframeIntegrationContextOptions
 ): Promise<BaseframeLoadedContracts> {
-  const taskPath = resolveSafeLocalPath(options.repoRoot, options.taskPath);
+  const taskPath = await resolveSafeLocalPath(options.repoRoot, options.taskPath);
   const task = validateAgentLoopKitTaskContract(await readJsonFile<unknown>(taskPath.absolute));
   if (options.taskId && options.taskId !== task.taskId) {
     throw new Error(
@@ -85,7 +89,7 @@ export async function loadBaseframeContracts(
   }
 
   const assessmentInputPath = options.projscanPath ?? task.sourceAssessment.path;
-  const assessmentPath = resolveSafeLocalPath(options.repoRoot, assessmentInputPath);
+  const assessmentPath = await resolveSafeLocalPath(options.repoRoot, assessmentInputPath);
   const assessment = validateProjScanAssessment(
     await readJsonFile<unknown>(assessmentPath.absolute)
   );
@@ -116,14 +120,14 @@ export async function buildAgentFlightResult(
   const task = context.agentloopkitTaskPath
     ? validateAgentLoopKitTaskContract(
         await readJsonFile<unknown>(
-          resolveSafeLocalPath(options.repoRoot, context.agentloopkitTaskPath).absolute
+          (await resolveSafeLocalPath(options.repoRoot, context.agentloopkitTaskPath)).absolute
         )
       )
     : buildTaskFallbackFromContext(context);
   const assessment = context.projscanAssessmentPath
     ? validateProjScanAssessment(
         await readJsonFile<unknown>(
-          resolveSafeLocalPath(options.repoRoot, context.projscanAssessmentPath).absolute
+          (await resolveSafeLocalPath(options.repoRoot, context.projscanAssessmentPath)).absolute
         )
       )
     : undefined;
@@ -135,21 +139,25 @@ export async function buildAgentFlightResult(
     allowedPaths: context.expectedScope.allowedPaths,
     excludedPaths: context.expectedScope.excludedPaths
   });
+  const runs = getVerificationRuns(options.session);
   const gates = matchVerificationGates({
     gates: task.verificationGates,
-    runs: getVerificationRuns(options.session),
+    runs,
     events: getSessionEvents(options.session)
   });
+  const staleGates = detectStalePassedGates({
+    gates,
+    runs,
+    currentProofSnapshot: options.currentProofSnapshot
+  });
   const incompleteVerification = detectIncompleteVerificationAttempts(options.session);
-  const verification = buildResultVerification(
-    getVerificationRuns(options.session),
-    incompleteVerification
-  );
+  const verification = buildResultVerification(runs, incompleteVerification);
   const proofGaps = buildBaseframeProofGaps({
     assessment,
     task,
     scopeDrift,
     gates,
+    staleGates,
     session: options.session,
     incompleteVerification
   });
@@ -162,6 +170,7 @@ export async function buildAgentFlightResult(
     task,
     scopeDrift,
     gates,
+    staleGates,
     proofGaps,
     session: options.session,
     incompleteVerification
@@ -211,12 +220,16 @@ export async function buildAgentFlightResult(
 export async function createAgentFlightResult(
   options: CreateAgentFlightResultOptions
 ): Promise<AgentFlightResultV1> {
-  const result = await buildAgentFlightResult(options);
-  if (options.write !== false) {
-    const resultPath = baseframeResultPath(options.repoRoot, result.taskId);
-    await writeJsonFileSafe(resultPath, result, { overwrite: true });
+  const context = options.session.baseframeIntegration;
+  if (!context || options.write === false) {
+    return buildAgentFlightResult(options);
   }
-  return result;
+  const resultPath = baseframeResultPath(options.repoRoot, context.taskId);
+  return withFileLock(`${resultPath}.lock`, async () => {
+    const result = await buildAgentFlightResult(options);
+    await writeJsonFileSafe(resultPath, result, { overwrite: true });
+    return result;
+  });
 }
 
 export function detectScopeDrift(input: DetectScopeDriftInput): ScopeDriftFinding[] {
@@ -258,7 +271,7 @@ export function detectScopeDrift(input: DetectScopeDriftInput): ScopeDriftFindin
 }
 
 export function matchVerificationGates(input: MatchVerificationGateInput): GateEvidenceStatus[] {
-  const incompleteCommands = detectIncompleteCommands(input.events ?? [], input.runs);
+  const incompleteAttempts = detectIncompleteAttempts(input.events ?? [], input.runs);
 
   return input.gates.map((gate) => {
     if (!gate.required || gate.status === "skipped") {
@@ -273,20 +286,25 @@ export function matchVerificationGates(input: MatchVerificationGateInput): GateE
       .map((run, index) => ({ run, index }))
       .filter(({ run }) => commandsMatch(gate.command, run.command));
     const latest = matchingRuns.at(-1);
+    const hasNewerIncompleteAttempt = incompleteAttempts.some(
+      (attempt) =>
+        commandsMatch(gate.command, attempt.command) &&
+        (!latest || !timestampAtOrAfter(latest.run.finishedAt, attempt.startedAt))
+    );
+    if (hasNewerIncompleteAttempt) {
+      return {
+        gateId: gate.id,
+        command: gate.command,
+        status: "incomplete"
+      };
+    }
+
     if (latest) {
       return {
         gateId: gate.id,
         command: gate.command,
         status: latest.run.status,
         matchingVerificationRunId: latest.run.id ?? `verification-${latest.index + 1}`
-      };
-    }
-
-    if (incompleteCommands.some((command) => commandsMatch(gate.command, command))) {
-      return {
-        gateId: gate.id,
-        command: gate.command,
-        status: "incomplete"
       };
     }
 
@@ -304,51 +322,53 @@ export async function updateBaseframeWorkflowManifest(
   assertSafeTaskId(options.taskId);
   const resultPath = normalizeRepoRelativePath(options.resultPath);
   const manifestPath = join(options.repoRoot, ".baseframe", "agent-workflow.json");
-  const nowIso = (options.now ?? new Date()).toISOString();
-  const rawExisting = (await pathExists(manifestPath))
-    ? await readJsonFile<unknown>(manifestPath).catch(() => ({}))
-    : {};
-  const existing = isPlainObject(rawExisting) ? rawExisting : {};
-  const existingTaskId =
-    typeof existing.taskId === "string" && existing.taskId.trim().length > 0
-      ? existing.taskId
-      : undefined;
-  const preserveExisting = !existingTaskId || existingTaskId === options.taskId;
-  const preservedFields = preserveExisting ? omitLegacyAgentFlightKey(existing) : {};
-  const existingTools =
-    preserveExisting && isPlainObject(existing.tools) ? { ...existing.tools } : {};
-  const existingIntent =
-    preserveExisting && typeof existing.intent === "string" && existing.intent.trim().length > 0
-      ? existing.intent
-      : undefined;
-  const existingCreatedAt =
-    preserveExisting &&
-    typeof existing.createdAt === "string" &&
-    existing.createdAt.trim().length > 0
-      ? existing.createdAt
-      : undefined;
-  const fallbackIntent =
-    typeof options.intent === "string" && options.intent.trim().length > 0
-      ? options.intent
-      : options.taskId;
+  await withFileLock(`${manifestPath}.lock`, async () => {
+    const nowIso = (options.now ?? new Date()).toISOString();
+    const rawExisting = (await pathExists(manifestPath))
+      ? await readJsonFile<unknown>(manifestPath).catch(() => ({}))
+      : {};
+    const existing = isPlainObject(rawExisting) ? rawExisting : {};
+    const existingTaskId =
+      typeof existing.taskId === "string" && existing.taskId.trim().length > 0
+        ? existing.taskId
+        : undefined;
+    const preserveExisting = !existingTaskId || existingTaskId === options.taskId;
+    const preservedFields = preserveExisting ? omitLegacyAgentFlightKey(existing) : {};
+    const existingTools =
+      preserveExisting && isPlainObject(existing.tools) ? { ...existing.tools } : {};
+    const existingIntent =
+      preserveExisting && typeof existing.intent === "string" && existing.intent.trim().length > 0
+        ? existing.intent
+        : undefined;
+    const existingCreatedAt =
+      preserveExisting &&
+      typeof existing.createdAt === "string" &&
+      existing.createdAt.trim().length > 0
+        ? existing.createdAt
+        : undefined;
+    const fallbackIntent =
+      typeof options.intent === "string" && options.intent.trim().length > 0
+        ? options.intent
+        : options.taskId;
 
-  const next = {
-    ...preservedFields,
-    schemaVersion: "1.0",
-    taskId: options.taskId,
-    intent: existingIntent ?? fallbackIntent,
-    createdAt: existingCreatedAt ?? nowIso,
-    updatedAt: nowIso,
-    tools: {
-      ...existingTools,
-      agentflight: {
-        status: "completed",
-        resultPath,
-        version: options.version
+    const next = {
+      ...preservedFields,
+      schemaVersion: "1.0",
+      taskId: options.taskId,
+      intent: existingIntent ?? fallbackIntent,
+      createdAt: existingCreatedAt ?? nowIso,
+      updatedAt: nowIso,
+      tools: {
+        ...existingTools,
+        agentflight: {
+          status: "completed",
+          resultPath,
+          version: options.version
+        }
       }
-    }
-  };
-  await writeJsonFileSafe(manifestPath, next, { overwrite: true });
+    };
+    await writeJsonFileSafe(manifestPath, next, { overwrite: true });
+  });
 }
 
 export function baseframeResultRelativePath(taskId: string): string {
@@ -430,6 +450,7 @@ function validateProjScanAssessment(value: unknown): ProjScanAssessmentV1 {
   expectLiteral(object.kind, "projscan-assessment", "ProjScan assessment", "kind");
   expectProducer(object.producer, "projscan", "ProjScan assessment");
   expectString(object.taskId, "ProjScan assessment", "taskId");
+  assertSafeTaskId(object.taskId as string);
   expectString(object.intent, "ProjScan assessment", "intent");
   expectString(object.generatedAt, "ProjScan assessment", "generatedAt");
   expectEnum(
@@ -443,14 +464,30 @@ function validateProjScanAssessment(value: unknown): ProjScanAssessmentV1 {
   expectString(repository.root, "ProjScan assessment repository", "root");
   expectArray(object.impactedAreas, "ProjScan assessment", "impactedAreas");
   const reviewFocus = expectArray(object.reviewFocus, "ProjScan assessment", "reviewFocus");
-  expectArray(object.risks, "ProjScan assessment", "risks");
+  const risks = expectArray(object.risks, "ProjScan assessment", "risks");
   expectArray(object.suggestedChecks, "ProjScan assessment", "suggestedChecks");
   const reviewFocusPaths = reviewFocus.map((item) => {
     const focus = expectObject(item, "ProjScan reviewFocus");
     expectString(focus.path, "ProjScan reviewFocus", "path");
+    expectEnum(focus.priority, ["high", "medium", "low"], "ProjScan reviewFocus", "priority");
+    expectStringArray(focus.reasons, "ProjScan reviewFocus", "reasons");
     return focus.path as string;
   });
   validatePathList(reviewFocusPaths, "ProjScan reviewFocus");
+  for (const item of risks) {
+    const risk = expectObject(item, "ProjScan risk");
+    expectString(risk.id, "ProjScan risk", "id");
+    expectEnum(risk.severity, ["info", "warning", "blocking"], "ProjScan risk", "severity");
+    expectString(risk.category, "ProjScan risk", "category");
+    expectString(risk.message, "ProjScan risk", "message");
+    if (risk.files !== undefined) {
+      expectStringArray(risk.files, "ProjScan risk", "files");
+      validatePathList(risk.files as string[], "ProjScan risk.files");
+    }
+    if (risk.suggestedAction !== undefined) {
+      expectString(risk.suggestedAction, "ProjScan risk", "suggestedAction");
+    }
+  }
   validateArtifactPaths(object.artifacts, "ProjScan artifacts");
   return value as ProjScanAssessmentV1;
 }
@@ -461,6 +498,7 @@ function validateAgentLoopKitTaskContract(value: unknown): AgentLoopKitTaskContr
   expectLiteral(object.kind, "agentloopkit-task", "AgentLoopKit task contract", "kind");
   expectProducer(object.producer, "agentloopkit", "AgentLoopKit task contract");
   expectString(object.taskId, "AgentLoopKit task contract", "taskId");
+  assertSafeTaskId(object.taskId as string);
   expectString(object.intent, "AgentLoopKit task contract", "intent");
   expectString(object.title, "AgentLoopKit task contract", "title");
   expectString(object.createdAt, "AgentLoopKit task contract", "createdAt");
@@ -480,10 +518,58 @@ function validateAgentLoopKitTaskContract(value: unknown): AgentLoopKitTaskContr
   const scope = expectObject(object.scope, "AgentLoopKit scope");
   expectStringArray(scope.allowedPaths, "AgentLoopKit scope", "allowedPaths");
   expectStringArray(scope.excludedPaths, "AgentLoopKit scope", "excludedPaths");
-  expectArray(scope.reviewFirst, "AgentLoopKit scope", "reviewFirst");
-  expectArray(object.acceptanceCriteria, "AgentLoopKit task contract", "acceptanceCriteria");
-  expectArray(object.verificationGates, "AgentLoopKit task contract", "verificationGates");
-  expectArray(object.risks, "AgentLoopKit task contract", "risks");
+  const reviewFirst = expectArray(scope.reviewFirst, "AgentLoopKit scope", "reviewFirst");
+  const reviewFirstPaths = reviewFirst.map((item) => {
+    const entry = expectObject(item, "AgentLoopKit scope.reviewFirst");
+    expectString(entry.path, "AgentLoopKit scope.reviewFirst", "path");
+    expectStringArray(entry.reasons, "AgentLoopKit scope.reviewFirst", "reasons");
+    return entry.path as string;
+  });
+  const acceptanceCriteria = expectArray(
+    object.acceptanceCriteria,
+    "AgentLoopKit task contract",
+    "acceptanceCriteria"
+  );
+  for (const item of acceptanceCriteria) {
+    const criterion = expectObject(item, "AgentLoopKit acceptanceCriterion");
+    expectString(criterion.id, "AgentLoopKit acceptanceCriterion", "id");
+    expectString(criterion.text, "AgentLoopKit acceptanceCriterion", "text");
+    expectEnum(
+      criterion.status,
+      ["pending", "satisfied", "failed", "unknown"],
+      "AgentLoopKit acceptanceCriterion",
+      "status"
+    );
+  }
+  const verificationGates = expectArray(
+    object.verificationGates,
+    "AgentLoopKit task contract",
+    "verificationGates"
+  );
+  for (const item of verificationGates) {
+    const gate = expectObject(item, "AgentLoopKit verificationGate");
+    expectString(gate.id, "AgentLoopKit verificationGate", "id");
+    expectString(gate.command, "AgentLoopKit verificationGate", "command");
+    expectString(gate.reason, "AgentLoopKit verificationGate", "reason");
+    expectBoolean(gate.required, "AgentLoopKit verificationGate", "required");
+    expectEnum(
+      gate.status,
+      ["pending", "passed", "failed", "skipped"],
+      "AgentLoopKit verificationGate",
+      "status"
+    );
+  }
+  const risks = expectArray(object.risks, "AgentLoopKit task contract", "risks");
+  for (const item of risks) {
+    const risk = expectObject(item, "AgentLoopKit risk");
+    expectString(risk.id, "AgentLoopKit risk", "id");
+    expectEnum(risk.severity, ["info", "warning", "blocking"], "AgentLoopKit risk", "severity");
+    expectString(risk.message, "AgentLoopKit risk", "message");
+    if (risk.files !== undefined) {
+      expectStringArray(risk.files, "AgentLoopKit risk", "files");
+      validatePathList(risk.files as string[], "AgentLoopKit risk.files");
+    }
+  }
   expectEnum(
     object.status,
     ["draft", "active", "blocked", "complete"],
@@ -493,6 +579,7 @@ function validateAgentLoopKitTaskContract(value: unknown): AgentLoopKitTaskContr
   validatePathList([sourceAssessment.path as string], "AgentLoopKit sourceAssessment.path");
   validatePathList(scope.allowedPaths as string[], "AgentLoopKit scope.allowedPaths");
   validatePathList(scope.excludedPaths as string[], "AgentLoopKit scope.excludedPaths");
+  validatePathList(reviewFirstPaths, "AgentLoopKit scope.reviewFirst");
   return value as AgentLoopKitTaskContractV1;
 }
 
@@ -555,11 +642,59 @@ function buildResultVerification(
   ];
 }
 
+interface StaleGateFinding {
+  gate: GateEvidenceStatus;
+  staleFiles: string[];
+}
+
+function detectStalePassedGates(input: {
+  gates: GateEvidenceStatus[];
+  runs: VerificationRun[];
+  currentProofSnapshot?: ProofSnapshot | undefined;
+}): StaleGateFinding[] {
+  if (!input.currentProofSnapshot || input.currentProofSnapshot.source !== "git_status") {
+    return [];
+  }
+
+  const findings: StaleGateFinding[] = [];
+  for (const gate of input.gates) {
+    if (gate.status !== "passed") continue;
+    const matchedRun = findRunForGate(gate, input.runs);
+    if (!matchedRun?.proofSnapshot || matchedRun.proofSnapshot.source !== "git_status") continue;
+
+    const comparison = compareProofSnapshotToCurrent(
+      matchedRun.proofSnapshot,
+      input.currentProofSnapshot
+    );
+    if (!comparison.current) {
+      findings.push({
+        gate,
+        staleFiles: comparison.staleFiles
+      });
+    }
+  }
+  return findings;
+}
+
+function findRunForGate(
+  gate: GateEvidenceStatus,
+  runs: VerificationRun[]
+): VerificationRun | undefined {
+  if (gate.matchingVerificationRunId) {
+    const byId = runs.find(
+      (run, index) => (run.id ?? `verification-${index + 1}`) === gate.matchingVerificationRunId
+    );
+    if (byId) return byId;
+  }
+  return [...runs].reverse().find((run) => commandsMatch(gate.command, run.command));
+}
+
 function buildBaseframeProofGaps(input: {
   assessment?: ProjScanAssessmentV1 | undefined;
   task: AgentLoopKitTaskContractV1;
   scopeDrift: ScopeDriftFinding[];
   gates: GateEvidenceStatus[];
+  staleGates: StaleGateFinding[];
   session: AgentFlightSession;
   incompleteVerification: IncompleteVerificationAttempt[];
 }): AgentFlightResultV1["proofGaps"] {
@@ -649,6 +784,15 @@ function buildBaseframeProofGaps(input: {
     }
   }
 
+  for (const stale of input.staleGates) {
+    gaps.push({
+      severity: "blocking",
+      message: `Required verification gate proof is stale: ${stale.gate.command}`,
+      suggestedCommand: stale.gate.command,
+      relatedFiles: stale.staleFiles
+    });
+  }
+
   for (const run of getUnresolvedFailedRuns(getVerificationRuns(input.session))) {
     gaps.push({
       severity: "blocking",
@@ -673,6 +817,7 @@ function determineBaseframeReadiness(input: {
   task: AgentLoopKitTaskContractV1;
   scopeDrift: ScopeDriftFinding[];
   gates: GateEvidenceStatus[];
+  staleGates: StaleGateFinding[];
   proofGaps: AgentFlightResultV1["proofGaps"];
   session: AgentFlightSession;
   incompleteVerification: IncompleteVerificationAttempt[];
@@ -687,7 +832,9 @@ function determineBaseframeReadiness(input: {
   ) {
     return "blocked_by_failed_verification";
   }
-  if (input.gates.some((gate) => gate.status === "missing")) return "needs_verification";
+  if (input.gates.some((gate) => gate.status === "missing") || input.staleGates.length > 0) {
+    return "needs_verification";
+  }
   if (
     input.assessment?.verdict === "block" ||
     input.assessment?.risks.some((risk) => risk.severity === "blocking") ||
@@ -851,18 +998,13 @@ interface IncompleteVerificationAttempt {
 function detectIncompleteVerificationAttempts(
   session: AgentFlightSession
 ): IncompleteVerificationAttempt[] {
-  return detectIncompleteCommands(getSessionEvents(session), getVerificationRuns(session)).map(
-    (command) => ({
-      command,
-      startedAt:
-        getSessionEvents(session).find(
-          (event) => event.type === "verification_started" && readEventCommand(event) === command
-        )?.timestamp ?? ""
-    })
-  );
+  return detectIncompleteAttempts(getSessionEvents(session), getVerificationRuns(session));
 }
 
-function detectIncompleteCommands(events: SessionEvent[], runs: VerificationRun[]): string[] {
+function detectIncompleteAttempts(
+  events: SessionEvent[],
+  runs: VerificationRun[]
+): IncompleteVerificationAttempt[] {
   const completed = new Map<string, string>();
   for (const event of events) {
     if (event.type !== "verification_passed" && event.type !== "verification_failed") continue;
@@ -883,8 +1025,7 @@ function detectIncompleteCommands(events: SessionEvent[], runs: VerificationRun[
     .filter((attempt) => {
       const completedAt = completed.get(normalizeCommandString(attempt.command));
       return !completedAt || !timestampAtOrAfter(completedAt, attempt.startedAt);
-    })
-    .map((attempt) => attempt.command);
+    });
 }
 
 function recordLatestCompletion(
@@ -1010,18 +1151,65 @@ function escapeRegExp(value: string): string {
   return value.replace(/[\\^$+?.()|[\]{}]/g, "\\$&");
 }
 
-function resolveSafeLocalPath(
+async function resolveSafeLocalPath(
   repoRoot: string,
   inputPath: string
-): { absolute: string; relative: string } {
+): Promise<{ absolute: string; relative: string }> {
   const normalizedInput = normalizeRepoRelativePath(inputPath);
-  const absolute = isAbsolute(inputPath) ? resolve(inputPath) : resolve(repoRoot, normalizedInput);
   const repo = resolve(repoRoot);
+  const absolute = resolve(repo, normalizedInput);
   const relativePath = relative(repo, absolute);
-  if (relativePath === "" || (!relativePath.startsWith("..") && !isAbsolute(relativePath))) {
+  if (relativePath !== "" && (relativePath.startsWith("..") || isAbsolute(relativePath))) {
+    throw new Error(`Unsafe Baseframe path: ${inputPath}`);
+  }
+
+  const realRepo = await realpath(repo);
+  const realTarget = await resolveExistingRealPath(absolute);
+  if (realTarget === null) {
+    await assertNotEscapingDanglingSymlink(realRepo, absolute, inputPath);
     return { absolute, relative: relativePath.split(sep).join("/") };
   }
+
+  const realRelative = relative(realRepo, realTarget);
+  if (realRelative === "" || (!realRelative.startsWith("..") && !isAbsolute(realRelative))) {
+    return { absolute: realTarget, relative: relativePath.split(sep).join("/") };
+  }
   throw new Error(`Unsafe Baseframe path: ${inputPath}`);
+}
+
+async function resolveExistingRealPath(target: string): Promise<string | null> {
+  try {
+    return await realpath(target);
+  } catch (error) {
+    if (isNodeError(error) && error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+async function assertNotEscapingDanglingSymlink(
+  realRepo: string,
+  absolute: string,
+  inputPath: string
+): Promise<void> {
+  let linkTarget: string | null = null;
+  try {
+    const linkStats = await lstat(absolute);
+    if (linkStats.isSymbolicLink()) {
+      linkTarget = await readlink(absolute);
+    }
+  } catch {
+    return;
+  }
+  if (linkTarget === null) return;
+  const resolvedLinkTarget = resolve(dirname(absolute), linkTarget);
+  const linkRel = relative(realRepo, resolvedLinkTarget);
+  if (linkRel !== "" && (linkRel.startsWith("..") || isAbsolute(linkRel))) {
+    throw new Error(`Unsafe Baseframe path: ${inputPath}`);
+  }
+}
+
+function isNodeError(error: unknown): error is NodeJS.ErrnoException {
+  return typeof error === "object" && error !== null && "code" in error;
 }
 
 function normalizeRepoRelativePath(path: string): string {
@@ -1094,6 +1282,12 @@ function expectStringArray(value: unknown, label: string, field: string): void {
 function expectString(value: unknown, label: string, field: string): void {
   if (typeof value !== "string" || value.trim().length === 0) {
     throw new Error(`Invalid ${label}: expected ${field} string.`);
+  }
+}
+
+function expectBoolean(value: unknown, label: string, field: string): void {
+  if (typeof value !== "boolean") {
+    throw new Error(`Invalid ${label}: expected ${field} boolean.`);
   }
 }
 
@@ -1189,13 +1383,41 @@ Next Action
 ${nextGate ? `Run or fix ${nextGate.command}.` : "Hand off for review."}`;
 }
 
-export function formatBaseframeResultForMarkdown(result: AgentFlightResultV1): string {
-  const text = formatBaseframeResultForDisplay(result);
-  return text
-    .split("\n\n")
-    .map((section) => {
-      const [heading, ...body] = section.split("\n");
-      return `## ${heading}\n${body.join("\n")}`;
-    })
-    .join("\n\n");
+export function formatBaseframeResultForMarkdown(
+  result: AgentFlightResultV1,
+  options?: { headingPrefix?: "##" | "###" | undefined }
+): string {
+  const heading = options?.headingPrefix ?? "##";
+  const md = (value: string) => escapeMarkdownTextForDisplay(value);
+  const assessment = result.proofGaps.find((gap) => gap.message.startsWith("ProjScan"));
+  const nextGate = result.gates.find(
+    (gate) => gate.status === "missing" || gate.status === "failed" || gate.status === "incomplete"
+  );
+  const drift = result.scopeDrift.length
+    ? result.scopeDrift.map((finding) => `- ${md(finding.path)}: ${md(finding.reason)}`).join("\n")
+    : "- No scope drift detected.";
+  const gates = result.gates.length
+    ? result.gates
+        .map((gate) => `- ${md(gate.status.toUpperCase())} ${md(gate.command)}`)
+        .join("\n")
+    : "- No gates imported.";
+  const reviewFocus = result.reviewFocus.length
+    ? result.reviewFocus
+        .map((item) => `- ${md(item.path)}: ${md(item.reasons.join("; "))}`)
+        .join("\n")
+    : "- No review focus imported.";
+  const proofGaps = result.proofGaps.length
+    ? result.proofGaps.map((gap) => `- ${md(gap.severity)}: ${md(gap.message)}`).join("\n")
+    : "- No proof gaps.";
+
+  return [
+    `${heading} Repository Assessment\n${assessment ? md(assessment.message) : "No blocking repository assessment finding."}`,
+    `${heading} Task Contract\n${result.gates.length} verification gates imported.`,
+    `${heading} Scope Adherence\n${drift}`,
+    `${heading} Verification Gates\n${gates}`,
+    `${heading} Review Focus\n${reviewFocus}`,
+    `${heading} Proof Gaps\n${proofGaps}`,
+    `${heading} Readiness\n${md(result.readiness)}`,
+    `${heading} Next Action\n${nextGate ? `Run or fix ${md(nextGate.command)}.` : "Hand off for review."}`
+  ].join("\n\n");
 }

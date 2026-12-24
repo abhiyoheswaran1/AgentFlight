@@ -283,6 +283,27 @@ describe("proof calibration", () => {
     ]);
     expect(history.skipped).toEqual([]);
   });
+
+  it("skips valid-JSON but malformed session shapes (null, array, empty object, missing git) without crashing (AF-07)", async () => {
+    const repoRoot = await createTempRepo();
+    const sessionsPath = join(repoRoot, ".agentflight", "sessions");
+    await mkdir(sessionsPath, { recursive: true });
+
+    await writeFile(join(sessionsPath, "af-null.json"), "null\n", "utf8");
+    await writeFile(join(sessionsPath, "af-array.json"), "[]\n", "utf8");
+    await writeFile(join(sessionsPath, "af-empty.json"), "{}\n", "utf8");
+    await writeFile(
+      join(sessionsPath, "af-missing-git.json"),
+      JSON.stringify({ id: "af-missing-git", task: { title: "Missing git" } }),
+      "utf8"
+    );
+    await writeSession(repoRoot, readySession({ id: "af-valid-1", commands: ["npm test"] }));
+
+    const history = await loadProofCalibrationHistory(repoRoot);
+
+    expect(history.sessions.map((s) => s.id)).toEqual(["af-valid-1"]);
+    expect(history.skipped).toHaveLength(4);
+  });
 });
 
 function readySession(options: {

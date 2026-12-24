@@ -1,7 +1,9 @@
+import { join } from "node:path";
 import type { CommandRunner } from "./process.js";
 import { runCommand } from "./process.js";
 import type { GitInfo } from "../types/index.js";
 import { filterBuiltInRuntimePaths } from "./changed-files.js";
+import { pathExists } from "./fs-safe.js";
 
 export async function getRepositoryRoot(
   cwd: string,
@@ -9,6 +11,28 @@ export async function getRepositoryRoot(
 ): Promise<string> {
   const result = await run("git", ["rev-parse", "--show-toplevel"], { cwd, timeoutMs: 10_000 });
   return result.exitCode === 0 && result.stdout.trim() ? result.stdout.trim() : cwd;
+}
+
+export async function getCurrentGitCommit(
+  repoRoot: string,
+  run: CommandRunner = runCommand
+): Promise<string | null> {
+  if (!(await pathExists(join(repoRoot, ".git")))) {
+    return null;
+  }
+  const result = await run("git", ["rev-parse", "--short", "HEAD"], {
+    cwd: repoRoot,
+    timeoutMs: 10_000
+  });
+  return result.exitCode === 0 && result.stdout.trim() ? result.stdout.trim() : null;
+}
+
+export function normalizeGitBaseRef(baseRef: string): string {
+  const trimmed = baseRef.trim();
+  if (!trimmed || trimmed.startsWith("-") || /[\s\0]/.test(trimmed)) {
+    throw new Error(`Invalid git base ref: "${baseRef}".`);
+  }
+  return trimmed;
 }
 
 export interface ListChangedFilesOptions {
@@ -119,14 +143,6 @@ function parseGitDiffFiles(output: string): string[] {
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
-}
-
-function normalizeGitBaseRef(baseRef: string): string {
-  const trimmed = baseRef.trim();
-  if (!trimmed || trimmed.startsWith("-") || /[\s\0]/.test(trimmed)) {
-    throw new Error(`Invalid git base ref: "${baseRef}".`);
-  }
-  return trimmed;
 }
 
 function uniquePreserveOrder(files: string[]): string[] {

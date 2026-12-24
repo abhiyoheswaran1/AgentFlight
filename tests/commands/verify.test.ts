@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createTempRepo } from "../helpers/temp.js";
@@ -431,6 +431,25 @@ describe("verify command", () => {
     expect(result.output).toContain(
       "No verification command was provided and no commands are configured"
     );
+  });
+
+  it("does not leave .verification-*.claim files behind after runVerifyCommand (AF-03)", async () => {
+    const repoRoot = await startedRepo();
+
+    const result = await runVerifyCommand({
+      repoRoot,
+      commandArgs: [process.execPath, "-e", "console.log('clean evidence')"],
+      now: () => new Date("2026-06-13T12:00:00.000Z")
+    });
+
+    expect(result.exitCode).toBe(0);
+    const current = JSON.parse(
+      await readFile(join(repoRoot, ".agentflight", "current", "session.json"), "utf8")
+    ) as { id: string };
+    const evidenceEntries = await readdir(join(repoRoot, ".agentflight", "evidence", current.id));
+    expect(evidenceEntries.some((entry) => entry.endsWith(".claim"))).toBe(false);
+    expect(evidenceEntries).toContain("verification-1.stdout.txt");
+    expect(evidenceEntries).toContain("verification-1.stderr.txt");
   });
 });
 

@@ -4,6 +4,21 @@ All notable AgentFlight changes are documented here.
 
 ## Unreleased
 
+## [0.16.4] - 2026-12-24
+
+### Security
+
+- Blocked symlink escapes in `resolveSafeLocalPath()` (`baseframe.ts`) and path traversal / external symlink dereferencing in `fingerprintChangedFile()` (`proof-snapshot.ts`), and validated `taskId` and nested Baseframe element shapes at load time.
+- Escaped all Baseframe contract fields and gate commands in Markdown reports, PR comments, resume prompts, and Review Passports to prevent raw HTML and heading injection.
+- Hardened Windows `.cmd`/`.bat` execution in `src/core/process.ts` against `cmd.exe` quote-breakout injection and moved invocation resolution inside `runCommand`'s error guard.
+
+### Fixed
+
+- Added `--base <ref>` support across `start`, `verify`, `snapshot`, `history`, `report`, `replay`, `resume`, `finalize`, `finish`, and `handoff` (with session-level `baseRef` inheritance and live `HEAD` commit tracking) so committed PR branches verify cleanly under `guard --once --base <ref>`.
+- Checked proof freshness and newer incomplete reruns in Baseframe `agentflight-result.json`, evaluated proof freshness per required proof kind, detected disappeared files and `unreadable` entries in `compareProofSnapshotToCurrent`, and prevented older passing runs from masking unresolved failures.
+- Added stale-lock recovery (dead PID / TTL) in `withFileLock()`, stopped leaking `.verification-*.claim` files, locked concurrent writes to `current/session.json` and `.baseframe/` files, and switched `stableStringify()` to locale-independent UTF-16 key sorting.
+- Prevented `handoff --accept` from persisting `"accepted"` receipts on Baseframe-blocked sessions, aligned `finish` / `ReviewPassportV1` readiness and blocking signals with exit code `1`, skipped malformed historical session JSON files cleanly, guarded `NaN` dates in `compareSessionSummaries`, prioritized local `PATH` ahead of `npx` in `runToolWithFallback`, returned exit code `1` from `doctor` on errors, preserved regex backslashes and rejected unquoted shell operators in `parseCommandLine`, and fixed `guard` watch `SIGINT` cleanup and `--interval Infinity` overflow.
+
 ## [0.16.3] - 2026-12-24
 
 ### Fixed

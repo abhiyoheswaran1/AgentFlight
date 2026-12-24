@@ -16,6 +16,7 @@ export interface VerifyCommandOptions {
   repoRoot: string;
   commandArgs?: string[] | undefined;
   profile?: string | undefined;
+  baseRef?: string | undefined;
   now?: (() => Date) | undefined;
   commandRunner?: CommandRunner | undefined;
   heartbeatIntervalMs?: number | undefined;
@@ -39,14 +40,17 @@ export async function runVerifyCommand(
   const missingCommand = buildMissingCommandResult(commandResolution);
   if (missingCommand) return missingCommand;
 
+  const effectiveBaseRef = options.baseRef ?? session.baseRef;
   const { output, runs } = await runResolvedVerificationCommands(
     options,
     session,
-    commandResolution
+    commandResolution,
+    effectiveBaseRef
   );
   await refreshBaseframeResultIfPresent({
     repoRoot: options.repoRoot,
     session: await readCurrentSession(options.repoRoot),
+    baseRef: effectiveBaseRef,
     now: options.now?.() ?? new Date()
   });
 
@@ -60,7 +64,8 @@ export async function runVerifyCommand(
 async function runResolvedVerificationCommands(
   options: VerifyCommandOptions,
   initialSession: AgentFlightSession,
-  commandResolution: CommandSetResolution
+  commandResolution: CommandSetResolution,
+  baseRef: string | undefined
 ): Promise<{ output: string[]; runs: VerificationRun[] }> {
   let session = initialSession;
   const output = buildVerificationOutputHeader(commandResolution.profileName);
@@ -73,7 +78,8 @@ async function runResolvedVerificationCommands(
       options,
       session,
       commandArgs,
-      changedFileIgnore
+      changedFileIgnore,
+      baseRef
     );
     session = result.session;
     runs.push(result.run);
@@ -96,7 +102,8 @@ async function runSingleVerificationCommand(
   options: VerifyCommandOptions,
   session: AgentFlightSession,
   commandArgs: string[],
-  changedFileIgnore: string[]
+  changedFileIgnore: string[],
+  baseRef: string | undefined
 ): Promise<{ session: AgentFlightSession; run: VerificationRun }> {
   const command = formatCommand(commandArgs);
   let updatedSession = await appendSessionEvent(options.repoRoot, session, {
@@ -111,6 +118,7 @@ async function runSingleVerificationCommand(
       repoRoot: options.repoRoot,
       session: updatedSession,
       commandArgs,
+      baseRef,
       now: options.now,
       commandRunner: options.commandRunner,
       changedFileIgnore

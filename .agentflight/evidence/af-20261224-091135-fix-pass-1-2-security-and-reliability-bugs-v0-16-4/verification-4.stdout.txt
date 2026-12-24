@@ -1,0 +1,4 @@
+
+> agentflight@0.16.4 build
+> tsc -p tsconfig.build.json
+

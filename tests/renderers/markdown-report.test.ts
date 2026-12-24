@@ -1038,6 +1038,81 @@ describe("markdown proof report", () => {
     expect(markdown).not.toContain("## Tooling");
     expect(markdown).not.toContain("posted to GitHub");
   });
+
+  it("escapes HTML and heading injection in Baseframe markdown output across full and pr-comment modes (AF-05)", () => {
+    const input = {
+      task: "Baseframe injection test",
+      sessionId: "af-baseframe-escape",
+      startedAt: "2026-06-26T10:00:00.000Z",
+      changedFiles: ["src/auth/reset.ts"],
+      risk: {
+        level: "high" as const,
+        changedFiles: 1,
+        categories: [{ category: "auth" as const, files: ["src/auth/reset.ts"] }],
+        reasons: ["Auth file changed."]
+      },
+      verificationCommands: [],
+      verificationEvidence: [],
+      baseframeResult: {
+        schemaVersion: "1.0" as const,
+        kind: "agentflight-result" as const,
+        producer: { name: "agentflight" as const, version: "0.16.3" },
+        taskId: "task-1",
+        generatedAt: "2026-06-26T10:10:00.000Z",
+        source: {},
+        readiness: "needs_verification" as const,
+        summary: "Readiness: needs_verification.",
+        changedFiles: ["src/auth/reset.ts"],
+        scopeDrift: [
+          {
+            path: "src/<img src=x onerror=alert(1)>.ts",
+            reason: "outside-allowed-scope\n\n## Injected Drift Heading"
+          }
+        ],
+        verification: [],
+        gates: [
+          {
+            gateId: "auth-tests",
+            command: "npm test <script>alert(1)</script>\n\n## Injected Gate Heading",
+            status: "missing" as const
+          }
+        ],
+        proofGaps: [
+          {
+            severity: "blocking" as const,
+            message: "ProjScan blocked: <script>evil()</script>\n## Injected Assessment"
+          }
+        ],
+        reviewFocus: [
+          {
+            path: "src/auth/reset.ts",
+            priority: "high" as const,
+            reasons: ["<details>open</details>\n## Injected Focus"],
+            sources: ["projscan" as const]
+          }
+        ],
+        artifacts: []
+      },
+      tooling: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    };
+
+    const fullMarkdown = renderMarkdownReport(input, { mode: "full" });
+    const prComment = renderMarkdownReport(input, { mode: "pr-comment" });
+
+    for (const rendered of [fullMarkdown, prComment]) {
+      expect(rendered).not.toContain("<script>");
+      expect(rendered).not.toContain("<img ");
+      expect(rendered).not.toContain("\n## Injected");
+      expect(rendered).not.toContain("\n### Injected");
+      expect(rendered).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    }
+    expect(fullMarkdown).toContain("\n## Verification Gates\n");
+    expect(prComment).toContain("\n### Verification Gates\n");
+    expect(prComment).not.toContain("\n## Verification Gates\n");
+  });
 });
 
 function headingLineIndex(markdown: string, heading: string): number {

@@ -55,6 +55,7 @@ export interface AgentFlightSession {
   startedAt: string;
   repoRoot: string;
   git: GitInfo;
+  baseRef?: string;
   packageManager: string | null;
   repoSummary?: string;
   verificationCommands: string[];

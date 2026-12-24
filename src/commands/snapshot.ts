@@ -1,6 +1,6 @@
 import { filterChangedFiles } from "../core/changed-files.js";
 import { loadConfig } from "../core/config.js";
-import { getGitInfo } from "../core/git.js";
+import { getGitInfo, listChangedFiles } from "../core/git.js";
 import { buildProofSnapshot } from "../core/proof-snapshot.js";
 import { resolveProjectReviewContractConfig } from "../core/project-review-contract.js";
 import { analyzeRisk } from "../core/risk.js";
@@ -16,6 +16,7 @@ export interface SnapshotCommandOptions {
   note?: string | undefined;
   now?: Date | undefined;
   git?: GitInfo | undefined;
+  baseRef?: string | undefined;
 }
 
 export interface SnapshotCommandResult {
@@ -29,8 +30,15 @@ export async function runSnapshotCommand(
   const session = await readCurrentSession(options.repoRoot);
   const now = options.now ?? new Date();
   const config = await loadConfig(options.repoRoot);
+  const effectiveBaseRef = options.baseRef ?? session.baseRef;
   const rawGit = options.git ?? (await getGitInfo(options.repoRoot));
-  const changedFiles = filterChangedFiles(rawGit.changedFiles, {
+  const rawChangedFiles = options.git
+    ? rawGit.changedFiles
+    : await listChangedFiles(
+        options.repoRoot,
+        effectiveBaseRef ? { baseRef: effectiveBaseRef } : undefined
+      );
+  const changedFiles = filterChangedFiles(rawChangedFiles, {
     ignore: config?.changedFileFilters?.ignore
   });
   const git = {
@@ -47,7 +55,7 @@ export async function runSnapshotCommand(
     repoRoot: options.repoRoot,
     changedFiles: git.changedFiles,
     capturedAt: now.toISOString(),
-    gitCommit: session.git.commit ?? null
+    gitCommit: rawGit.commit ?? session.git.commit ?? null
   });
   const review = buildReviewIntelligence({
     changedFiles: git.changedFiles,
@@ -88,6 +96,8 @@ export async function runSnapshotCommand(
     repoRoot: options.repoRoot,
     session: updatedSession,
     changedFiles: git.changedFiles,
+    baseRef: effectiveBaseRef,
+    currentProofSnapshot,
     now
   });
 

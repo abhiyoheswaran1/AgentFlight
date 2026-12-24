@@ -262,6 +262,84 @@ describe("history command", () => {
     );
   });
 
+  it("marks current accepted receipts stale on --base branches when committed files change after acceptance", async () => {
+    const repoRoot = await createTempRepo();
+    await initAgentFlight({ repoRoot, now: new Date("2026-06-13T09:00:00.000Z") });
+    await writeFile(join(repoRoot, "README.md"), "base branch\n", "utf8");
+    await runGit(repoRoot, ["init", "-b", "main"]);
+    await runGit(repoRoot, ["config", "user.email", "agentflight@example.invalid"]);
+    await runGit(repoRoot, ["config", "user.name", "AgentFlight Test"]);
+    await runGit(repoRoot, [
+      "add",
+      "README.md",
+      ".agentflight/.gitignore",
+      ".agentflight/config.json"
+    ]);
+    await runGit(repoRoot, ["commit", "-m", "Base commit"]);
+
+    await runGit(repoRoot, ["checkout", "-b", "feat/history-base"]);
+    await mkdir(join(repoRoot, "docs"), { recursive: true });
+    await writeFile(join(repoRoot, "docs", "guide.md"), "v1\n", "utf8");
+    await runGit(repoRoot, ["add", "docs/guide.md"]);
+    await runGit(repoRoot, ["commit", "-m", "First branch commit"]);
+
+    const receiptSnapshot = await buildProofSnapshot({
+      repoRoot,
+      changedFiles: ["docs/guide.md"],
+      capturedAt: "2026-06-13T11:30:00.000Z",
+      gitCommit: "commit1"
+    });
+    const started = await startSession({
+      repoRoot,
+      task: "Accepted base-ref branch review",
+      baseRef: "main",
+      now: new Date("2026-06-13T11:00:00.000Z"),
+      git: {
+        branch: "feat/history-base",
+        commit: "commit1",
+        dirty: false,
+        changedFiles: ["docs/guide.md"]
+      },
+      packageManager: "npm",
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+    await saveSession(
+      repoRoot,
+      addReviewReceipt(started.session, {
+        decision: "accepted",
+        recordedAt: "2026-06-13T11:30:00.000Z",
+        summary: "Accepted local branch handoff.",
+        snapshot: {
+          branch: "feat/history-base",
+          gitCommit: "commit1",
+          changedFiles: ["docs/guide.md"],
+          readinessState: "ready_for_review",
+          verificationPassed: 0,
+          verificationFailed: 0,
+          artifactPath: `.agentflight/reports/${started.session.id}-handoff.md`,
+          proofSnapshot: receiptSnapshot
+        }
+      })
+    );
+
+    const beforeEdit = await runHistoryCommand({ repoRoot });
+    expect(beforeEdit.output).toContain(
+      "Review receipt: accepted (current) at 2026-06-13T11:30:00.000Z"
+    );
+
+    await writeFile(join(repoRoot, "docs", "later.md"), "committed after acceptance\n", "utf8");
+    await runGit(repoRoot, ["add", "docs/later.md"]);
+    await runGit(repoRoot, ["commit", "-m", "Committed change after acceptance"]);
+
+    const afterCommit = await runHistoryCommand({ repoRoot });
+    expect(afterCommit.output).toContain(
+      "Review receipt: accepted (stale) at 2026-06-13T11:30:00.000Z"
+    );
+  });
+
   it("compacts non-current start-only sessions without hiding them", async () => {
     const repoRoot = await createTempRepo();
     await initAgentFlight({ repoRoot, now: new Date("2026-06-13T09:00:00.000Z") });

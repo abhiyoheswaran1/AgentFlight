@@ -9,6 +9,7 @@ import {
   parseCommandLine,
   runVerificationCommand
 } from "../../src/core/verification.js";
+import { resolveCommandInvocation } from "../../src/core/process.js";
 import type { AgentFlightSession, VerificationRun } from "../../src/types/index.js";
 
 describe("verification command detection", () => {
@@ -49,6 +50,40 @@ describe("verification command detection", () => {
       "",
       "--prefix="
     ]);
+  });
+
+  it("preserves regex backslashes inside double quotes and rejects unquoted shell operators (AF-11)", () => {
+    expect(parseCommandLine('vitest run -t "foo\\d+"')).toEqual(["vitest", "run", "-t", "foo\\d+"]);
+    expect(parseCommandLine('node -e "console.log(\\"hi\\"); console.log(\\$x)"')).toEqual([
+      "node",
+      "-e",
+      'console.log("hi"); console.log($x)'
+    ]);
+    expect(parseCommandLine('echo "a\\\\b"')).toEqual(["echo", "a\\b"]);
+
+    for (const chained of [
+      "npm test && npm run build",
+      "npm test || true",
+      "npm test; echo done",
+      "npm test | cat",
+      "npm test > out.txt",
+      "npm test < in.txt"
+    ]) {
+      expect(() => parseCommandLine(chained)).toThrow("Unsupported shell operator");
+    }
+
+    const winNpm = resolveCommandInvocation("npm", ["test", "--", "a & b"], "win32");
+    expect(winNpm.args.slice(0, 3)).toEqual(["/d", "/s", "/c"]);
+    expect(winNpm.windowsVerbatimArguments).toBe(true);
+    expect(winNpm.args[3]).toContain('"npm"');
+    expect(winNpm.args[3]).toContain('^"a ^& b^"');
+
+    const winBat = resolveCommandInvocation("scripts\\check.cmd", ["%PATH%"], "win32");
+    expect(winBat.windowsVerbatimArguments).toBe(true);
+    expect(winBat.args[3]).toContain('^"^%PATH^%^"');
+
+    const unixNpm = resolveCommandInvocation("npm", ["test"], "darwin");
+    expect(unixNpm).toEqual({ file: "npm", args: ["test"] });
   });
 
   it("captures stdout, stderr, timing, and passed status for a successful command", async () => {

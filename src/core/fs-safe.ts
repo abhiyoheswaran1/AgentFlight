@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { access, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 
@@ -17,6 +17,7 @@ export interface SafeWriteOptions {
 export interface FileLockOptions {
   timeoutMs?: number;
   pollMs?: number;
+  staleMs?: number;
 }
 
 export async function pathExists(path: string): Promise<boolean> {
@@ -91,6 +92,8 @@ export async function tryWriteTextFileExclusive(path: string, value: string): Pr
   }
 }
 
+const DEFAULT_STALE_LOCK_MS = 60_000;
+
 export async function withFileLock<T>(
   lockPath: string,
   callback: () => Promise<T>,
@@ -98,9 +101,15 @@ export async function withFileLock<T>(
 ): Promise<T> {
   const timeoutMs = options.timeoutMs ?? 5000;
   const pollMs = options.pollMs ?? 10;
+  const staleMs = options.staleMs ?? DEFAULT_STALE_LOCK_MS;
   const startedAt = Date.now();
+  const lockToken = `${process.pid} ${randomUUID()}\n`;
 
-  while (!(await tryWriteTextFileExclusive(lockPath, `${process.pid}\n`))) {
+  while (!(await tryWriteTextFileExclusive(lockPath, lockToken))) {
+    if (await tryRecoverStaleLock(lockPath, staleMs)) {
+      continue;
+    }
+
     if (Date.now() - startedAt >= timeoutMs) {
       throw new Error("Timed out waiting for AgentFlight local file lock.");
     }
@@ -111,7 +120,79 @@ export async function withFileLock<T>(
   try {
     return await callback();
   } finally {
+    await releaseOwnedLock(lockPath, lockToken);
+  }
+}
+
+async function tryRecoverStaleLock(lockPath: string, staleMs: number): Promise<boolean> {
+  let stats;
+  try {
+    stats = await stat(lockPath);
+  } catch (error) {
+    if (isNodeError(error) && error.code === "ENOENT") return true;
+    return false;
+  }
+
+  let content: string;
+  try {
+    content = await readFile(lockPath, "utf8");
+  } catch (error) {
+    if (isNodeError(error) && error.code === "ENOENT") return true;
+    return false;
+  }
+
+  const pid = parseLockPid(content);
+  const ageMs = Date.now() - stats.mtimeMs;
+  const isStaleByAge = ageMs >= staleMs;
+  const isStaleByPid = pid !== null && isProcessDead(pid);
+
+  if (!isStaleByAge && !isStaleByPid) {
+    return false;
+  }
+
+  // Re-verify lock identity right before moving it aside so we do not clobber a freshly acquired lock.
+  try {
+    const currentStats = await stat(lockPath);
+    if (currentStats.ino !== stats.ino || currentStats.mtimeMs !== stats.mtimeMs) {
+      return false;
+    }
+    const stalePath = join(
+      dirname(lockPath),
+      `.${basename(lockPath)}.stale.${process.pid}.${randomUUID()}`
+    );
+    await rename(lockPath, stalePath);
+    await rm(stalePath, { force: true });
+    return true;
+  } catch (error) {
+    if (isNodeError(error) && error.code === "ENOENT") return true;
+    return false;
+  }
+}
+
+async function releaseOwnedLock(lockPath: string, lockToken: string): Promise<void> {
+  try {
+    const current = await readFile(lockPath, "utf8");
+    if (current !== lockToken) return;
     await rm(lockPath, { force: true });
+  } catch (error) {
+    if (isNodeError(error) && error.code === "ENOENT") return;
+    await rm(lockPath, { force: true }).catch(() => undefined);
+  }
+}
+
+function parseLockPid(content: string): number | null {
+  const match = /^\s*(\d+)\b/.exec(content);
+  if (!match?.[1]) return null;
+  const pid = Number(match[1]);
+  return Number.isInteger(pid) && pid > 0 ? pid : null;
+}
+
+function isProcessDead(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (error) {
+    return isNodeError(error) && error.code === "ESRCH";
   }
 }
 

@@ -1,7 +1,7 @@
 import { writeTextFileSafe } from "../core/fs-safe.js";
 import { filterChangedFiles } from "../core/changed-files.js";
 import { loadConfig } from "../core/config.js";
-import { listChangedFiles } from "../core/git.js";
+import { getCurrentGitCommit, listChangedFiles } from "../core/git.js";
 import { formatRepoRelativePath, resolveAgentFlightPaths } from "../core/paths.js";
 import { buildProofSnapshot } from "../core/proof-snapshot.js";
 import { loadProofCalibrationHistory } from "../core/proof-calibration.js";
@@ -22,6 +22,7 @@ import { readCurrentSession } from "./status.js";
 export interface ReplayCommandOptions {
   repoRoot: string;
   changedFiles?: string[] | undefined;
+  baseRef?: string | undefined;
   now?: Date | undefined;
 }
 
@@ -36,8 +37,13 @@ export async function runReplayCommand(
   const session = await readCurrentSession(options.repoRoot);
   const now = options.now ?? new Date();
   const config = await loadConfig(options.repoRoot);
+  const effectiveBaseRef = options.baseRef ?? session.baseRef;
   const changedFiles = filterChangedFiles(
-    options.changedFiles ?? (await listChangedFiles(options.repoRoot)),
+    options.changedFiles ??
+      (await listChangedFiles(
+        options.repoRoot,
+        effectiveBaseRef ? { baseRef: effectiveBaseRef } : undefined
+      )),
     { ignore: config?.changedFileFilters?.ignore }
   );
   const risk = analyzeRisk(changedFiles);
@@ -49,7 +55,7 @@ export async function runReplayCommand(
     repoRoot: options.repoRoot,
     changedFiles,
     capturedAt: now.toISOString(),
-    gitCommit: session.git.commit ?? null
+    gitCommit: (await getCurrentGitCommit(options.repoRoot)) ?? session.git.commit ?? null
   });
   const calibrationHistory = await loadProofCalibrationHistory(options.repoRoot, {
     currentSessionId: session.id
@@ -68,6 +74,8 @@ export async function runReplayCommand(
     repoRoot: options.repoRoot,
     session,
     changedFiles,
+    baseRef: effectiveBaseRef,
+    currentProofSnapshot,
     now,
     artifacts: [{ kind: "replay", path: relativeReplayPath }]
   });

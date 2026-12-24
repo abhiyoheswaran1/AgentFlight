@@ -15,6 +15,7 @@ export interface FinalizeCommandOptions {
   repoRoot: string;
   taskId?: string | undefined;
   changedFiles?: string[] | undefined;
+  baseRef?: string | undefined;
   now?: Date | undefined;
   existingArtifacts?:
     | {
@@ -47,6 +48,7 @@ export async function runFinalizeCommand(
   }
 
   const now = options.now ?? new Date();
+  const effectiveBaseRef = options.baseRef ?? initialSession.baseRef;
   let reportPath: string;
   let replayPath: string;
   let sessionResumePath: string;
@@ -58,16 +60,19 @@ export async function runFinalizeCommand(
     const report = await runReportCommand({
       repoRoot: options.repoRoot,
       changedFiles: options.changedFiles,
+      baseRef: effectiveBaseRef,
       now
     });
     const replay = await runReplayCommand({
       repoRoot: options.repoRoot,
       changedFiles: options.changedFiles,
+      baseRef: effectiveBaseRef,
       now
     });
     const resume = await runResumeCommand({
       repoRoot: options.repoRoot,
       changedFiles: options.changedFiles,
+      baseRef: effectiveBaseRef,
       now
     });
     reportPath = report.reportPath;
@@ -80,6 +85,7 @@ export async function runFinalizeCommand(
     repoRoot: options.repoRoot,
     session,
     changedFiles: options.changedFiles,
+    baseRef: effectiveBaseRef,
     now,
     artifacts: [
       { kind: "report", path: formatRepoRelativePath(options.repoRoot, reportPath) },

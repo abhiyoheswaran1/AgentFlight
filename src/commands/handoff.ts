@@ -1,6 +1,7 @@
 import { copyFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { ensureDir, pathExists, writeTextFileSafe } from "../core/fs-safe.js";
+import { getCurrentGitCommit } from "../core/git.js";
 import {
   compactCommandInText,
   collectSuggestedCommandsForDisplay,
@@ -50,6 +51,7 @@ import type {
 export interface HandoffCommandOptions {
   repoRoot: string;
   changedFiles?: string[] | undefined;
+  baseRef?: string | undefined;
   now?: Date | undefined;
   accept?: boolean | undefined;
 }
@@ -248,12 +250,12 @@ export async function runHandoffCommand(
   let acceptNotice = "";
   let acceptedReceiptRecorded = false;
   if (options.accept) {
-    if (canRecordAcceptedReceipt(status.review.readiness)) {
+    if (canRecordAcceptedReceipt(status)) {
       await recordAcceptedReviewReceipt(options, status, artifactPaths);
       acceptedReceiptRecorded = true;
       status = await readHandoffStatus(options);
     } else {
-      acceptNotice = formatAcceptReceiptNotRecorded(status.review.readiness);
+      acceptNotice = formatAcceptReceiptNotRecorded(status);
     }
   }
   const preserveExistingArtifacts = acceptedReceiptRecorded
@@ -334,16 +336,19 @@ async function generateReviewArtifacts(
   const report = await runReportCommand({
     repoRoot: options.repoRoot,
     changedFiles: options.changedFiles,
+    baseRef: options.baseRef,
     now: options.now
   });
   const replay = await runReplayCommand({
     repoRoot: options.repoRoot,
     changedFiles: options.changedFiles,
+    baseRef: options.baseRef,
     now: options.now
   });
   const resume = await runResumeCommand({
     repoRoot: options.repoRoot,
     changedFiles: options.changedFiles,
+    baseRef: options.baseRef,
     now: options.now
   });
 
@@ -361,6 +366,7 @@ async function readHandoffStatus(options: HandoffCommandOptions): Promise<Handof
   const status = await runStatusCommand({
     repoRoot: options.repoRoot,
     changedFiles: options.changedFiles,
+    baseRef: options.baseRef,
     now: options.now,
     format: "json"
   });
@@ -457,14 +463,27 @@ Local only: no upload, no telemetry, no automatic PR comment.
 `;
 }
 
-function canRecordAcceptedReceipt(readiness: HandoffReadiness): boolean {
-  return readiness.state === "ready_for_review" || readiness.state === "clean_worktree";
+function canRecordAcceptedReceipt(status: HandoffStatus): boolean {
+  return exitsSuccessfully(status);
 }
 
-function formatAcceptReceiptNotRecorded(readiness: HandoffReadiness): string {
+function formatAcceptReceiptNotRecorded(status: HandoffStatus): string {
+  if (status.baseframe && status.baseframe.readiness !== "ready_for_review") {
+    return `Review receipt not recorded:
+- --accept records only when readiness is Ready for review (including Baseframe readiness).
+- current Baseframe readiness is ${md(status.baseframe.readiness)}.`;
+  }
+  if (
+    status.review.proofGaps.some((gap) => gap.severity === "blocking") ||
+    status.review.trustDelta.items.some((item) => item.severity === "blocking")
+  ) {
+    return `Review receipt not recorded:
+- --accept records only when no blocking signals remain.
+- current readiness is ${md(status.review.readiness.label)}.`;
+  }
   return `Review receipt not recorded:
 - --accept records only when readiness is Ready for review or Clean worktree.
-- current readiness is ${md(readiness.label)}.`;
+- current readiness is ${md(status.review.readiness.label)}.`;
 }
 
 async function recordAcceptedReviewReceipt(
@@ -474,11 +493,12 @@ async function recordAcceptedReviewReceipt(
 ): Promise<void> {
   const session = await readCurrentSession(options.repoRoot);
   const now = options.now ?? new Date();
+  const liveGitCommit = (await getCurrentGitCommit(options.repoRoot)) ?? session.git.commit ?? null;
   const proofSnapshot = await buildProofSnapshot({
     repoRoot: options.repoRoot,
     changedFiles: status.changedFiles,
     capturedAt: now.toISOString(),
-    gitCommit: session.git.commit ?? null
+    gitCommit: liveGitCommit
   });
 
   await appendReviewReceipt(options.repoRoot, session, {
@@ -487,7 +507,7 @@ async function recordAcceptedReviewReceipt(
     summary: "Accepted local handoff.",
     snapshot: {
       branch: session.git.branch ?? null,
-      gitCommit: session.git.commit ?? null,
+      gitCommit: liveGitCommit,
       changedFiles: status.changedFiles,
       readinessState: status.review.readiness.state,
       verificationPassed: status.verification.passed,

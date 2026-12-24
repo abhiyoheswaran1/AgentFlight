@@ -1,6 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { categorizeFile } from "./risk.js";
 import { resolveAgentFlightPaths } from "./paths.js";
+import { assertSafeSessionId } from "./session-id.js";
 import {
   getLatestRecordedReviewSummary,
   getLatestReviewReceipt,
@@ -175,7 +176,12 @@ async function listSessionFiles(sessionsPath: string): Promise<string[]> {
 
 async function loadSessionFile(path: string): Promise<LoadedSessionFile> {
   try {
-    return { session: JSON.parse(await readFile(path, "utf8")) as AgentFlightSession };
+    const parsed: unknown = JSON.parse(await readFile(path, "utf8"));
+    if (!isValidHistoricalSessionShape(parsed)) {
+      throw new Error("Invalid AgentFlight session file shape.");
+    }
+    assertSafeSessionId(parsed.id);
+    return { session: parsed };
   } catch (error) {
     return {
       skipped: {
@@ -184,6 +190,21 @@ async function loadSessionFile(path: string): Promise<LoadedSessionFile> {
       }
     };
   }
+}
+
+function isValidHistoricalSessionShape(value: unknown): value is AgentFlightSession {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  if (typeof record.id !== "string") return false;
+  if (typeof record.git !== "object" || record.git === null || Array.isArray(record.git)) {
+    return false;
+  }
+  if (record.events !== undefined && !Array.isArray(record.events)) return false;
+  if (record.verificationRuns !== undefined && !Array.isArray(record.verificationRuns)) {
+    return false;
+  }
+  if (record.reviewReceipts !== undefined && !Array.isArray(record.reviewReceipts)) return false;
+  return true;
 }
 
 function isReadyHistoricalSession(session: AgentFlightSession): boolean {
@@ -196,7 +217,10 @@ function isReadyHistoricalSession(session: AgentFlightSession): boolean {
 }
 
 function compareHistoricalSessions(left: AgentFlightSession, right: AgentFlightSession): number {
-  const timeDelta = Date.parse(right.startedAt) - Date.parse(left.startedAt);
+  const leftTime = Date.parse(left.startedAt ?? "");
+  const rightTime = Date.parse(right.startedAt ?? "");
+  const timeDelta =
+    (Number.isFinite(rightTime) ? rightTime : 0) - (Number.isFinite(leftTime) ? leftTime : 0);
   return timeDelta !== 0 ? timeDelta : right.id.localeCompare(left.id);
 }
 
@@ -320,7 +344,7 @@ function historicalChangedFiles(
     const changedFiles = runs[index]?.proofSnapshot?.changedFiles;
     if (changedFiles && changedFiles.length > 0) return changedFiles;
   }
-  return session.git.changedFiles ?? [];
+  return Array.isArray(session.git?.changedFiles) ? session.git.changedFiles : [];
 }
 
 function passedProofCommands(runs: VerificationRun[], cutoffAt?: string | undefined): string[] {

@@ -1,5 +1,5 @@
 import { readOpenFirstArtifact } from "../core/artifacts.js";
-import { listChangedFiles } from "../core/git.js";
+import { getCurrentGitCommit, listChangedFiles } from "../core/git.js";
 import { filterChangedFiles } from "../core/changed-files.js";
 import { loadConfig } from "../core/config.js";
 import { pathExists, readJsonFile } from "../core/fs-safe.js";
@@ -81,11 +81,12 @@ export async function runStatusCommand(
   const session = await readCurrentSession(options.repoRoot);
   const now = options.now ?? new Date();
   const config = await loadConfig(options.repoRoot);
+  const effectiveBaseRef = options.baseRef ?? session.baseRef;
   const changedFiles = filterChangedFiles(
     options.changedFiles ??
       (await listChangedFiles(
         options.repoRoot,
-        options.baseRef ? { baseRef: options.baseRef } : undefined
+        effectiveBaseRef ? { baseRef: effectiveBaseRef } : undefined
       )),
     { ignore: config?.changedFileFilters?.ignore }
   );
@@ -99,7 +100,7 @@ export async function runStatusCommand(
     repoRoot: options.repoRoot,
     changedFiles,
     capturedAt: now.toISOString(),
-    gitCommit: session.git.commit ?? null
+    gitCommit: (await getCurrentGitCommit(options.repoRoot)) ?? session.git.commit ?? null
   });
   const calibrationHistory = await loadProofCalibrationHistory(options.repoRoot, {
     currentSessionId: session.id
@@ -116,6 +117,8 @@ export async function runStatusCommand(
     repoRoot: options.repoRoot,
     session,
     changedFiles,
+    baseRef: effectiveBaseRef,
+    currentProofSnapshot,
     now,
     write: false
   });

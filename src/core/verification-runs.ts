@@ -17,7 +17,16 @@ export function parseCommandLine(command: string): string[] {
     hasToken: false
   };
 
-  for (const char of command) {
+  for (let index = 0; index < command.length; index += 1) {
+    const char = command[index]!;
+    if (!state.escaping && state.quote === null) {
+      const operator = readUnquotedShellOperator(command, index);
+      if (operator) {
+        throw new Error(
+          `Unsupported shell operator "${operator}" in verification command "${command}". AgentFlight executes commands without a shell; split chained commands into separate entries.`
+        );
+      }
+    }
     consumeCommandChar(state, char);
   }
 
@@ -27,8 +36,12 @@ export function parseCommandLine(command: string): string[] {
 }
 
 export function normalizeCommandString(command: string): string {
-  const parsed = parseCommandLine(command);
-  return parsed.length > 0 ? formatCommand(parsed) : command.trim();
+  try {
+    const parsed = parseCommandLine(command);
+    return parsed.length > 0 ? formatCommand(parsed) : command.trim();
+  } catch {
+    return command.trim().replace(/\s+/g, " ");
+  }
 }
 
 export function getUnresolvedFailedRuns(runs: VerificationRun[]): VerificationRun[] {
@@ -81,9 +94,25 @@ function consumeCommandChar(state: CommandParseState, char: string): void {
   state.hasToken = true;
 }
 
+function readUnquotedShellOperator(command: string, index: number): string | null {
+  const twoChar = command.slice(index, index + 2);
+  if (twoChar === "&&" || twoChar === "||") return twoChar;
+  const char = command[index];
+  if (char === ";" || char === "|" || char === ">" || char === "<") return char;
+  return null;
+}
+
 function consumeEscapedChar(state: CommandParseState, char: string): boolean {
   if (!state.escaping) return false;
-  state.current += char;
+  if (state.quote === '"') {
+    if (char === '"' || char === "\\" || char === "$" || char === "`") {
+      state.current += char;
+    } else {
+      state.current += `\\${char}`;
+    }
+  } else {
+    state.current += char;
+  }
   state.escaping = false;
   state.hasToken = true;
   return true;

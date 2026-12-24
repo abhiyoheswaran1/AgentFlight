@@ -1,6 +1,8 @@
 import { readdir, readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import {
+  pathExists,
+  readJsonFile,
   tryWriteTextFileExclusive,
   withFileLock,
   writeJsonFileSafe,
@@ -31,6 +33,7 @@ export interface BuildSessionRecordOptions {
   task: string;
   now?: Date | undefined;
   git: GitInfo;
+  baseRef?: string | undefined;
   packageManager: string | null;
   repoSummary?: string | undefined;
   verificationCommands?: string[] | undefined;
@@ -162,6 +165,10 @@ export function buildSessionRecord(options: BuildSessionRecordOptions): AgentFli
     }
   };
 
+  if (options.baseRef !== undefined) {
+    session.baseRef = options.baseRef;
+  }
+
   if (options.baseframeIntegration !== undefined) {
     session.baseframeIntegration = options.baseframeIntegration;
   }
@@ -178,7 +185,7 @@ export async function startSession(options: StartSessionOptions): Promise<StartS
   const paths = resolveAgentFlightPaths(options.repoRoot);
   const { session, sessionPath } = await reserveAndWriteSession(paths.sessions, baseSession);
 
-  await writeJsonFileSafe(paths.currentSession, session, { overwrite: true });
+  await writeCurrentSessionPointer(options.repoRoot, session, { force: true });
   await writeTextFileSafe(paths.currentHandoff, renderInitialHandoff(session), { overwrite: true });
 
   return {
@@ -292,6 +299,9 @@ async function loadSessionSummary(sessionPath: string): Promise<LoadedSessionSum
   try {
     const session = JSON.parse(await readFile(sessionPath, "utf8")) as AgentFlightSession;
     assertSafeSessionId(session.id);
+    if (typeof session.startedAt !== "string") {
+      throw new Error("Session startedAt must be a string.");
+    }
     return { summary: summarizeSession(session, sessionPath) };
   } catch (error) {
     return {
@@ -336,8 +346,13 @@ function summarizeSession(session: AgentFlightSession, sessionPath: string): Ses
   return summary;
 }
 
+function parseStartedAtMs(startedAt: string | undefined): number {
+  const parsed = Date.parse(startedAt ?? "");
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 function compareSessionSummaries(left: SessionSummary, right: SessionSummary): number {
-  const timeDelta = Date.parse(right.startedAt) - Date.parse(left.startedAt);
+  const timeDelta = parseStartedAtMs(right.startedAt) - parseStartedAtMs(left.startedAt);
   return timeDelta !== 0 ? timeDelta : right.id.localeCompare(left.id);
 }
 
@@ -567,7 +582,36 @@ export async function saveSession(repoRoot: string, session: AgentFlightSession)
   const paths = resolveAgentFlightPaths(repoRoot);
 
   await writeJsonFileSafe(`${paths.sessions}/${session.id}.json`, session, { overwrite: true });
-  await writeJsonFileSafe(paths.currentSession, session, { overwrite: true });
+  await writeCurrentSessionPointer(repoRoot, session);
+}
+
+async function writeCurrentSessionPointer(
+  repoRoot: string,
+  session: AgentFlightSession,
+  options: { force?: boolean } = {}
+): Promise<void> {
+  const paths = resolveAgentFlightPaths(repoRoot);
+  const currentLockPath = `${paths.current}/session.lock`;
+
+  await withFileLock(currentLockPath, async () => {
+    if (!options.force && (await pathExists(paths.currentSession))) {
+      try {
+        const current = await readJsonFile<unknown>(paths.currentSession);
+        if (
+          typeof current === "object" &&
+          current !== null &&
+          !Array.isArray(current) &&
+          typeof (current as { id?: unknown }).id === "string" &&
+          (current as { id: string }).id !== session.id
+        ) {
+          return;
+        }
+      } catch {
+        // Allow repair if current/session.json is unreadable or corrupted.
+      }
+    }
+    await writeJsonFileSafe(paths.currentSession, session, { overwrite: true });
+  });
 }
 
 export async function appendSessionEvent(

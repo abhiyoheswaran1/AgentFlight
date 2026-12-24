@@ -21,22 +21,23 @@ export async function runToolWithFallback(
     localFailures.push(local);
   }
 
-  const fallback = await options.run("npx", ["--yes", options.packageName, ...options.args], {
-    cwd: options.cwd,
-    timeoutMs
-  });
-  if (fallback.exitCode === 0) return fallback;
-
   const pathCommand = await options.run(options.localCommand, options.args, {
     cwd: options.cwd,
     timeoutMs
   });
   if (pathCommand.exitCode === 0) return pathCommand;
 
+  const fallback = await options.run("npx", ["--yes", options.packageName, ...options.args], {
+    cwd: options.cwd,
+    timeoutMs
+  });
+  if (fallback.exitCode === 0) return fallback;
+
+  const localSummary = localFailures.map(summarizeToolFailure).join("; ");
   return {
-    exitCode: pathCommand.exitCode,
-    stdout: pathCommand.stdout,
-    stderr: `${localFailures.map(summarizeToolFailure).join("; ")}; npx fallback failed: ${summarizeToolFailure(fallback)}; PATH command failed: ${summarizeToolFailure(pathCommand)}`
+    exitCode: fallback.exitCode,
+    stdout: fallback.stdout,
+    stderr: `${localSummary ? `${localSummary}; ` : ""}PATH command failed: ${summarizeToolFailure(pathCommand)}; npx fallback failed: ${summarizeToolFailure(fallback)}`
   };
 }
 

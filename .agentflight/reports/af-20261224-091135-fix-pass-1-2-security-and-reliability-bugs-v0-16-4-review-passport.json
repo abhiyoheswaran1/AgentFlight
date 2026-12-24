@@ -1,0 +1,1096 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "agentflight-review-passport",
+  "producer": {
+    "name": "agentflight",
+    "version": "0.16.4"
+  },
+  "generatedAt": "2026-12-24T09:12:40.980Z",
+  "session": {
+    "id": "af-20261224-091135-fix-pass-1-2-security-and-reliability-bugs-v0-16-4",
+    "task": "Fix Pass 1+2 security and reliability bugs (v0.16.4)",
+    "startedAt": "2026-12-24T09:11:35.084Z",
+    "branch": "fix/marathon-pass1-security-and-bugs",
+    "commit": "219760b",
+    "packageManager": "npm"
+  },
+  "readiness": {
+    "state": "ready_for_review",
+    "label": "Ready for review",
+    "reason": "Verification evidence matches the observed review risk.",
+    "nextAction": "Share the Review Passport and handoff packet for scoped review."
+  },
+  "summary": "Ready for review. 53 changed file(s), risk medium, 5 verification run(s) passed, 0 failed, 0 proof gap(s).",
+  "changedFiles": [
+    "CHANGELOG.md",
+    "package-lock.json",
+    "package.json",
+    "src/adapters/tool-runner.ts",
+    "src/cli.ts",
+    "src/commands/baseframe-result.ts",
+    "src/commands/doctor.ts",
+    "src/commands/finalize.ts",
+    "src/commands/finish.ts",
+    "src/commands/guard.ts",
+    "src/commands/handoff.ts",
+    "src/commands/history.ts",
+    "src/commands/replay.ts",
+    "src/commands/report.ts",
+    "src/commands/resume.ts",
+    "src/commands/snapshot.ts",
+    "src/commands/start.ts",
+    "src/commands/status.ts",
+    "src/commands/verify.ts",
+    "src/core/baseframe.ts",
+    "src/core/fs-safe.ts",
+    "src/core/git.ts",
+    "src/core/process.ts",
+    "src/core/project-review-contract.ts",
+    "src/core/proof-calibration.ts",
+    "src/core/proof-snapshot.ts",
+    "src/core/review-intelligence.ts",
+    "src/core/review-passport.ts",
+    "src/core/session.ts",
+    "src/core/verification-runs.ts",
+    "src/core/verification.ts",
+    "src/renderers/markdown-report.ts",
+    "src/types/index.ts",
+    "tests/adapters/agentloopkit.test.ts",
+    "tests/adapters/projscan.test.ts",
+    "tests/adapters/tool-runner.test.ts",
+    "tests/commands/baseframe.test.ts",
+    "tests/commands/finish.test.ts",
+    "tests/commands/guard.test.ts",
+    "tests/commands/history.test.ts",
+    "tests/commands/snapshot.test.ts",
+    "tests/commands/verify.test.ts",
+    "tests/commands/workflow.test.ts",
+    "tests/core/baseframe.test.ts",
+    "tests/core/fs-safe.test.ts",
+    "tests/core/process.test.ts",
+    "tests/core/proof-calibration.test.ts",
+    "tests/core/proof-snapshot.test.ts",
+    "tests/core/review-intelligence.test.ts",
+    "tests/core/review-passport.test.ts",
+    "tests/core/session.test.ts",
+    "tests/core/verification.test.ts",
+    "tests/renderers/markdown-report.test.ts"
+  ],
+  "risk": {
+    "level": "medium",
+    "reasons": [
+      "Dependency or package metadata changed.",
+      "Application source files changed."
+    ],
+    "categories": [
+      {
+        "category": "docs",
+        "files": [
+          "CHANGELOG.md"
+        ]
+      },
+      {
+        "category": "dependencies",
+        "files": [
+          "package-lock.json",
+          "package.json"
+        ]
+      },
+      {
+        "category": "source",
+        "files": [
+          "src/adapters/tool-runner.ts",
+          "src/cli.ts",
+          "src/commands/baseframe-result.ts",
+          "src/commands/doctor.ts",
+          "src/commands/finalize.ts",
+          "src/commands/finish.ts",
+          "src/commands/guard.ts",
+          "src/commands/handoff.ts",
+          "src/commands/history.ts",
+          "src/commands/replay.ts",
+          "src/commands/report.ts",
+          "src/commands/resume.ts",
+          "src/commands/snapshot.ts",
+          "src/commands/start.ts",
+          "src/commands/status.ts",
+          "src/commands/verify.ts",
+          "src/core/baseframe.ts",
+          "src/core/fs-safe.ts",
+          "src/core/git.ts",
+          "src/core/process.ts",
+          "src/core/project-review-contract.ts",
+          "src/core/proof-calibration.ts",
+          "src/core/proof-snapshot.ts",
+          "src/core/review-intelligence.ts",
+          "src/core/review-passport.ts",
+          "src/core/session.ts",
+          "src/core/verification-runs.ts",
+          "src/core/verification.ts",
+          "src/renderers/markdown-report.ts",
+          "src/types/index.ts"
+        ]
+      },
+      {
+        "category": "tests",
+        "files": [
+          "tests/adapters/agentloopkit.test.ts",
+          "tests/adapters/projscan.test.ts",
+          "tests/adapters/tool-runner.test.ts",
+          "tests/commands/baseframe.test.ts",
+          "tests/commands/finish.test.ts",
+          "tests/commands/guard.test.ts",
+          "tests/commands/history.test.ts",
+          "tests/commands/snapshot.test.ts",
+          "tests/commands/verify.test.ts",
+          "tests/commands/workflow.test.ts",
+          "tests/core/baseframe.test.ts",
+          "tests/core/fs-safe.test.ts",
+          "tests/core/process.test.ts",
+          "tests/core/proof-calibration.test.ts",
+          "tests/core/proof-snapshot.test.ts",
+          "tests/core/review-intelligence.test.ts",
+          "tests/core/review-passport.test.ts",
+          "tests/core/session.test.ts",
+          "tests/core/verification.test.ts",
+          "tests/renderers/markdown-report.test.ts"
+        ]
+      }
+    ]
+  },
+  "verification": {
+    "passed": 5,
+    "failed": 0,
+    "unresolvedFailed": 0,
+    "resolvedFailed": 0,
+    "runs": [
+      {
+        "command": "npm run typecheck",
+        "status": "passed",
+        "exitCode": 0,
+        "startedAt": "2026-12-24T09:11:35.897Z",
+        "finishedAt": "2026-12-24T09:11:42.997Z",
+        "durationMs": 7100
+      },
+      {
+        "command": "npm run lint",
+        "status": "passed",
+        "exitCode": 0,
+        "startedAt": "2026-12-24T09:11:44.506Z",
+        "finishedAt": "2026-12-24T09:12:02.539Z",
+        "durationMs": 18033
+      },
+      {
+        "command": "npm test",
+        "status": "passed",
+        "exitCode": 0,
+        "startedAt": "2026-12-24T09:12:03.423Z",
+        "finishedAt": "2026-12-24T09:12:24.577Z",
+        "durationMs": 21154
+      },
+      {
+        "command": "npm run build",
+        "status": "passed",
+        "exitCode": 0,
+        "startedAt": "2026-12-24T09:12:25.772Z",
+        "finishedAt": "2026-12-24T09:12:28.736Z",
+        "durationMs": 2964
+      },
+      {
+        "command": "npm run format:check",
+        "status": "passed",
+        "exitCode": 0,
+        "startedAt": "2026-12-24T09:12:29.247Z",
+        "finishedAt": "2026-12-24T09:12:39.100Z",
+        "durationMs": 9853
+      }
+    ]
+  },
+  "proofGaps": [],
+  "reviewFocus": [
+    {
+      "rank": 1,
+      "path": "package-lock.json",
+      "category": "dependencies",
+      "proofStatus": "current",
+      "reasons": [
+        "dependency metadata changed",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check install/build impact and dependency risk first."
+    },
+    {
+      "rank": 2,
+      "path": "package.json",
+      "category": "dependencies",
+      "proofStatus": "current",
+      "reasons": [
+        "dependency metadata changed",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check install/build impact and dependency risk first."
+    },
+    {
+      "rank": 3,
+      "path": "src/adapters/tool-runner.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 4,
+      "path": "src/cli.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 5,
+      "path": "src/commands/baseframe-result.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 6,
+      "path": "src/commands/doctor.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 7,
+      "path": "src/commands/finalize.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 8,
+      "path": "src/commands/finish.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 9,
+      "path": "src/commands/guard.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 10,
+      "path": "src/commands/handoff.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 11,
+      "path": "src/commands/history.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 12,
+      "path": "src/commands/replay.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 13,
+      "path": "src/commands/report.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 14,
+      "path": "src/commands/resume.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 15,
+      "path": "src/commands/snapshot.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 16,
+      "path": "src/commands/start.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 17,
+      "path": "src/commands/status.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 18,
+      "path": "src/commands/verify.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 19,
+      "path": "src/core/baseframe.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 20,
+      "path": "src/core/fs-safe.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 21,
+      "path": "src/core/git.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 22,
+      "path": "src/core/process.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 23,
+      "path": "src/core/project-review-contract.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 24,
+      "path": "src/core/proof-calibration.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 25,
+      "path": "src/core/proof-snapshot.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 26,
+      "path": "src/core/review-intelligence.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 27,
+      "path": "src/core/review-passport.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 28,
+      "path": "src/core/session.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 29,
+      "path": "src/core/verification-runs.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 30,
+      "path": "src/core/verification.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 31,
+      "path": "src/renderers/markdown-report.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 32,
+      "path": "src/types/index.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 33,
+      "path": "tests/adapters/agentloopkit.test.ts",
+      "category": "tests",
+      "proofStatus": "current",
+      "reasons": [
+        "tests file",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check whether tests cover the changed behavior."
+    },
+    {
+      "rank": 34,
+      "path": "tests/adapters/projscan.test.ts",
+      "category": "tests",
+      "proofStatus": "current",
+      "reasons": [
+        "tests file",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check whether tests cover the changed behavior."
+    },
+    {
+      "rank": 35,
+      "path": "tests/adapters/tool-runner.test.ts",
+      "category": "tests",
+      "proofStatus": "current",
+      "reasons": [
+        "tests file",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check whether tests cover the changed behavior."
+    },
+    {
+      "rank": 36,
+      "path": "tests/commands/baseframe.test.ts",
+      "category": "tests",
+      "proofStatus": "current",
+      "reasons": [
+        "tests file",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check whether tests cover the changed behavior."
+    },
+    {
+      "rank": 37,
+      "path": "tests/commands/finish.test.ts",
+      "category": "tests",
+      "proofStatus": "current",
+      "reasons": [
+        "tests file",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check whether tests cover the changed behavior."
+    },
+    {
+      "rank": 38,
+      "path": "tests/commands/guard.test.ts",
+      "category": "tests",
+      "proofStatus": "current",
+      "reasons": [
+        "tests file",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check whether tests cover the changed behavior."
+    },
+    {
+      "rank": 39,
+      "path": "tests/commands/history.test.ts",
+      "category": "tests",
+      "proofStatus": "current",
+      "reasons": [
+        "tests file",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check whether tests cover the changed behavior."
+    },
+    {
+      "rank": 40,
+      "path": "tests/commands/snapshot.test.ts",
+      "category": "tests",
+      "proofStatus": "current",
+      "reasons": [
+        "tests file",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check whether tests cover the changed behavior."
+    },
+    {
+      "rank": 41,
+      "path": "tests/commands/verify.test.ts",
+      "category": "tests",
+      "proofStatus": "current",
+      "reasons": [
+        "tests file",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check whether tests cover the changed behavior."
+    },
+    {
+      "rank": 42,
+      "path": "tests/commands/workflow.test.ts",
+      "category": "tests",
+      "proofStatus": "current",
+      "reasons": [
+        "tests file",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check whether tests cover the changed behavior."
+    },
+    {
+      "rank": 43,
+      "path": "tests/core/baseframe.test.ts",
+      "category": "tests",
+      "proofStatus": "current",
+      "reasons": [
+        "tests file",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check whether tests cover the changed behavior."
+    },
+    {
+      "rank": 44,
+      "path": "tests/core/fs-safe.test.ts",
+      "category": "tests",
+      "proofStatus": "current",
+      "reasons": [
+        "tests file",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check whether tests cover the changed behavior."
+    },
+    {
+      "rank": 45,
+      "path": "tests/core/process.test.ts",
+      "category": "tests",
+      "proofStatus": "current",
+      "reasons": [
+        "tests file",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check whether tests cover the changed behavior."
+    },
+    {
+      "rank": 46,
+      "path": "tests/core/proof-calibration.test.ts",
+      "category": "tests",
+      "proofStatus": "current",
+      "reasons": [
+        "tests file",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check whether tests cover the changed behavior."
+    },
+    {
+      "rank": 47,
+      "path": "tests/core/proof-snapshot.test.ts",
+      "category": "tests",
+      "proofStatus": "current",
+      "reasons": [
+        "tests file",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check whether tests cover the changed behavior."
+    },
+    {
+      "rank": 48,
+      "path": "tests/core/review-intelligence.test.ts",
+      "category": "tests",
+      "proofStatus": "current",
+      "reasons": [
+        "tests file",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check whether tests cover the changed behavior."
+    },
+    {
+      "rank": 49,
+      "path": "tests/core/review-passport.test.ts",
+      "category": "tests",
+      "proofStatus": "current",
+      "reasons": [
+        "tests file",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check whether tests cover the changed behavior."
+    },
+    {
+      "rank": 50,
+      "path": "tests/core/session.test.ts",
+      "category": "tests",
+      "proofStatus": "current",
+      "reasons": [
+        "tests file",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check whether tests cover the changed behavior."
+    },
+    {
+      "rank": 51,
+      "path": "tests/core/verification.test.ts",
+      "category": "tests",
+      "proofStatus": "current",
+      "reasons": [
+        "tests file",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check whether tests cover the changed behavior."
+    },
+    {
+      "rank": 52,
+      "path": "tests/renderers/markdown-report.test.ts",
+      "category": "tests",
+      "proofStatus": "current",
+      "reasons": [
+        "tests file",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check whether tests cover the changed behavior."
+    },
+    {
+      "rank": 53,
+      "path": "CHANGELOG.md",
+      "category": "docs",
+      "proofStatus": "not_required",
+      "reasons": [
+        "docs file"
+      ],
+      "suggestedReviewerFocus": "Check accuracy and scope of documentation changes."
+    }
+  ],
+  "reviewQueue": [
+    {
+      "rank": 1,
+      "action": "inspect_manual_review",
+      "label": "Review manual-only changes",
+      "detail": "Manual review remains: Dependency review.",
+      "relatedFiles": [
+        "package-lock.json",
+        "package.json"
+      ]
+    },
+    {
+      "rank": 2,
+      "action": "inspect_manual_review",
+      "label": "Review manual-only changes",
+      "detail": "Manual review remains: Documentation review.",
+      "relatedFiles": [
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "rank": 3,
+      "action": "inspect_file",
+      "label": "Inspect package-lock.json",
+      "detail": "Check install/build impact and dependency risk first.",
+      "relatedFiles": [
+        "package-lock.json"
+      ]
+    },
+    {
+      "rank": 4,
+      "action": "inspect_file",
+      "label": "Inspect package.json",
+      "detail": "Check install/build impact and dependency risk first.",
+      "relatedFiles": [
+        "package.json"
+      ]
+    },
+    {
+      "rank": 5,
+      "action": "inspect_file",
+      "label": "Inspect src/adapters/tool-runner.ts",
+      "detail": "Check core behavior, command flow, and edge cases first.",
+      "relatedFiles": [
+        "src/adapters/tool-runner.ts"
+      ]
+    }
+  ],
+  "reviewRoutes": [
+    {
+      "role": "maintainer",
+      "label": "Maintainer",
+      "status": "needs_review",
+      "summary": "Start with the highest-signal changed files and trust-state summary.",
+      "relatedFiles": [
+        "package-lock.json",
+        "package.json",
+        "src/adapters/tool-runner.ts"
+      ]
+    },
+    {
+      "role": "verification",
+      "label": "Verification",
+      "status": "clear",
+      "summary": "Recorded proof is current for the proof-relevant change.",
+      "relatedFiles": [
+        "package-lock.json",
+        "package.json",
+        "src/adapters/tool-runner.ts"
+      ]
+    },
+    {
+      "role": "security",
+      "label": "Security",
+      "status": "needs_review",
+      "summary": "Security-sensitive paths need focused manual inspection.",
+      "relatedFiles": [
+        "package-lock.json",
+        "package.json"
+      ]
+    },
+    {
+      "role": "docs_dx",
+      "label": "Docs/DX",
+      "status": "needs_review",
+      "summary": "User-facing docs, examples, or command/report copy changed.",
+      "relatedFiles": [
+        "CHANGELOG.md",
+        "src/commands/baseframe-result.ts",
+        "src/commands/doctor.ts",
+        "src/commands/finalize.ts",
+        "src/commands/finish.ts",
+        "src/commands/guard.ts",
+        "src/commands/handoff.ts",
+        "src/commands/history.ts",
+        "src/commands/replay.ts",
+        "src/commands/report.ts",
+        "src/commands/resume.ts",
+        "src/commands/snapshot.ts",
+        "src/commands/start.ts",
+        "src/commands/status.ts",
+        "src/commands/verify.ts",
+        "src/renderers/markdown-report.ts"
+      ]
+    },
+    {
+      "role": "release",
+      "label": "Release",
+      "status": "needs_review",
+      "summary": "Release-facing metadata or review acceptance needs manual signoff.",
+      "relatedFiles": [
+        "CHANGELOG.md",
+        "package-lock.json",
+        "package.json"
+      ]
+    }
+  ],
+  "trustDelta": {
+    "summary": "Ready for review; manual review remains.",
+    "items": [
+      {
+        "kind": "manual_review",
+        "severity": "info",
+        "message": "Manual review remains: Dependency review.",
+        "relatedFiles": [
+          "package-lock.json",
+          "package.json"
+        ]
+      },
+      {
+        "kind": "manual_review",
+        "severity": "info",
+        "message": "Manual review remains: Documentation review.",
+        "relatedFiles": [
+          "CHANGELOG.md"
+        ]
+      }
+    ]
+  },
+  "artifacts": [
+    {
+      "kind": "passport-json",
+      "path": ".agentflight/reports/af-20261224-091135-fix-pass-1-2-security-and-reliability-bugs-v0-16-4-review-passport.json"
+    },
+    {
+      "kind": "passport-markdown",
+      "path": ".agentflight/reports/af-20261224-091135-fix-pass-1-2-security-and-reliability-bugs-v0-16-4-review-passport.md"
+    },
+    {
+      "kind": "handoff",
+      "path": ".agentflight/reports/af-20261224-091135-fix-pass-1-2-security-and-reliability-bugs-v0-16-4-handoff.md"
+    },
+    {
+      "kind": "report",
+      "path": ".agentflight/reports/af-20261224-091135-fix-pass-1-2-security-and-reliability-bugs-v0-16-4-proof.md"
+    },
+    {
+      "kind": "replay",
+      "path": ".agentflight/reports/af-20261224-091135-fix-pass-1-2-security-and-reliability-bugs-v0-16-4-replay.html"
+    },
+    {
+      "kind": "resume",
+      "path": ".agentflight/reports/af-20261224-091135-fix-pass-1-2-security-and-reliability-bugs-v0-16-4-resume.md"
+    },
+    {
+      "kind": "baseframe-result",
+      "path": ".baseframe/evidence/agentflight-marathon-01/agentflight-result.json"
+    }
+  ],
+  "integrity": {
+    "hashAlgorithm": "sha256",
+    "inputs": [
+      {
+        "kind": "session",
+        "sha256": "318593c0d964f628e6600d5e90d686a10775934f7657635a99460dcf7e149cbe"
+      },
+      {
+        "kind": "changed-files",
+        "sha256": "be2cc1be29a55004654697e6a8b5ce03f9407e062a5a409cb6477a22583c0157"
+      },
+      {
+        "kind": "verification",
+        "sha256": "8f73f78b3bf386b7fc35d863ac72fe8912784af50f166e8281fd23fd0497261e"
+      },
+      {
+        "kind": "review",
+        "sha256": "17074e285b7ec106b80e94c478bb976613fe9b9ffb306162a0b91b9b5375d1dd"
+      },
+      {
+        "kind": "baseframe",
+        "sha256": "fda6c8b6d8bd79740e535e8a8d7a7264f85fb223efbc2c215a075691a77acd2f"
+      },
+      {
+        "kind": "artifacts",
+        "sha256": "a44602eea24b1233fc6c616629dbbf4b6bfd6add86a0fae352ec167b22dbffcb"
+      }
+    ],
+    "fingerprintHash": "fec16460e88e65e2ce9928e22c13760a19a36f9ce06ce726d7f1e39e5d97dde5"
+  },
+  "baseframe": {
+    "taskId": "agentflight-marathon-01",
+    "readiness": "ready_for_review",
+    "resultPath": ".baseframe/evidence/agentflight-marathon-01/agentflight-result.json",
+    "gates": [
+      {
+        "gateId": "VG-1",
+        "command": "npm run typecheck",
+        "status": "passed",
+        "verificationRunId": "verification-1"
+      },
+      {
+        "gateId": "VG-2",
+        "command": "npm run lint",
+        "status": "passed",
+        "verificationRunId": "verification-2"
+      },
+      {
+        "gateId": "VG-3",
+        "command": "npm test",
+        "status": "passed",
+        "verificationRunId": "verification-3"
+      },
+      {
+        "gateId": "VG-4",
+        "command": "npm run build",
+        "status": "passed",
+        "verificationRunId": "verification-4"
+      },
+      {
+        "gateId": "VG-5",
+        "command": "npm run format:check",
+        "status": "passed",
+        "verificationRunId": "verification-5"
+      },
+      {
+        "gateId": "VG-6",
+        "command": "projscan preflight --mode before_commit --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-7",
+        "command": "projscan doctor --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-8",
+        "command": "projscan bug-hunt --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-9",
+        "command": "projscan file src/core/review-intelligence.ts --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-10",
+        "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/core/review-intelligence.ts\" --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-11",
+        "command": "projscan quality-scorecard --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-12",
+        "command": "projscan file src/commands/handoff.ts --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-13",
+        "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/commands/handoff.ts\" --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-14",
+        "command": "projscan file src/renderers/html-replay.ts --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-15",
+        "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/renderers/html-replay.ts\" --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-16",
+        "command": "projscan file src/commands/status.ts --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-17",
+        "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/commands/status.ts\" --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-18",
+        "command": "projscan assess --mode fix-first --format json",
+        "status": "skipped"
+      }
+    ],
+    "scopeDrift": []
+  }
+}

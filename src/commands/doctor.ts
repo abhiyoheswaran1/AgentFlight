@@ -29,6 +29,7 @@ export interface DoctorCommandOptions {
 
 export interface DoctorCommandResult {
   output: string;
+  exitCode: number;
   result: DoctorResult;
 }
 
@@ -39,21 +40,25 @@ export async function runDoctorCommand(
   const packageJson = await readPackageJson(options.repoRoot);
   const scripts = packageJson.scripts ?? {};
   const detectedVerificationCommands = detectVerificationCommands(packageJson);
-  const [npmVersion, repoRoot, packageManager, projscan, agentloopkit] = await Promise.all([
-    options.npmVersion !== undefined
-      ? Promise.resolve(options.npmVersion)
-      : getNpmVersion(options.repoRoot),
-    getRepositoryRoot(options.repoRoot),
-    options.packageManager !== undefined
-      ? Promise.resolve(options.packageManager)
-      : detectPackageManager(options.repoRoot),
-    options.projscanAvailable !== undefined
-      ? Promise.resolve({ available: options.projscanAvailable })
-      : inspectProjScan({ cwd: options.repoRoot }),
-    options.agentloopkitAvailable !== undefined
-      ? Promise.resolve({ available: options.agentloopkitAvailable })
-      : inspectAgentLoopKit({ cwd: options.repoRoot })
-  ]);
+  const [npmVersion, gitAvailable, repoRoot, packageManager, projscan, agentloopkit] =
+    await Promise.all([
+      options.npmVersion !== undefined
+        ? Promise.resolve(options.npmVersion)
+        : getNpmVersion(options.repoRoot),
+      options.gitAvailable !== undefined
+        ? Promise.resolve(options.gitAvailable)
+        : checkGitAvailable(options.repoRoot),
+      getRepositoryRoot(options.repoRoot),
+      options.packageManager !== undefined
+        ? Promise.resolve(options.packageManager)
+        : detectPackageManager(options.repoRoot),
+      options.projscanAvailable !== undefined
+        ? Promise.resolve({ available: options.projscanAvailable })
+        : inspectProjScan({ cwd: options.repoRoot }),
+      options.agentloopkitAvailable !== undefined
+        ? Promise.resolve({ available: options.agentloopkitAvailable })
+        : inspectAgentLoopKit({ cwd: options.repoRoot })
+    ]);
   const configValid = await isConfigValid(paths.config);
   const projscanMemoryPresent = await pathExists(
     join(options.repoRoot, ".projscan-memory", "memory.json")
@@ -71,9 +76,7 @@ export async function runDoctorCommand(
   const result = evaluateDoctorChecks({
     nodeVersion: options.nodeVersion ?? process.version,
     npmVersion,
-    gitAvailable:
-      options.gitAvailable ??
-      (repoRoot !== options.repoRoot || (await pathExists(join(options.repoRoot, ".git")))),
+    gitAvailable,
     packageManager,
     repoRoot,
     agentFlightExists: await pathExists(paths.root),
@@ -98,6 +101,7 @@ export async function runDoctorCommand(
 
   return {
     output: renderDoctor(result),
+    exitCode: result.status === "error" ? 1 : 0,
     result
   };
 }
@@ -120,6 +124,11 @@ async function recordDoctorEvent(
   }
 }
 
+async function checkGitAvailable(repoRoot: string): Promise<boolean> {
+  const result = await runCommand("git", ["--version"], { cwd: repoRoot, timeoutMs: 10_000 });
+  return result.exitCode === 0;
+}
+
 async function getNpmVersion(repoRoot: string): Promise<string | null> {
   const result = await runCommand("npm", ["--version"], { cwd: repoRoot, timeoutMs: 10_000 });
   return result.exitCode === 0 ? result.stdout.trim() : null;
@@ -127,11 +136,19 @@ async function getNpmVersion(repoRoot: string): Promise<string | null> {
 
 async function isConfigValid(path: string): Promise<boolean> {
   try {
-    JSON.parse(await readFile(path, "utf8"));
-    return true;
+    const parsed: unknown = JSON.parse(await readFile(path, "utf8"));
+    return isValidConfigShape(parsed);
   } catch {
     return false;
   }
+}
+
+function isValidConfigShape(value: unknown): boolean {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const record = value as Record<string, unknown>;
+  return record.version === 1;
 }
 
 function renderDoctor(result: DoctorResult): string {

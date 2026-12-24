@@ -27,6 +27,7 @@ import type {
 export interface FinishCommandOptions {
   repoRoot: string;
   changedFiles?: string[] | undefined;
+  baseRef?: string | undefined;
   now?: Date | undefined;
   producerVersion?: string | undefined;
 }
@@ -59,15 +60,18 @@ export async function runFinishCommand(
 ): Promise<FinishCommandResult> {
   const now = options.now ?? new Date();
   const initialSession = await readCurrentSession(options.repoRoot);
+  const effectiveBaseRef = options.baseRef ?? initialSession.baseRef;
   const status = await readFinishStatus({
     repoRoot: options.repoRoot,
     changedFiles: options.changedFiles,
+    baseRef: effectiveBaseRef,
     now
   });
   const stableChangedFiles = status.changedFiles;
   const handoff = await runHandoffCommand({
     repoRoot: options.repoRoot,
     changedFiles: stableChangedFiles,
+    baseRef: effectiveBaseRef,
     now
   });
 
@@ -78,6 +82,7 @@ export async function runFinishCommand(
     const finalized = await runFinalizeCommand({
       repoRoot: options.repoRoot,
       changedFiles: stableChangedFiles,
+      baseRef: effectiveBaseRef,
       now,
       existingArtifacts: {
         reportPath: handoff.reportPath,
@@ -188,11 +193,13 @@ function finishExitCode(input: {
 async function readFinishStatus(input: {
   repoRoot: string;
   changedFiles?: string[] | undefined;
+  baseRef?: string | undefined;
   now: Date;
 }): Promise<FinishStatusJson> {
   const status = await runStatusCommand({
     repoRoot: input.repoRoot,
     changedFiles: input.changedFiles,
+    baseRef: input.baseRef,
     now: input.now,
     format: "json"
   });
