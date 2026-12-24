@@ -1,0 +1,60 @@
+
+> agentflight@0.16.3 test
+> vitest run
+
+
+ RUN  v4.1.8 /Users/abhi/Local dev folder/dev tools/AgentFlight
+
+ ✓ tests/core/session.test.ts (12 tests) 310ms
+ ✓ tests/core/git.test.ts (7 tests) 987ms
+     ✓ inspects real git repos with spaces, renames, non-ASCII filenames, and --base diffs  974ms
+ ✓ tests/core/fs-safe.test.ts (4 tests) 1301ms
+     ✓ keeps JSON readable while overwrite writes are in flight  1279ms
+ ✓ tests/core/process.test.ts (3 tests) 437ms
+ ✓ tests/commands/verify.test.ts (15 tests) 983ms
+ ✓ tests/commands/history.test.ts (15 tests) 1397ms
+     ✓ filters sessions by recorded readiness state aliases  410ms
+ ✓ tests/core/verification.test.ts (16 tests) 540ms
+ ✓ tests/core/baseframe.test.ts (14 tests) 450ms
+ ✓ tests/commands/baseframe.test.ts (7 tests) 1405ms
+     ✓ finalizes the Baseframe result, writes workflow manifest, and prints AgentLoopKit reconciliation  425ms
+     ✓ runs an end-to-end Baseframe fixture flow without runtime dependencies on sibling packages  373ms
+ ✓ tests/commands/workflow.test.ts (19 tests) 1474ms
+ ✓ tests/commands/finish.test.ts (5 tests) 1475ms
+     ✓ finalizes Baseframe evidence and links it from the Review Passport  411ms
+     ✓ keeps generated Baseframe output out of scope drift during finish  710ms
+ ✓ tests/core/review-intelligence.test.ts (61 tests) 204ms
+ ✓ tests/commands/guard.test.ts (10 tests) 1561ms
+     ✓ includes Baseframe scope drift and gate signals  425ms
+     ✓ exits 1 when Baseframe readiness is not ready_for_review even on docs-only changes  369ms
+     ✓ detects committed branch changes when --base is provided in a clean worktree  540ms
+ ✓ tests/commands/snapshot.test.ts (3 tests) 174ms
+ ✓ tests/core/proof-snapshot.test.ts (4 tests) 97ms
+ ✓ tests/public-positioning.test.ts (2 tests) 15ms
+ ✓ tests/core/config.test.ts (5 tests) 32ms
+ ✓ tests/core/review-passport.test.ts (5 tests) 22ms
+ ✓ tests/adapters/agentloopkit.test.ts (11 tests) 123ms
+ ✓ tests/core/proof-calibration.test.ts (9 tests) 90ms
+ ✓ tests/core/risk.test.ts (19 tests) 8ms
+ ✓ tests/renderers/html-replay.test.ts (17 tests) 53ms
+ ✓ tests/core/guard.test.ts (6 tests) 10ms
+ ✓ tests/core/review-contract.test.ts (8 tests) 69ms
+ ✓ tests/adapters/projscan.test.ts (9 tests) 9ms
+ ✓ tests/cli-entrypoint.test.ts (5 tests) 15ms
+ ✓ tests/renderers/markdown-report.test.ts (16 tests) 8ms
+ ✓ tests/core/output.test.ts (15 tests) 6ms
+ ✓ tests/core/doctor.test.ts (11 tests) 6ms
+ ✓ tests/core/ids.test.ts (3 tests) 3ms
+ ✓ tests/adapters/tool-runner.test.ts (3 tests) 4ms
+ ✓ tests/core/changed-files.test.ts (8 tests) 4ms
+ ✓ tests/renderers/resume-prompt.test.ts (9 tests) 6ms
+ ✓ tests/commands/evidence-output.test.ts (44 tests) 4596ms
+     ✓ marks stale proof in status and handoff when files changed after verification  390ms
+ ✓ tests/core/work-hint.test.ts (23 tests) 9673ms
+     ✓ prints the hint line once locally and hides it in CI, opt-out, json, report, resume, and error runs  9668ms
+
+ Test Files  35 passed (35)
+      Tests  423 passed (423)
+   Start at  08:56:45
+   Duration  10.18s (transform 4.47s, setup 0ms, import 8.25s, tests 27.55s, environment 9ms)
+

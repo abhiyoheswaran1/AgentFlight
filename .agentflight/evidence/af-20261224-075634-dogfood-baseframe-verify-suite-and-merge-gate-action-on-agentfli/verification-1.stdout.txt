@@ -1,0 +1,4 @@
+
+> agentflight@0.16.3 typecheck
+> tsc --noEmit -p tsconfig.json
+

@@ -1,0 +1,263 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "agentloopkit-task",
+  "producer": {
+    "name": "agentloopkit",
+    "version": "1.2.2"
+  },
+  "taskId": "agentflight-dogfood-baseframe-01",
+  "intent": "Dogfood Baseframe Verify suite and merge-gate Action on AgentFlight",
+  "title": "Dogfood Baseframe Verify suite and merge-gate Action on AgentFlight",
+  "createdAt": "2026-12-24T07:56:33.737Z",
+  "sourceAssessment": {
+    "path": ".baseframe/evidence/agentflight-dogfood-baseframe-01/projscan-assessment.json",
+    "producerVersion": "5.1.0",
+    "verdict": "caution"
+  },
+  "scope": {
+    "allowedPaths": [
+      "src/commands/handoff.ts",
+      "src/commands/status.ts",
+      "src/core/review-intelligence.ts",
+      "src/renderers/html-replay.ts",
+      "tests/commands/evidence-output.test.ts",
+      ".baseframe/config.json",
+      ".veris/config.json",
+      ".veris/.gitignore",
+      ".agentflight/config.json",
+      ".prettierignore",
+      "eslint.config.js",
+      ".github/workflows/baseframe-gate.yml",
+      "AGENTS.md"
+    ],
+    "reviewFirst": [
+      {
+        "path": "src/commands/handoff.ts",
+        "reasons": [
+          "Hotspot src/commands/handoff.ts",
+          "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+        ]
+      },
+      {
+        "path": "src/commands/status.ts",
+        "reasons": [
+          "Hotspot src/commands/status.ts",
+          "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+        ]
+      },
+      {
+        "path": "src/core/review-intelligence.ts",
+        "reasons": [
+          "Hotspot src/core/review-intelligence.ts",
+          "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+        ]
+      },
+      {
+        "path": "src/renderers/html-replay.ts",
+        "reasons": [
+          "Hotspot src/renderers/html-replay.ts",
+          "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+        ]
+      },
+      {
+        "path": "tests/commands/evidence-output.test.ts",
+        "reasons": [
+          "Hotspot tests/commands/evidence-output.test.ts",
+          "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+        ]
+      }
+    ],
+    "excludedPaths": [
+      "package-lock.json"
+    ]
+  },
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "text": "Typecheck, lint, tests, build, format check, and baseframe-gate.yml pass with exit code 0",
+      "status": "pending"
+    }
+  ],
+  "verificationGates": [
+    {
+      "id": "VG-1",
+      "command": "npm run typecheck",
+      "reason": "Explicit task verification command.",
+      "required": true,
+      "status": "passed"
+    },
+    {
+      "id": "VG-2",
+      "command": "npm run lint",
+      "reason": "Explicit task verification command.",
+      "required": true,
+      "status": "passed"
+    },
+    {
+      "id": "VG-3",
+      "command": "npm test",
+      "reason": "Explicit task verification command.",
+      "required": true,
+      "status": "passed"
+    },
+    {
+      "id": "VG-4",
+      "command": "npm run build",
+      "reason": "Explicit task verification command.",
+      "required": true,
+      "status": "passed"
+    },
+    {
+      "id": "VG-5",
+      "command": "npm run format:check",
+      "reason": "Explicit task verification command.",
+      "required": true,
+      "status": "passed"
+    },
+    {
+      "id": "VG-6",
+      "command": "projscan file src/core/review-intelligence.ts --format json",
+      "reason": "Proof-card verification for Hotspot src/core/review-intelligence.ts.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-7",
+      "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/core/review-intelligence.ts\" --format json",
+      "reason": "Proof-card verification for Hotspot src/core/review-intelligence.ts.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-8",
+      "command": "projscan quality-scorecard --format json",
+      "reason": "Proof-card verification for Hotspot tests/commands/evidence-output.test.ts.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-9",
+      "command": "projscan file src/commands/handoff.ts --format json",
+      "reason": "Proof-card verification for Hotspot src/commands/handoff.ts.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-10",
+      "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/commands/handoff.ts\" --format json",
+      "reason": "Proof-card verification for Hotspot src/commands/handoff.ts.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-11",
+      "command": "projscan file src/renderers/html-replay.ts --format json",
+      "reason": "Proof-card verification for Hotspot src/renderers/html-replay.ts.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-12",
+      "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/renderers/html-replay.ts\" --format json",
+      "reason": "Proof-card verification for Hotspot src/renderers/html-replay.ts.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-13",
+      "command": "projscan file src/commands/status.ts --format json",
+      "reason": "Proof-card verification for Hotspot src/commands/status.ts.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-14",
+      "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/commands/status.ts\" --format json",
+      "reason": "Proof-card verification for Hotspot src/commands/status.ts.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-15",
+      "command": "projscan file tests/commands/evidence-output.test.ts --format json",
+      "reason": "Proof-card verification for Hotspot tests/commands/evidence-output.test.ts.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-16",
+      "command": "projscan simulate --plan \"Reduce the risk behind Hotspot tests/commands/evidence-output.test.ts\" --format json",
+      "reason": "Proof-card verification for Hotspot tests/commands/evidence-output.test.ts.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-17",
+      "command": "projscan assess --mode fix-first --format json",
+      "reason": "ProjScan assessment follow-up.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-18",
+      "command": "projscan preflight --mode before_commit --format json",
+      "reason": "ProjScan assessment follow-up.",
+      "required": false,
+      "status": "skipped"
+    }
+  ],
+  "risks": [
+    {
+      "id": "proof-qs-hotspot-src-core-review-intelligence-ts",
+      "severity": "warning",
+      "message": "Hotspot src/core/review-intelligence.ts",
+      "files": [
+        "src/core/review-intelligence.ts"
+      ]
+    },
+    {
+      "id": "proof-qs-hotspot-src-commands-handoff-ts",
+      "severity": "warning",
+      "message": "Hotspot src/commands/handoff.ts",
+      "files": [
+        "src/commands/handoff.ts"
+      ]
+    },
+    {
+      "id": "proof-qs-hotspot-src-renderers-html-replay-ts",
+      "severity": "warning",
+      "message": "Hotspot src/renderers/html-replay.ts",
+      "files": [
+        "src/renderers/html-replay.ts"
+      ]
+    },
+    {
+      "id": "proof-qs-hotspot-src-commands-status-ts",
+      "severity": "warning",
+      "message": "Hotspot src/commands/status.ts",
+      "files": [
+        "src/commands/status.ts"
+      ]
+    },
+    {
+      "id": "proof-qs-hotspot-tests-commands-evidence-output-test-ts",
+      "severity": "warning",
+      "message": "Hotspot tests/commands/evidence-output.test.ts",
+      "files": [
+        "tests/commands/evidence-output.test.ts"
+      ]
+    },
+    {
+      "id": "AF-PROOF-1",
+      "severity": "warning",
+      "message": "ProjScan caution: caution: watch: 5 proof-backed action(s), projected risk delta +12"
+    },
+    {
+      "id": "AF-PROOF-2",
+      "severity": "warning",
+      "message": "Acceptance criterion \"Typecheck, lint, tests, build, format check, and baseframe-gate.yml pass with exit code 0\" is still pending."
+    }
+  ],
+  "status": "active",
+  "nativeTaskPath": ".agentloop/tasks/2026-12-24-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentflight.md"
+}

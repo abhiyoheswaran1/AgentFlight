@@ -1,0 +1,1268 @@
+{
+  "id": "af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli",
+  "task": {
+    "title": "Dogfood Baseframe Verify suite and merge-gate Action on AgentFlight"
+  },
+  "startedAt": "2026-12-24T07:56:34.578Z",
+  "repoRoot": "/Users/abhi/Local dev folder/dev tools/AgentFlight",
+  "git": {
+    "branch": "chore/dogfood-baseframe-verify",
+    "commit": "e8af917",
+    "dirty": true,
+    "changedFiles": [
+      ".agentflight/config.json",
+      ".prettierignore",
+      "AGENTS.md",
+      "eslint.config.js",
+      ".agentloop/tasks/2026-12-24-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentflight.md",
+      ".baseframe/config.json",
+      ".baseframe/evidence/agentflight-dogfood-baseframe-01/agentloopkit-task.json",
+      ".baseframe/evidence/agentflight-dogfood-baseframe-01/projscan-assessment.json",
+      ".github/workflows/baseframe-gate.yml",
+      ".veris/.gitignore",
+      ".veris/config.json"
+    ]
+  },
+  "packageManager": "npm",
+  "verificationCommands": [
+    "npm run typecheck",
+    "npm run lint",
+    "npm test",
+    "npm run build",
+    "npm run format:check"
+  ],
+  "verificationRuns": [
+    {
+      "command": "npm run typecheck",
+      "startedAt": "2026-12-24T07:56:34.757Z",
+      "finishedAt": "2026-12-24T07:56:37.587Z",
+      "durationMs": 2830,
+      "exitCode": 0,
+      "status": "passed",
+      "stdoutPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-1.stdout.txt",
+      "stderrPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-1.stderr.txt",
+      "outputExcerpt": "\n> agentflight@0.16.3 typecheck\n> tsc --noEmit -p tsconfig.json",
+      "proofSnapshot": {
+        "schemaVersion": 1,
+        "capturedAt": "2026-12-24T07:56:37.587Z",
+        "gitCommit": "e8af917",
+        "source": "git_status",
+        "changedFiles": [
+          ".agentflight/config.json",
+          ".agentloop/tasks/2026-12-24-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentflight.md",
+          ".baseframe/config.json",
+          ".github/workflows/baseframe-gate.yml",
+          ".prettierignore",
+          "AGENTS.md",
+          "eslint.config.js"
+        ],
+        "hashAlgorithm": "sha256",
+        "files": [
+          {
+            "path": ".agentflight/config.json",
+            "state": "present",
+            "size": 509,
+            "sha256": "49e1af210035844865cb8460ff52c68593d20e52dc480e6db372f24a40e3ab71"
+          },
+          {
+            "path": ".agentloop/tasks/2026-12-24-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentflight.md",
+            "state": "present",
+            "size": 5091,
+            "sha256": "55644d1a49eca93886fbdf304ce876f0d73173c25f609bdf4daeefcb86904cc0"
+          },
+          {
+            "path": ".baseframe/config.json",
+            "state": "present",
+            "size": 821,
+            "sha256": "3f082cf21eea52b403412f3a22a3928665c98208da0bf8c44597986064c390c8"
+          },
+          {
+            "path": ".github/workflows/baseframe-gate.yml",
+            "state": "present",
+            "size": 1007,
+            "sha256": "5f26067569b47aa2765334b7393de795d0cb7151d13a73a0bb8cf6a2ed779348"
+          },
+          {
+            "path": ".prettierignore",
+            "state": "present",
+            "size": 240,
+            "sha256": "224441dff034550ea70029664df8243e2d2053a5e4c32bc04e5e0fb68bce5d15"
+          },
+          {
+            "path": "AGENTS.md",
+            "state": "present",
+            "size": 7065,
+            "sha256": "a19df18280e8abf980d686fd75bf72798fcad75f10767cbce00c2bd0fae82a34"
+          },
+          {
+            "path": "eslint.config.js",
+            "state": "present",
+            "size": 506,
+            "sha256": "59934584907605a335f51d4e824140478696d9d2ccfaeb0ef88e55b6100ab194"
+          }
+        ],
+        "fingerprintHash": "1f75286c503389ae7c0204240a60fbc5019cfc555039f2a1f636bb8c28378bde"
+      }
+    },
+    {
+      "command": "npm run lint",
+      "startedAt": "2026-12-24T07:56:37.918Z",
+      "finishedAt": "2026-12-24T07:56:44.650Z",
+      "durationMs": 6732,
+      "exitCode": 0,
+      "status": "passed",
+      "stdoutPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-2.stdout.txt",
+      "stderrPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-2.stderr.txt",
+      "outputExcerpt": "\n> agentflight@0.16.3 lint\n> eslint .",
+      "proofSnapshot": {
+        "schemaVersion": 1,
+        "capturedAt": "2026-12-24T07:56:44.650Z",
+        "gitCommit": "e8af917",
+        "source": "git_status",
+        "changedFiles": [
+          ".agentflight/config.json",
+          ".agentloop/tasks/2026-12-24-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentflight.md",
+          ".baseframe/config.json",
+          ".github/workflows/baseframe-gate.yml",
+          ".prettierignore",
+          "AGENTS.md",
+          "eslint.config.js"
+        ],
+        "hashAlgorithm": "sha256",
+        "files": [
+          {
+            "path": ".agentflight/config.json",
+            "state": "present",
+            "size": 509,
+            "sha256": "49e1af210035844865cb8460ff52c68593d20e52dc480e6db372f24a40e3ab71"
+          },
+          {
+            "path": ".agentloop/tasks/2026-12-24-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentflight.md",
+            "state": "present",
+            "size": 5091,
+            "sha256": "55644d1a49eca93886fbdf304ce876f0d73173c25f609bdf4daeefcb86904cc0"
+          },
+          {
+            "path": ".baseframe/config.json",
+            "state": "present",
+            "size": 821,
+            "sha256": "3f082cf21eea52b403412f3a22a3928665c98208da0bf8c44597986064c390c8"
+          },
+          {
+            "path": ".github/workflows/baseframe-gate.yml",
+            "state": "present",
+            "size": 1007,
+            "sha256": "5f26067569b47aa2765334b7393de795d0cb7151d13a73a0bb8cf6a2ed779348"
+          },
+          {
+            "path": ".prettierignore",
+            "state": "present",
+            "size": 240,
+            "sha256": "224441dff034550ea70029664df8243e2d2053a5e4c32bc04e5e0fb68bce5d15"
+          },
+          {
+            "path": "AGENTS.md",
+            "state": "present",
+            "size": 7065,
+            "sha256": "a19df18280e8abf980d686fd75bf72798fcad75f10767cbce00c2bd0fae82a34"
+          },
+          {
+            "path": "eslint.config.js",
+            "state": "present",
+            "size": 506,
+            "sha256": "59934584907605a335f51d4e824140478696d9d2ccfaeb0ef88e55b6100ab194"
+          }
+        ],
+        "fingerprintHash": "1f75286c503389ae7c0204240a60fbc5019cfc555039f2a1f636bb8c28378bde"
+      }
+    },
+    {
+      "command": "npm test",
+      "startedAt": "2026-12-24T07:56:44.893Z",
+      "finishedAt": "2026-12-24T07:56:55.689Z",
+      "durationMs": 10796,
+      "exitCode": 0,
+      "status": "passed",
+      "stdoutPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-3.stdout.txt",
+      "stderrPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-3.stderr.txt",
+      "outputExcerpt": " ✓ tests/core/doctor.test.ts (11 tests) 6ms\n ✓ tests/core/ids.test.ts (3 tests) 3ms\n ✓ tests/adapters/tool-runner.test.ts (3 tests) 4ms\n ✓ tests/core/changed-files.test.ts (8 tests) 4ms\n ✓ tests/renderers/resume-prompt.test.ts (9 tests) 6ms\n ✓ tests/commands/evidence-output.test.ts (44 tests) 4596ms\n     ✓ marks stale proof in status and handoff when files changed after verification  390ms\n ✓ tests/core/work-hint.test.ts (23 tests) 9673ms\n     ✓ prints the hint line once locally and hides it in CI, opt-out, json, report, resume, and error runs  9668ms\n\n Test Files  35 passed (35)\n      Tests  423 passed (423)\n   Start at  08:56:45\n   Duration  10.18s (transform 4.47s, setup 0ms, import 8.25s, tests 27.55s, environment 9ms)",
+      "proofSnapshot": {
+        "schemaVersion": 1,
+        "capturedAt": "2026-12-24T07:56:55.689Z",
+        "gitCommit": "e8af917",
+        "source": "git_status",
+        "changedFiles": [
+          ".agentflight/config.json",
+          ".agentloop/tasks/2026-12-24-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentflight.md",
+          ".baseframe/config.json",
+          ".github/workflows/baseframe-gate.yml",
+          ".prettierignore",
+          "AGENTS.md",
+          "eslint.config.js"
+        ],
+        "hashAlgorithm": "sha256",
+        "files": [
+          {
+            "path": ".agentflight/config.json",
+            "state": "present",
+            "size": 509,
+            "sha256": "49e1af210035844865cb8460ff52c68593d20e52dc480e6db372f24a40e3ab71"
+          },
+          {
+            "path": ".agentloop/tasks/2026-12-24-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentflight.md",
+            "state": "present",
+            "size": 5091,
+            "sha256": "55644d1a49eca93886fbdf304ce876f0d73173c25f609bdf4daeefcb86904cc0"
+          },
+          {
+            "path": ".baseframe/config.json",
+            "state": "present",
+            "size": 821,
+            "sha256": "3f082cf21eea52b403412f3a22a3928665c98208da0bf8c44597986064c390c8"
+          },
+          {
+            "path": ".github/workflows/baseframe-gate.yml",
+            "state": "present",
+            "size": 1007,
+            "sha256": "5f26067569b47aa2765334b7393de795d0cb7151d13a73a0bb8cf6a2ed779348"
+          },
+          {
+            "path": ".prettierignore",
+            "state": "present",
+            "size": 240,
+            "sha256": "224441dff034550ea70029664df8243e2d2053a5e4c32bc04e5e0fb68bce5d15"
+          },
+          {
+            "path": "AGENTS.md",
+            "state": "present",
+            "size": 7065,
+            "sha256": "a19df18280e8abf980d686fd75bf72798fcad75f10767cbce00c2bd0fae82a34"
+          },
+          {
+            "path": "eslint.config.js",
+            "state": "present",
+            "size": 506,
+            "sha256": "59934584907605a335f51d4e824140478696d9d2ccfaeb0ef88e55b6100ab194"
+          }
+        ],
+        "fingerprintHash": "1f75286c503389ae7c0204240a60fbc5019cfc555039f2a1f636bb8c28378bde"
+      }
+    },
+    {
+      "command": "npm run build",
+      "startedAt": "2026-12-24T07:56:55.881Z",
+      "finishedAt": "2026-12-24T07:56:57.515Z",
+      "durationMs": 1634,
+      "exitCode": 0,
+      "status": "passed",
+      "stdoutPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-4.stdout.txt",
+      "stderrPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-4.stderr.txt",
+      "outputExcerpt": "\n> agentflight@0.16.3 build\n> tsc -p tsconfig.build.json",
+      "proofSnapshot": {
+        "schemaVersion": 1,
+        "capturedAt": "2026-12-24T07:56:57.515Z",
+        "gitCommit": "e8af917",
+        "source": "git_status",
+        "changedFiles": [
+          ".agentflight/config.json",
+          ".agentloop/tasks/2026-12-24-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentflight.md",
+          ".baseframe/config.json",
+          ".github/workflows/baseframe-gate.yml",
+          ".prettierignore",
+          "AGENTS.md",
+          "eslint.config.js"
+        ],
+        "hashAlgorithm": "sha256",
+        "files": [
+          {
+            "path": ".agentflight/config.json",
+            "state": "present",
+            "size": 509,
+            "sha256": "49e1af210035844865cb8460ff52c68593d20e52dc480e6db372f24a40e3ab71"
+          },
+          {
+            "path": ".agentloop/tasks/2026-12-24-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentflight.md",
+            "state": "present",
+            "size": 5091,
+            "sha256": "55644d1a49eca93886fbdf304ce876f0d73173c25f609bdf4daeefcb86904cc0"
+          },
+          {
+            "path": ".baseframe/config.json",
+            "state": "present",
+            "size": 821,
+            "sha256": "3f082cf21eea52b403412f3a22a3928665c98208da0bf8c44597986064c390c8"
+          },
+          {
+            "path": ".github/workflows/baseframe-gate.yml",
+            "state": "present",
+            "size": 1007,
+            "sha256": "5f26067569b47aa2765334b7393de795d0cb7151d13a73a0bb8cf6a2ed779348"
+          },
+          {
+            "path": ".prettierignore",
+            "state": "present",
+            "size": 240,
+            "sha256": "224441dff034550ea70029664df8243e2d2053a5e4c32bc04e5e0fb68bce5d15"
+          },
+          {
+            "path": "AGENTS.md",
+            "state": "present",
+            "size": 7065,
+            "sha256": "a19df18280e8abf980d686fd75bf72798fcad75f10767cbce00c2bd0fae82a34"
+          },
+          {
+            "path": "eslint.config.js",
+            "state": "present",
+            "size": 506,
+            "sha256": "59934584907605a335f51d4e824140478696d9d2ccfaeb0ef88e55b6100ab194"
+          }
+        ],
+        "fingerprintHash": "1f75286c503389ae7c0204240a60fbc5019cfc555039f2a1f636bb8c28378bde"
+      }
+    },
+    {
+      "command": "npm run format:check",
+      "startedAt": "2026-12-24T07:56:57.699Z",
+      "finishedAt": "2026-12-24T07:57:01.332Z",
+      "durationMs": 3633,
+      "exitCode": 0,
+      "status": "passed",
+      "stdoutPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-5.stdout.txt",
+      "stderrPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-5.stderr.txt",
+      "outputExcerpt": "\n> agentflight@0.16.3 format:check\n> prettier --check .\n\nChecking formatting...\nAll matched files use Prettier code style!",
+      "proofSnapshot": {
+        "schemaVersion": 1,
+        "capturedAt": "2026-12-24T07:57:01.332Z",
+        "gitCommit": "e8af917",
+        "source": "git_status",
+        "changedFiles": [
+          ".agentflight/config.json",
+          ".agentloop/tasks/2026-12-24-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentflight.md",
+          ".baseframe/config.json",
+          ".github/workflows/baseframe-gate.yml",
+          ".prettierignore",
+          "AGENTS.md",
+          "eslint.config.js"
+        ],
+        "hashAlgorithm": "sha256",
+        "files": [
+          {
+            "path": ".agentflight/config.json",
+            "state": "present",
+            "size": 509,
+            "sha256": "49e1af210035844865cb8460ff52c68593d20e52dc480e6db372f24a40e3ab71"
+          },
+          {
+            "path": ".agentloop/tasks/2026-12-24-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentflight.md",
+            "state": "present",
+            "size": 5091,
+            "sha256": "55644d1a49eca93886fbdf304ce876f0d73173c25f609bdf4daeefcb86904cc0"
+          },
+          {
+            "path": ".baseframe/config.json",
+            "state": "present",
+            "size": 821,
+            "sha256": "3f082cf21eea52b403412f3a22a3928665c98208da0bf8c44597986064c390c8"
+          },
+          {
+            "path": ".github/workflows/baseframe-gate.yml",
+            "state": "present",
+            "size": 1007,
+            "sha256": "5f26067569b47aa2765334b7393de795d0cb7151d13a73a0bb8cf6a2ed779348"
+          },
+          {
+            "path": ".prettierignore",
+            "state": "present",
+            "size": 240,
+            "sha256": "224441dff034550ea70029664df8243e2d2053a5e4c32bc04e5e0fb68bce5d15"
+          },
+          {
+            "path": "AGENTS.md",
+            "state": "present",
+            "size": 7065,
+            "sha256": "a19df18280e8abf980d686fd75bf72798fcad75f10767cbce00c2bd0fae82a34"
+          },
+          {
+            "path": "eslint.config.js",
+            "state": "present",
+            "size": 506,
+            "sha256": "59934584907605a335f51d4e824140478696d9d2ccfaeb0ef88e55b6100ab194"
+          }
+        ],
+        "fingerprintHash": "1f75286c503389ae7c0204240a60fbc5019cfc555039f2a1f636bb8c28378bde"
+      }
+    },
+    {
+      "command": "npm run typecheck",
+      "startedAt": "2026-12-24T08:05:18.374Z",
+      "finishedAt": "2026-12-24T08:05:22.493Z",
+      "durationMs": 4119,
+      "exitCode": 0,
+      "status": "passed",
+      "stdoutPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-6.stdout.txt",
+      "stderrPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-6.stderr.txt",
+      "outputExcerpt": "\n> agentflight@0.16.3 typecheck\n> tsc --noEmit -p tsconfig.json",
+      "proofSnapshot": {
+        "schemaVersion": 1,
+        "capturedAt": "2026-12-24T08:05:22.493Z",
+        "gitCommit": "e8af917",
+        "source": "git_status",
+        "changedFiles": [
+          ".agentflight/config.json",
+          ".baseframe/config.json",
+          ".github/workflows/baseframe-gate.yml",
+          ".prettierignore",
+          "AGENTS.md",
+          "eslint.config.js"
+        ],
+        "hashAlgorithm": "sha256",
+        "files": [
+          {
+            "path": ".agentflight/config.json",
+            "state": "present",
+            "size": 568,
+            "sha256": "bf8a29b6135fe7942df3a5bbd09d9637317af0248a7254334275caa92a796f92"
+          },
+          {
+            "path": ".baseframe/config.json",
+            "state": "present",
+            "size": 821,
+            "sha256": "3f082cf21eea52b403412f3a22a3928665c98208da0bf8c44597986064c390c8"
+          },
+          {
+            "path": ".github/workflows/baseframe-gate.yml",
+            "state": "present",
+            "size": 1007,
+            "sha256": "5f26067569b47aa2765334b7393de795d0cb7151d13a73a0bb8cf6a2ed779348"
+          },
+          {
+            "path": ".prettierignore",
+            "state": "present",
+            "size": 240,
+            "sha256": "224441dff034550ea70029664df8243e2d2053a5e4c32bc04e5e0fb68bce5d15"
+          },
+          {
+            "path": "AGENTS.md",
+            "state": "present",
+            "size": 7065,
+            "sha256": "a19df18280e8abf980d686fd75bf72798fcad75f10767cbce00c2bd0fae82a34"
+          },
+          {
+            "path": "eslint.config.js",
+            "state": "present",
+            "size": 506,
+            "sha256": "59934584907605a335f51d4e824140478696d9d2ccfaeb0ef88e55b6100ab194"
+          }
+        ],
+        "fingerprintHash": "d24d9e6cabaf92980b5d728d1709bdc25a6f2970f5c8d43f20749206e0546dd1"
+      }
+    },
+    {
+      "command": "npm run lint",
+      "startedAt": "2026-12-24T08:05:22.797Z",
+      "finishedAt": "2026-12-24T08:05:27.152Z",
+      "durationMs": 4355,
+      "exitCode": 0,
+      "status": "passed",
+      "stdoutPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-7.stdout.txt",
+      "stderrPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-7.stderr.txt",
+      "outputExcerpt": "\n> agentflight@0.16.3 lint\n> eslint .",
+      "proofSnapshot": {
+        "schemaVersion": 1,
+        "capturedAt": "2026-12-24T08:05:27.152Z",
+        "gitCommit": "e8af917",
+        "source": "git_status",
+        "changedFiles": [
+          ".agentflight/config.json",
+          ".baseframe/config.json",
+          ".github/workflows/baseframe-gate.yml",
+          ".prettierignore",
+          "AGENTS.md",
+          "eslint.config.js"
+        ],
+        "hashAlgorithm": "sha256",
+        "files": [
+          {
+            "path": ".agentflight/config.json",
+            "state": "present",
+            "size": 568,
+            "sha256": "bf8a29b6135fe7942df3a5bbd09d9637317af0248a7254334275caa92a796f92"
+          },
+          {
+            "path": ".baseframe/config.json",
+            "state": "present",
+            "size": 821,
+            "sha256": "3f082cf21eea52b403412f3a22a3928665c98208da0bf8c44597986064c390c8"
+          },
+          {
+            "path": ".github/workflows/baseframe-gate.yml",
+            "state": "present",
+            "size": 1007,
+            "sha256": "5f26067569b47aa2765334b7393de795d0cb7151d13a73a0bb8cf6a2ed779348"
+          },
+          {
+            "path": ".prettierignore",
+            "state": "present",
+            "size": 240,
+            "sha256": "224441dff034550ea70029664df8243e2d2053a5e4c32bc04e5e0fb68bce5d15"
+          },
+          {
+            "path": "AGENTS.md",
+            "state": "present",
+            "size": 7065,
+            "sha256": "a19df18280e8abf980d686fd75bf72798fcad75f10767cbce00c2bd0fae82a34"
+          },
+          {
+            "path": "eslint.config.js",
+            "state": "present",
+            "size": 506,
+            "sha256": "59934584907605a335f51d4e824140478696d9d2ccfaeb0ef88e55b6100ab194"
+          }
+        ],
+        "fingerprintHash": "d24d9e6cabaf92980b5d728d1709bdc25a6f2970f5c8d43f20749206e0546dd1"
+      }
+    },
+    {
+      "command": "npm test",
+      "startedAt": "2026-12-24T08:05:27.450Z",
+      "finishedAt": "2026-12-24T08:05:44.335Z",
+      "durationMs": 16885,
+      "exitCode": 0,
+      "status": "passed",
+      "stdoutPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-8.stdout.txt",
+      "stderrPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-8.stderr.txt",
+      "outputExcerpt": " ✓ tests/renderers/resume-prompt.test.ts (9 tests) 8ms\n ✓ tests/core/ids.test.ts (3 tests) 3ms\n ✓ tests/adapters/tool-runner.test.ts (3 tests) 9ms\n ✓ tests/commands/evidence-output.test.ts (44 tests) 6328ms\n     ✓ uses handoff-focused next actions in resume when proof is complete  314ms\n     ✓ keeps resolved failed verification excerpts out of ready local handoffs  334ms\n     ✓ shows only unresolved failed verification excerpts in blocked local handoffs  569ms\n ✓ tests/core/work-hint.test.ts (23 tests) 14930ms\n     ✓ prints the hint line once locally and hides it in CI, opt-out, json, report, resume, and error runs  14924ms\n\n Test Files  35 passed (35)\n      Tests  423 passed (423)\n   Start at  09:05:28\n   Duration  15.56s (transform 5.94s, setup 0ms, import 10.06s, tests 32.26s, environment 9ms)",
+      "proofSnapshot": {
+        "schemaVersion": 1,
+        "capturedAt": "2026-12-24T08:05:44.335Z",
+        "gitCommit": "e8af917",
+        "source": "git_status",
+        "changedFiles": [
+          ".agentflight/config.json",
+          ".baseframe/config.json",
+          ".github/workflows/baseframe-gate.yml",
+          ".prettierignore",
+          "AGENTS.md",
+          "eslint.config.js"
+        ],
+        "hashAlgorithm": "sha256",
+        "files": [
+          {
+            "path": ".agentflight/config.json",
+            "state": "present",
+            "size": 568,
+            "sha256": "bf8a29b6135fe7942df3a5bbd09d9637317af0248a7254334275caa92a796f92"
+          },
+          {
+            "path": ".baseframe/config.json",
+            "state": "present",
+            "size": 821,
+            "sha256": "3f082cf21eea52b403412f3a22a3928665c98208da0bf8c44597986064c390c8"
+          },
+          {
+            "path": ".github/workflows/baseframe-gate.yml",
+            "state": "present",
+            "size": 1007,
+            "sha256": "5f26067569b47aa2765334b7393de795d0cb7151d13a73a0bb8cf6a2ed779348"
+          },
+          {
+            "path": ".prettierignore",
+            "state": "present",
+            "size": 240,
+            "sha256": "224441dff034550ea70029664df8243e2d2053a5e4c32bc04e5e0fb68bce5d15"
+          },
+          {
+            "path": "AGENTS.md",
+            "state": "present",
+            "size": 7065,
+            "sha256": "a19df18280e8abf980d686fd75bf72798fcad75f10767cbce00c2bd0fae82a34"
+          },
+          {
+            "path": "eslint.config.js",
+            "state": "present",
+            "size": 506,
+            "sha256": "59934584907605a335f51d4e824140478696d9d2ccfaeb0ef88e55b6100ab194"
+          }
+        ],
+        "fingerprintHash": "d24d9e6cabaf92980b5d728d1709bdc25a6f2970f5c8d43f20749206e0546dd1"
+      }
+    },
+    {
+      "command": "npm run build",
+      "startedAt": "2026-12-24T08:05:44.694Z",
+      "finishedAt": "2026-12-24T08:05:48.411Z",
+      "durationMs": 3717,
+      "exitCode": 0,
+      "status": "passed",
+      "stdoutPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-9.stdout.txt",
+      "stderrPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-9.stderr.txt",
+      "outputExcerpt": "\n> agentflight@0.16.3 build\n> tsc -p tsconfig.build.json",
+      "proofSnapshot": {
+        "schemaVersion": 1,
+        "capturedAt": "2026-12-24T08:05:48.411Z",
+        "gitCommit": "e8af917",
+        "source": "git_status",
+        "changedFiles": [
+          ".agentflight/config.json",
+          ".baseframe/config.json",
+          ".github/workflows/baseframe-gate.yml",
+          ".prettierignore",
+          "AGENTS.md",
+          "eslint.config.js"
+        ],
+        "hashAlgorithm": "sha256",
+        "files": [
+          {
+            "path": ".agentflight/config.json",
+            "state": "present",
+            "size": 568,
+            "sha256": "bf8a29b6135fe7942df3a5bbd09d9637317af0248a7254334275caa92a796f92"
+          },
+          {
+            "path": ".baseframe/config.json",
+            "state": "present",
+            "size": 821,
+            "sha256": "3f082cf21eea52b403412f3a22a3928665c98208da0bf8c44597986064c390c8"
+          },
+          {
+            "path": ".github/workflows/baseframe-gate.yml",
+            "state": "present",
+            "size": 1007,
+            "sha256": "5f26067569b47aa2765334b7393de795d0cb7151d13a73a0bb8cf6a2ed779348"
+          },
+          {
+            "path": ".prettierignore",
+            "state": "present",
+            "size": 240,
+            "sha256": "224441dff034550ea70029664df8243e2d2053a5e4c32bc04e5e0fb68bce5d15"
+          },
+          {
+            "path": "AGENTS.md",
+            "state": "present",
+            "size": 7065,
+            "sha256": "a19df18280e8abf980d686fd75bf72798fcad75f10767cbce00c2bd0fae82a34"
+          },
+          {
+            "path": "eslint.config.js",
+            "state": "present",
+            "size": 506,
+            "sha256": "59934584907605a335f51d4e824140478696d9d2ccfaeb0ef88e55b6100ab194"
+          }
+        ],
+        "fingerprintHash": "d24d9e6cabaf92980b5d728d1709bdc25a6f2970f5c8d43f20749206e0546dd1"
+      }
+    },
+    {
+      "command": "npm run format:check",
+      "startedAt": "2026-12-24T08:05:49.276Z",
+      "finishedAt": "2026-12-24T08:05:58.091Z",
+      "durationMs": 8815,
+      "exitCode": 0,
+      "status": "passed",
+      "stdoutPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-10.stdout.txt",
+      "stderrPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-10.stderr.txt",
+      "outputExcerpt": "\n> agentflight@0.16.3 format:check\n> prettier --check .\n\nChecking formatting...\nAll matched files use Prettier code style!",
+      "proofSnapshot": {
+        "schemaVersion": 1,
+        "capturedAt": "2026-12-24T08:05:58.091Z",
+        "gitCommit": "e8af917",
+        "source": "git_status",
+        "changedFiles": [
+          ".agentflight/config.json",
+          ".baseframe/config.json",
+          ".github/workflows/baseframe-gate.yml",
+          ".prettierignore",
+          "AGENTS.md",
+          "eslint.config.js"
+        ],
+        "hashAlgorithm": "sha256",
+        "files": [
+          {
+            "path": ".agentflight/config.json",
+            "state": "present",
+            "size": 568,
+            "sha256": "bf8a29b6135fe7942df3a5bbd09d9637317af0248a7254334275caa92a796f92"
+          },
+          {
+            "path": ".baseframe/config.json",
+            "state": "present",
+            "size": 821,
+            "sha256": "3f082cf21eea52b403412f3a22a3928665c98208da0bf8c44597986064c390c8"
+          },
+          {
+            "path": ".github/workflows/baseframe-gate.yml",
+            "state": "present",
+            "size": 1007,
+            "sha256": "5f26067569b47aa2765334b7393de795d0cb7151d13a73a0bb8cf6a2ed779348"
+          },
+          {
+            "path": ".prettierignore",
+            "state": "present",
+            "size": 240,
+            "sha256": "224441dff034550ea70029664df8243e2d2053a5e4c32bc04e5e0fb68bce5d15"
+          },
+          {
+            "path": "AGENTS.md",
+            "state": "present",
+            "size": 7065,
+            "sha256": "a19df18280e8abf980d686fd75bf72798fcad75f10767cbce00c2bd0fae82a34"
+          },
+          {
+            "path": "eslint.config.js",
+            "state": "present",
+            "size": 506,
+            "sha256": "59934584907605a335f51d4e824140478696d9d2ccfaeb0ef88e55b6100ab194"
+          }
+        ],
+        "fingerprintHash": "d24d9e6cabaf92980b5d728d1709bdc25a6f2970f5c8d43f20749206e0546dd1"
+      }
+    }
+  ],
+  "events": [
+    {
+      "id": "evt-20261224-075634-session-started-001",
+      "type": "session_started",
+      "timestamp": "2026-12-24T07:56:34.578Z",
+      "title": "Session started",
+      "metadata": {
+        "git": {
+          "branch": "chore/dogfood-baseframe-verify",
+          "commit": "e8af917",
+          "dirty": true,
+          "changedFiles": [
+            ".agentflight/config.json",
+            ".prettierignore",
+            "AGENTS.md",
+            "eslint.config.js",
+            ".agentloop/tasks/2026-12-24-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentflight.md",
+            ".baseframe/config.json",
+            ".baseframe/evidence/agentflight-dogfood-baseframe-01/agentloopkit-task.json",
+            ".baseframe/evidence/agentflight-dogfood-baseframe-01/projscan-assessment.json",
+            ".github/workflows/baseframe-gate.yml",
+            ".veris/.gitignore",
+            ".veris/config.json"
+          ]
+        },
+        "packageManager": "npm"
+      }
+    },
+    {
+      "id": "evt-20261224-075634-verification-started-002",
+      "type": "verification_started",
+      "timestamp": "2026-12-24T07:56:34.749Z",
+      "title": "Verification started",
+      "metadata": {
+        "command": "npm run typecheck"
+      }
+    },
+    {
+      "id": "evt-20261224-075637-verification-passed-003",
+      "type": "verification_passed",
+      "timestamp": "2026-12-24T07:56:37.587Z",
+      "title": "Verification passed",
+      "metadata": {
+        "command": "npm run typecheck",
+        "exitCode": 0,
+        "stdoutPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-1.stdout.txt",
+        "stderrPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-1.stderr.txt"
+      }
+    },
+    {
+      "id": "evt-20261224-075637-verification-started-004",
+      "type": "verification_started",
+      "timestamp": "2026-12-24T07:56:37.914Z",
+      "title": "Verification started",
+      "metadata": {
+        "command": "npm run lint"
+      }
+    },
+    {
+      "id": "evt-20261224-075644-verification-passed-005",
+      "type": "verification_passed",
+      "timestamp": "2026-12-24T07:56:44.650Z",
+      "title": "Verification passed",
+      "metadata": {
+        "command": "npm run lint",
+        "exitCode": 0,
+        "stdoutPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-2.stdout.txt",
+        "stderrPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-2.stderr.txt"
+      }
+    },
+    {
+      "id": "evt-20261224-075644-verification-started-006",
+      "type": "verification_started",
+      "timestamp": "2026-12-24T07:56:44.890Z",
+      "title": "Verification started",
+      "metadata": {
+        "command": "npm test"
+      }
+    },
+    {
+      "id": "evt-20261224-075655-verification-passed-007",
+      "type": "verification_passed",
+      "timestamp": "2026-12-24T07:56:55.689Z",
+      "title": "Verification passed",
+      "metadata": {
+        "command": "npm test",
+        "exitCode": 0,
+        "stdoutPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-3.stdout.txt",
+        "stderrPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-3.stderr.txt"
+      }
+    },
+    {
+      "id": "evt-20261224-075655-verification-started-008",
+      "type": "verification_started",
+      "timestamp": "2026-12-24T07:56:55.877Z",
+      "title": "Verification started",
+      "metadata": {
+        "command": "npm run build"
+      }
+    },
+    {
+      "id": "evt-20261224-075657-verification-passed-009",
+      "type": "verification_passed",
+      "timestamp": "2026-12-24T07:56:57.515Z",
+      "title": "Verification passed",
+      "metadata": {
+        "command": "npm run build",
+        "exitCode": 0,
+        "stdoutPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-4.stdout.txt",
+        "stderrPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-4.stderr.txt"
+      }
+    },
+    {
+      "id": "evt-20261224-075657-verification-started-010",
+      "type": "verification_started",
+      "timestamp": "2026-12-24T07:56:57.695Z",
+      "title": "Verification started",
+      "metadata": {
+        "command": "npm run format:check"
+      }
+    },
+    {
+      "id": "evt-20261224-075701-verification-passed-011",
+      "type": "verification_passed",
+      "timestamp": "2026-12-24T07:57:01.332Z",
+      "title": "Verification passed",
+      "metadata": {
+        "command": "npm run format:check",
+        "exitCode": 0,
+        "stdoutPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-5.stdout.txt",
+        "stderrPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-5.stderr.txt"
+      }
+    },
+    {
+      "id": "evt-20261224-080518-verification-started-012",
+      "type": "verification_started",
+      "timestamp": "2026-12-24T08:05:18.231Z",
+      "title": "Verification started",
+      "metadata": {
+        "command": "npm run typecheck"
+      }
+    },
+    {
+      "id": "evt-20261224-080522-verification-passed-013",
+      "type": "verification_passed",
+      "timestamp": "2026-12-24T08:05:22.493Z",
+      "title": "Verification passed",
+      "metadata": {
+        "command": "npm run typecheck",
+        "exitCode": 0,
+        "stdoutPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-6.stdout.txt",
+        "stderrPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-6.stderr.txt"
+      }
+    },
+    {
+      "id": "evt-20261224-080522-verification-started-014",
+      "type": "verification_started",
+      "timestamp": "2026-12-24T08:05:22.792Z",
+      "title": "Verification started",
+      "metadata": {
+        "command": "npm run lint"
+      }
+    },
+    {
+      "id": "evt-20261224-080527-verification-passed-015",
+      "type": "verification_passed",
+      "timestamp": "2026-12-24T08:05:27.152Z",
+      "title": "Verification passed",
+      "metadata": {
+        "command": "npm run lint",
+        "exitCode": 0,
+        "stdoutPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-7.stdout.txt",
+        "stderrPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-7.stderr.txt"
+      }
+    },
+    {
+      "id": "evt-20261224-080527-verification-started-016",
+      "type": "verification_started",
+      "timestamp": "2026-12-24T08:05:27.445Z",
+      "title": "Verification started",
+      "metadata": {
+        "command": "npm test"
+      }
+    },
+    {
+      "id": "evt-20261224-080544-verification-passed-017",
+      "type": "verification_passed",
+      "timestamp": "2026-12-24T08:05:44.335Z",
+      "title": "Verification passed",
+      "metadata": {
+        "command": "npm test",
+        "exitCode": 0,
+        "stdoutPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-8.stdout.txt",
+        "stderrPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-8.stderr.txt"
+      }
+    },
+    {
+      "id": "evt-20261224-080544-verification-started-018",
+      "type": "verification_started",
+      "timestamp": "2026-12-24T08:05:44.676Z",
+      "title": "Verification started",
+      "metadata": {
+        "command": "npm run build"
+      }
+    },
+    {
+      "id": "evt-20261224-080548-verification-passed-019",
+      "type": "verification_passed",
+      "timestamp": "2026-12-24T08:05:48.411Z",
+      "title": "Verification passed",
+      "metadata": {
+        "command": "npm run build",
+        "exitCode": 0,
+        "stdoutPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-9.stdout.txt",
+        "stderrPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-9.stderr.txt"
+      }
+    },
+    {
+      "id": "evt-20261224-080549-verification-started-020",
+      "type": "verification_started",
+      "timestamp": "2026-12-24T08:05:49.050Z",
+      "title": "Verification started",
+      "metadata": {
+        "command": "npm run format:check"
+      }
+    },
+    {
+      "id": "evt-20261224-080558-verification-passed-021",
+      "type": "verification_passed",
+      "timestamp": "2026-12-24T08:05:58.091Z",
+      "title": "Verification passed",
+      "metadata": {
+        "command": "npm run format:check",
+        "exitCode": 0,
+        "stdoutPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-10.stdout.txt",
+        "stderrPath": ".agentflight/evidence/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli/verification-10.stderr.txt"
+      }
+    },
+    {
+      "id": "evt-20261224-080558-report-generated-022",
+      "type": "report_generated",
+      "timestamp": "2026-12-24T08:05:58.727Z",
+      "title": "Report generated",
+      "metadata": {
+        "path": ".agentflight/reports/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli-proof.md",
+        "readiness": {
+          "state": "ready_for_review",
+          "label": "Ready for review",
+          "riskLevel": "high",
+          "changedFiles": 6,
+          "verificationPassed": 10,
+          "verificationFailed": 0
+        }
+      }
+    },
+    {
+      "id": "evt-20261224-080558-replay-generated-023",
+      "type": "replay_generated",
+      "timestamp": "2026-12-24T08:05:58.727Z",
+      "title": "Replay generated",
+      "metadata": {
+        "path": ".agentflight/reports/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli-replay.html",
+        "readiness": {
+          "state": "ready_for_review",
+          "label": "Ready for review",
+          "riskLevel": "high",
+          "changedFiles": 6,
+          "verificationPassed": 10,
+          "verificationFailed": 0
+        }
+      }
+    },
+    {
+      "id": "evt-20261224-080558-resume-generated-024",
+      "type": "resume_generated",
+      "timestamp": "2026-12-24T08:05:58.727Z",
+      "title": "Resume prompt generated",
+      "metadata": {
+        "path": ".agentflight/current/resume-prompt.md"
+      }
+    },
+    {
+      "id": "evt-20261224-080558-baseframe-result-generated-025",
+      "type": "baseframe_result_generated",
+      "timestamp": "2026-12-24T08:05:58.727Z",
+      "title": "Baseframe result generated",
+      "metadata": {
+        "path": ".baseframe/evidence/agentflight-dogfood-baseframe-01/agentflight-result.json",
+        "readiness": "ready_for_review",
+        "taskId": "agentflight-dogfood-baseframe-01"
+      }
+    },
+    {
+      "id": "evt-20261224-080558-review-passport-generated-026",
+      "type": "review_passport_generated",
+      "timestamp": "2026-12-24T08:05:58.727Z",
+      "title": "Review Passport generated",
+      "metadata": {
+        "path": ".agentflight/reports/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli-review-passport.json",
+        "markdownPath": ".agentflight/reports/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli-review-passport.md",
+        "readiness": "ready_for_review"
+      }
+    }
+  ],
+  "tools": {
+    "projscan": {
+      "available": true,
+      "version": "4.5.0",
+      "summary": "ProjScan available for repo intelligence and risk analysis.",
+      "warnings": []
+    },
+    "agentloopkit": {
+      "available": true,
+      "version": "0.35.2",
+      "summary": "Using active AgentLoopKit task. Active task: .agentloop/tasks/2026-12-24-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentflight.md",
+      "taskLinked": true,
+      "warnings": []
+    }
+  },
+  "baseframeIntegration": {
+    "schemaVersion": "1.0",
+    "taskId": "agentflight-dogfood-baseframe-01",
+    "projscanAssessmentPath": ".baseframe/evidence/agentflight-dogfood-baseframe-01/projscan-assessment.json",
+    "agentloopkitTaskPath": ".baseframe/evidence/agentflight-dogfood-baseframe-01/agentloopkit-task.json",
+    "expectedScope": {
+      "allowedPaths": [
+        "src/commands/handoff.ts",
+        "src/commands/status.ts",
+        "src/core/review-intelligence.ts",
+        "src/renderers/html-replay.ts",
+        "tests/commands/evidence-output.test.ts",
+        ".baseframe/config.json",
+        ".veris/config.json",
+        ".veris/.gitignore",
+        ".agentflight/config.json",
+        ".prettierignore",
+        "eslint.config.js",
+        ".github/workflows/baseframe-gate.yml",
+        "AGENTS.md"
+      ],
+      "excludedPaths": [
+        "package-lock.json"
+      ]
+    },
+    "requiredVerification": [
+      {
+        "id": "VG-1",
+        "command": "npm run typecheck",
+        "reason": "Explicit task verification command.",
+        "required": true
+      },
+      {
+        "id": "VG-2",
+        "command": "npm run lint",
+        "reason": "Explicit task verification command.",
+        "required": true
+      },
+      {
+        "id": "VG-3",
+        "command": "npm test",
+        "reason": "Explicit task verification command.",
+        "required": true
+      },
+      {
+        "id": "VG-4",
+        "command": "npm run build",
+        "reason": "Explicit task verification command.",
+        "required": true
+      },
+      {
+        "id": "VG-5",
+        "command": "npm run format:check",
+        "reason": "Explicit task verification command.",
+        "required": true
+      },
+      {
+        "id": "VG-6",
+        "command": "projscan file src/core/review-intelligence.ts --format json",
+        "reason": "Proof-card verification for Hotspot src/core/review-intelligence.ts.",
+        "required": false
+      },
+      {
+        "id": "VG-7",
+        "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/core/review-intelligence.ts\" --format json",
+        "reason": "Proof-card verification for Hotspot src/core/review-intelligence.ts.",
+        "required": false
+      },
+      {
+        "id": "VG-8",
+        "command": "projscan quality-scorecard --format json",
+        "reason": "Proof-card verification for Hotspot tests/commands/evidence-output.test.ts.",
+        "required": false
+      },
+      {
+        "id": "VG-9",
+        "command": "projscan file src/commands/handoff.ts --format json",
+        "reason": "Proof-card verification for Hotspot src/commands/handoff.ts.",
+        "required": false
+      },
+      {
+        "id": "VG-10",
+        "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/commands/handoff.ts\" --format json",
+        "reason": "Proof-card verification for Hotspot src/commands/handoff.ts.",
+        "required": false
+      },
+      {
+        "id": "VG-11",
+        "command": "projscan file src/renderers/html-replay.ts --format json",
+        "reason": "Proof-card verification for Hotspot src/renderers/html-replay.ts.",
+        "required": false
+      },
+      {
+        "id": "VG-12",
+        "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/renderers/html-replay.ts\" --format json",
+        "reason": "Proof-card verification for Hotspot src/renderers/html-replay.ts.",
+        "required": false
+      },
+      {
+        "id": "VG-13",
+        "command": "projscan file src/commands/status.ts --format json",
+        "reason": "Proof-card verification for Hotspot src/commands/status.ts.",
+        "required": false
+      },
+      {
+        "id": "VG-14",
+        "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/commands/status.ts\" --format json",
+        "reason": "Proof-card verification for Hotspot src/commands/status.ts.",
+        "required": false
+      },
+      {
+        "id": "VG-15",
+        "command": "projscan file tests/commands/evidence-output.test.ts --format json",
+        "reason": "Proof-card verification for Hotspot tests/commands/evidence-output.test.ts.",
+        "required": false
+      },
+      {
+        "id": "VG-16",
+        "command": "projscan simulate --plan \"Reduce the risk behind Hotspot tests/commands/evidence-output.test.ts\" --format json",
+        "reason": "Proof-card verification for Hotspot tests/commands/evidence-output.test.ts.",
+        "required": false
+      },
+      {
+        "id": "VG-17",
+        "command": "projscan assess --mode fix-first --format json",
+        "reason": "ProjScan assessment follow-up.",
+        "required": false
+      },
+      {
+        "id": "VG-18",
+        "command": "projscan preflight --mode before_commit --format json",
+        "reason": "ProjScan assessment follow-up.",
+        "required": false
+      }
+    ],
+    "importedReviewFocus": [
+      {
+        "path": "src/commands/handoff.ts",
+        "priority": "high",
+        "reasons": [
+          "Hotspot src/commands/handoff.ts",
+          "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+        ],
+        "source": "projscan"
+      },
+      {
+        "path": "src/commands/status.ts",
+        "priority": "high",
+        "reasons": [
+          "Hotspot src/commands/status.ts",
+          "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+        ],
+        "source": "projscan"
+      },
+      {
+        "path": "src/core/review-intelligence.ts",
+        "priority": "high",
+        "reasons": [
+          "Hotspot src/core/review-intelligence.ts",
+          "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+        ],
+        "source": "projscan"
+      },
+      {
+        "path": "src/renderers/html-replay.ts",
+        "priority": "high",
+        "reasons": [
+          "Hotspot src/renderers/html-replay.ts",
+          "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+        ],
+        "source": "projscan"
+      },
+      {
+        "path": "tests/commands/evidence-output.test.ts",
+        "priority": "high",
+        "reasons": [
+          "Hotspot tests/commands/evidence-output.test.ts",
+          "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+        ],
+        "source": "projscan"
+      },
+      {
+        "path": "src/commands/handoff.ts",
+        "priority": "high",
+        "reasons": [
+          "Hotspot src/commands/handoff.ts",
+          "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+        ],
+        "source": "agentloopkit"
+      },
+      {
+        "path": "src/commands/status.ts",
+        "priority": "high",
+        "reasons": [
+          "Hotspot src/commands/status.ts",
+          "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+        ],
+        "source": "agentloopkit"
+      },
+      {
+        "path": "src/core/review-intelligence.ts",
+        "priority": "high",
+        "reasons": [
+          "Hotspot src/core/review-intelligence.ts",
+          "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+        ],
+        "source": "agentloopkit"
+      },
+      {
+        "path": "src/renderers/html-replay.ts",
+        "priority": "high",
+        "reasons": [
+          "Hotspot src/renderers/html-replay.ts",
+          "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+        ],
+        "source": "agentloopkit"
+      },
+      {
+        "path": "tests/commands/evidence-output.test.ts",
+        "priority": "high",
+        "reasons": [
+          "Hotspot tests/commands/evidence-output.test.ts",
+          "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+        ],
+        "source": "agentloopkit"
+      }
+    ]
+  }
+}

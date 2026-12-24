@@ -8,6 +8,8 @@ export default [
       "coverage/**",
       "node_modules/**",
       ".agentflight/**",
+      ".baseframe/**",
+      ".veris/**",
       ".projscan-cache/**",
       ".projscan-memory/**"
     ]
