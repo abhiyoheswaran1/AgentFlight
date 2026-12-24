@@ -4,6 +4,15 @@ All notable AgentFlight changes are documented here.
 
 ## Unreleased
 
+## [0.16.3] - 2026-12-24
+
+### Fixed
+
+- Allowed Baseframe-linked sessions with `pending` acceptance criteria (awaiting
+  human PR review) to reach `ready_for_review` once all required verification
+  gates and scope checks pass, while keeping `pending` criteria visible as
+  review warnings and continuing to block `failed` criteria.
+
 ## [0.16.2] - 2026-12-23
 
 ### Fixed

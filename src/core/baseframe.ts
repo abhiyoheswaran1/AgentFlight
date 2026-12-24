@@ -697,9 +697,6 @@ function determineBaseframeReadiness(input: {
   ) {
     return "not_ready_for_review";
   }
-  if (input.task.acceptanceCriteria.some((criterion) => criterion.status === "pending")) {
-    return "not_ready_for_review";
-  }
   if (input.scopeDrift.some((finding) => finding.reason === "outside-allowed-scope")) {
     return "not_ready_for_review";
   }
