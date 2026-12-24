@@ -84,19 +84,16 @@ describe("ProjScan adapter", () => {
     expect(commands).not.toContain("projscan");
   });
 
-  it("uses npx latest before a stale PATH binary when the repo-local binary is unavailable", async () => {
+  it("uses a PATH binary without calling npx when the repo-local binary is unavailable", async () => {
     const commands: string[] = [];
     const run: CommandRunner = async (command, args) => {
       commands.push(command);
       if (command.includes("node_modules/.bin/projscan")) {
         return { exitCode: 127, stdout: "", stderr: "missing local binary" };
       }
-      if (command === "npx" && args.includes("projscan@latest")) {
+      if (command === "projscan") {
         if (args.includes("--version")) return { exitCode: 0, stdout: "4.3.1\n", stderr: "" };
         return { exitCode: 0, stdout: "Usage: projscan [options]\n", stderr: "" };
-      }
-      if (command === "projscan") {
-        return { exitCode: 0, stdout: "0.9.2\n", stderr: "" };
       }
       return { exitCode: 1, stdout: "", stderr: "unexpected command" };
     };
@@ -105,8 +102,8 @@ describe("ProjScan adapter", () => {
       available: true,
       version: "4.3.1"
     });
-    expect(commands).toContain("npx");
-    expect(commands).not.toContain("projscan");
+    expect(commands).toContain("projscan");
+    expect(commands).not.toContain("npx");
   });
 
   it("normalizes decorated version output", async () => {

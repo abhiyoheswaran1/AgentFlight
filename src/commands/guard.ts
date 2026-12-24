@@ -137,8 +137,8 @@ async function runGuardWatch(
   };
   process.once("SIGINT", stop);
 
-  let latest = await runGuardOnce(watchOnceOptions(options));
   try {
+    let latest = await runGuardOnce(watchOnceOptions(options));
     while (!stopped) {
       if (options.clear !== false && options.format === "text") {
         process.stdout.write("\x1Bc");
@@ -160,6 +160,12 @@ async function runGuardWatch(
         latest = await runGuardOnce(watchOnceOptions(options));
       }
     }
+
+    return {
+      output: options.format === "json" ? "" : "AgentFlight guard stopped.\n",
+      exitCode: latest.exitCode,
+      summary: latest.summary
+    };
   } finally {
     if (sleepTimer !== undefined) {
       clearTimeout(sleepTimer);
@@ -167,12 +173,6 @@ async function runGuardWatch(
     }
     process.removeListener("SIGINT", stop);
   }
-
-  return {
-    output: options.format === "json" ? "" : "AgentFlight guard stopped.\n",
-    exitCode: latest.exitCode,
-    summary: latest.summary
-  };
 }
 
 function watchOnceOptions(
@@ -226,9 +226,11 @@ function normalizeGuardFormat(format: string | undefined): GuardFormat {
   throw new Error(`Unsupported guard format "${format}". Use "text" or "json".`);
 }
 
-function normalizeIntervalMs(intervalMs: number | undefined): number {
-  if (intervalMs === undefined || Number.isNaN(intervalMs)) return 2_000;
-  return Math.max(500, Math.floor(intervalMs));
+const MAX_GUARD_INTERVAL_MS = 3_600_000;
+
+export function normalizeIntervalMs(intervalMs: number | undefined): number {
+  if (intervalMs === undefined || !Number.isFinite(intervalMs)) return 2_000;
+  return Math.min(MAX_GUARD_INTERVAL_MS, Math.max(500, Math.floor(intervalMs)));
 }
 
 function guardExitCode(summary: AgentFlightGuardSummary): number {

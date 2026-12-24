@@ -44,7 +44,7 @@ export function createReviewPassport(options: CreateReviewPassportOptions): Revi
   const baseframe = buildPassportBaseframe(options.baseframeResult, options.baseframeResultPath);
   const artifacts = normalizeArtifacts(options.artifacts, baseframe?.resultPath);
   const verificationRuns = buildPassportVerificationRuns(options.verification);
-  const proofGaps = buildPassportProofGaps(options.review);
+  const proofGaps = buildPassportProofGaps(options.review, options.baseframeResult);
   const reviewFocus = buildPassportReviewFocus(options.review);
   const reviewQueue = buildPassportReviewQueue(options.review);
   const reviewRoutes = buildPassportReviewRoutes(options.review);
@@ -57,7 +57,7 @@ export function createReviewPassport(options: CreateReviewPassportOptions): Revi
     commit: options.session.git.commit,
     packageManager: options.session.packageManager
   };
-  const readiness = buildPassportReadiness(options.review);
+  const readiness = buildPassportReadiness(options.review, options.baseframeResult);
   const integrityInputs = buildIntegrityInputs({
     session: passportSession,
     changedFiles: options.changedFiles,
@@ -90,7 +90,7 @@ export function createReviewPassport(options: CreateReviewPassportOptions): Revi
       verificationPassed: options.verification.passed,
       verificationFailed: options.verification.failed,
       proofGaps: proofGaps.length,
-      readinessLabel: options.review.readiness.label
+      readinessLabel: readiness.label
     }),
     changedFiles: options.changedFiles,
     risk: {
@@ -149,14 +149,64 @@ function buildPassportVerificationRuns(
   }));
 }
 
-function buildPassportProofGaps(review: ReviewIntelligence): ReviewPassportV1["proofGaps"] {
-  return review.proofGaps.map((gap) => ({
+function buildPassportProofGaps(
+  review: ReviewIntelligence,
+  baseframeResult: AgentFlightResultV1 | undefined
+): ReviewPassportV1["proofGaps"] {
+  const gaps: ReviewPassportV1["proofGaps"] = review.proofGaps.map((gap) => ({
     id: gap.id,
     severity: gap.severity,
     message: gap.message,
     ...(gap.suggestedCommand ? { suggestedCommand: gap.suggestedCommand } : {}),
     relatedFiles: gap.relatedFiles
   }));
+  const seenMessages = new Set(gaps.map((gap) => gap.message));
+
+  if (baseframeResult && baseframeResult.readiness !== "ready_for_review") {
+    const blockingBaseframeGaps = baseframeResult.proofGaps.filter(
+      (gap) => gap.severity === "blocking"
+    );
+    if (blockingBaseframeGaps.length > 0) {
+      blockingBaseframeGaps.forEach((gap, index) => {
+        if (seenMessages.has(gap.message)) return;
+        seenMessages.add(gap.message);
+        gaps.push({
+          id: `baseframe-proof-gap-${index + 1}`,
+          severity: "blocking",
+          message: gap.message,
+          ...(gap.suggestedCommand ? { suggestedCommand: gap.suggestedCommand } : {}),
+          relatedFiles: gap.relatedFiles ?? []
+        });
+      });
+    } else {
+      const fallbackMessage = `Baseframe readiness is ${baseframeResult.readiness}.`;
+      if (!seenMessages.has(fallbackMessage)) {
+        seenMessages.add(fallbackMessage);
+        gaps.push({
+          id: "baseframe-readiness",
+          severity: "blocking",
+          message: fallbackMessage,
+          relatedFiles: baseframeResult.scopeDrift.map((finding) => finding.path)
+        });
+      }
+    }
+  }
+
+  for (const item of review.trustDelta?.items ?? []) {
+    if (item.severity !== "blocking") continue;
+    if (seenMessages.has(item.message)) continue;
+    if (item.relatedProofGapIds.some((id) => gaps.some((gap) => gap.id === id))) continue;
+    seenMessages.add(item.message);
+    gaps.push({
+      id: `trust-delta-${item.kind}`,
+      severity: "blocking",
+      message: item.message,
+      ...(item.suggestedCommand ? { suggestedCommand: item.suggestedCommand } : {}),
+      relatedFiles: item.relatedFiles
+    });
+  }
+
+  return gaps;
 }
 
 function buildPassportReviewFocus(review: ReviewIntelligence): ReviewPassportV1["reviewFocus"] {
@@ -206,8 +256,11 @@ function buildPassportTrustDelta(review: ReviewIntelligence): ReviewPassportV1["
   };
 }
 
-function buildPassportReadiness(review: ReviewIntelligence): ReviewPassportV1["readiness"] {
-  return {
+function buildPassportReadiness(
+  review: ReviewIntelligence,
+  baseframeResult: AgentFlightResultV1 | undefined
+): ReviewPassportV1["readiness"] {
+  const baseReadiness: ReviewPassportV1["readiness"] = {
     state: review.readiness.state,
     label: review.readiness.label,
     reason: review.readiness.reason,
@@ -216,6 +269,65 @@ function buildPassportReadiness(review: ReviewIntelligence): ReviewPassportV1["r
       ? { suggestedCommand: review.readiness.suggestedCommand }
       : {})
   };
+
+  if (baseReadiness.state !== "ready_for_review" && baseReadiness.state !== "clean_worktree") {
+    return baseReadiness;
+  }
+
+  if (baseframeResult && baseframeResult.readiness !== "ready_for_review") {
+    const firstBlockingGap = baseframeResult.proofGaps.find((gap) => gap.severity === "blocking");
+    const state = baseframeResult.readiness;
+    const suggestedCommand = firstBlockingGap?.suggestedCommand;
+    return {
+      state,
+      label: formatPassportReadinessLabel(state),
+      reason: firstBlockingGap?.message ?? `Baseframe readiness is ${state}.`,
+      nextAction: suggestedCommand
+        ? state === "blocked_by_failed_verification"
+          ? `Fix the failed command, then rerun agentflight verify -- ${suggestedCommand}`
+          : `Run agentflight verify -- ${suggestedCommand}`
+        : "Resolve the blocking Baseframe findings before handoff.",
+      ...(suggestedCommand ? { suggestedCommand } : {})
+    };
+  }
+
+  const blockingTrustDelta = review.trustDelta?.items.find((item) => item.severity === "blocking");
+  if (blockingTrustDelta) {
+    const nextAction =
+      review.reviewReceipt?.state === "blocked"
+        ? review.reviewReceipt.nextAction
+        : blockingTrustDelta.suggestedCommand
+          ? `Run agentflight verify -- ${blockingTrustDelta.suggestedCommand}`
+          : "Resolve the blocking review signals before handoff.";
+    return {
+      state: "not_ready_for_review",
+      label: "Not ready for review",
+      reason: blockingTrustDelta.message,
+      nextAction,
+      ...(blockingTrustDelta.suggestedCommand
+        ? { suggestedCommand: blockingTrustDelta.suggestedCommand }
+        : {})
+    };
+  }
+
+  return baseReadiness;
+}
+
+function formatPassportReadinessLabel(state: ReviewPassportV1["readiness"]["state"]): string {
+  switch (state) {
+    case "ready_for_review":
+      return "Ready for review";
+    case "not_ready_for_review":
+      return "Not ready for review";
+    case "needs_verification":
+      return "Needs verification";
+    case "blocked_by_failed_verification":
+      return "Blocked by failed verification";
+    case "clean_worktree":
+      return "Clean worktree";
+    default:
+      return "Unknown";
+  }
 }
 
 export async function writeReviewPassportArtifacts(
@@ -252,7 +364,7 @@ export function renderReviewPassportMarkdown(passport: ReviewPassportV1): string
 - Task: ${md(passport.baseframe.taskId)}
 - Readiness: ${md(passport.baseframe.readiness)}
 - Result: ${md(passport.baseframe.resultPath)}
-- Gates: ${passport.baseframe.gates.map((gate) => `${gate.status} ${gate.command}`).join(", ") || "none"}
+- Gates: ${passport.baseframe.gates.map((gate) => md(`${gate.status} ${gate.command}`)).join(", ") || "none"}
 `
     : "";
 
@@ -386,7 +498,7 @@ export function stableStringify(value: unknown): string {
         ([, entry]) =>
           entry !== undefined && typeof entry !== "function" && typeof entry !== "symbol"
       )
-      .sort(([a], [b]) => a.localeCompare(b))
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([key, entry]) => `${JSON.stringify(key)}:${stableStringify(entry)}`)
       .join(",")}}`;
   }

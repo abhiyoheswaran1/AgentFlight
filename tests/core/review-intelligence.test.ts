@@ -1578,6 +1578,89 @@ describe("review intelligence", () => {
     });
   });
 
+  it("keeps auth test proof stale even when an unrelated command passes after editing (AF-08)", () => {
+    const changedFiles = ["src/auth/reset.ts"];
+    const oldSnapshot = proofSnapshot({ "src/auth/reset.ts": "hash-v1" });
+    const newSnapshot = proofSnapshot({ "src/auth/reset.ts": "hash-v2" });
+
+    for (const unrelatedCommand of ["echo ok", "npm run lint"]) {
+      const review = buildReviewIntelligence({
+        changedFiles,
+        risk: analyzeRisk(changedFiles),
+        currentProofSnapshot: newSnapshot,
+        session: testSession({
+          verificationCommands: ["npm test", unrelatedCommand],
+          verificationRuns: [
+            verificationRun("npm test", "passed", {
+              proofSnapshot: oldSnapshot,
+              finishedAt: "2026-06-14T12:01:05.000Z"
+            }),
+            verificationRun(unrelatedCommand, "passed", {
+              proofSnapshot: newSnapshot,
+              finishedAt: "2026-06-14T12:05:05.000Z"
+            })
+          ]
+        })
+      });
+
+      expect(review.proofFreshness).toMatchObject({
+        state: "stale",
+        staleFiles: ["src/auth/reset.ts"]
+      });
+      expect(review.proofGaps).toContainEqual(
+        expect.objectContaining({
+          id: "stale-verification-proof",
+          suggestedCommand: "npm test",
+          relatedFiles: ["src/auth/reset.ts"]
+        })
+      );
+      expect(review.readiness.state).toBe("needs_verification");
+    }
+  });
+
+  it("marks a required project review contract proof as failed when a rerun fails after an earlier pass (AF-09)", () => {
+    const changedFiles = ["src/auth/reset.ts"];
+    const currentProofSnapshot = proofSnapshot({ "src/auth/reset.ts": "hash-v1" });
+    const review = buildReviewIntelligence({
+      changedFiles,
+      risk: analyzeRisk(changedFiles),
+      currentProofSnapshot,
+      projectReviewContract: {
+        enabled: true,
+        rules: [
+          {
+            id: "auth-contract",
+            label: "Auth/session contract",
+            categories: ["auth"],
+            requiredProof: ["test"],
+            severity: "blocking"
+          }
+        ]
+      },
+      session: testSession({
+        verificationCommands: ["npm test"],
+        verificationRuns: [
+          verificationRun("npm test", "passed", {
+            proofSnapshot: currentProofSnapshot,
+            finishedAt: "2026-06-14T12:01:05.000Z"
+          }),
+          verificationRun("npm test", "failed", {
+            proofSnapshot: currentProofSnapshot,
+            finishedAt: "2026-06-14T12:05:05.000Z"
+          })
+        ]
+      })
+    });
+
+    expect(review.projectReviewContract?.requirements[0]).toMatchObject({
+      status: "failed",
+      proofStatus: "failed",
+      suggestedCommand: "npm test",
+      relatedProofGapIds: ["failed-verification"]
+    });
+    expect(review.readiness.state).toBe("blocked_by_failed_verification");
+  });
+
   it("handles old sessions without verification runs", () => {
     const changedFiles = ["src/api/users.ts"];
     const session = testSession({

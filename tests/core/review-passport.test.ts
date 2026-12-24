@@ -189,6 +189,37 @@ describe("review passport", () => {
       })
     ).toBe('{"a":[1,null,{"x":"ok"}],"b":2}');
   });
+
+  it("escapes HTML and heading injection in Baseframe gate commands when rendering passport Markdown (AF-05)", () => {
+    const baseframe = sampleBaseframeResult();
+    baseframe.gates = [
+      {
+        gateId: "auth",
+        command: "npm test <script>alert(1)</script>\n## Injected",
+        status: "failed"
+      }
+    ];
+    const passport = createReviewPassport({
+      generatedAt: new Date("2026-06-27T21:00:00.000Z"),
+      producerVersion: "0.16.3",
+      session: sampleSession(),
+      changedFiles: ["src/auth/reset.ts"],
+      risk: sampleRisk(),
+      verification: sampleVerification(),
+      review: sampleReview(),
+      artifacts: sampleArtifacts(),
+      baseframeResult: baseframe
+    });
+
+    const markdown = renderReviewPassportMarkdown(passport);
+    expect(markdown).not.toContain("<script>");
+    expect(markdown).not.toContain("\n## Injected");
+    expect(markdown).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+  });
+
+  it("sorts object keys using deterministic UTF-16 code-unit order in stableStringify (AF-14)", () => {
+    expect(stableStringify({ b: 1, B: 2, a: 3, A: 4 })).toBe('{"A":4,"B":2,"a":3,"b":1}');
+  });
 });
 
 function sampleSession(): AgentFlightSession {

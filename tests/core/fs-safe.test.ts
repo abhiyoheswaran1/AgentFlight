@@ -1,11 +1,13 @@
-import { chmod, readFile } from "node:fs/promises";
+import { chmod, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createTempRepo } from "../helpers/temp.js";
 import {
   ensureDir,
   isPathWritable,
+  pathExists,
   readJsonFile,
+  withFileLock,
   writeJsonFileSafe,
   writeTextFileSafe
 } from "../../src/core/fs-safe.js";
@@ -86,5 +88,24 @@ describe("safe file writes", () => {
     await reader;
 
     expect(parseErrors).toEqual([]);
+  });
+
+  it("recovers stale locks left behind by a dead PID (AF-03)", async () => {
+    const repoRoot = await createTempRepo();
+    const lockPath = join(repoRoot, ".agentflight", "sessions", "stale.lock");
+    await ensureDir(join(repoRoot, ".agentflight", "sessions"));
+    // PID 999999 is not a running process (ESRCH)
+    await writeFile(lockPath, "999999\n", "utf8");
+
+    const ran = await withFileLock(
+      lockPath,
+      async () => {
+        return "recovered";
+      },
+      { timeoutMs: 1000, pollMs: 10 }
+    );
+
+    expect(ran).toBe("recovered");
+    await expect(pathExists(lockPath)).resolves.toBe(false);
   });
 });

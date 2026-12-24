@@ -8,6 +8,7 @@ import { buildProofSnapshot, compareProofSnapshotToCurrent } from "../core/proof
 import { listSessionSummaries } from "../core/session.js";
 import { readCurrentSession } from "./status.js";
 import type { SessionSummary, SkippedSessionFile } from "../core/session.js";
+import type { AgentFlightSession } from "../types/index.js";
 
 export interface HistoryCommandOptions {
   repoRoot: string;
@@ -26,9 +27,12 @@ export async function runHistoryCommand(
   const limit = normalizeLimit(options.limit);
   const filters = normalizeHistoryFilters(options);
   const history = await listSessionSummaries(options.repoRoot);
-  const currentSessionId = await readCurrentSessionId(options.repoRoot);
+  const currentSession = await readOptionalCurrentSession(options.repoRoot);
+  const currentSessionId = currentSession?.id ?? null;
   const currentChangedFiles =
-    currentSessionId === null ? null : await readFilteredChangedFiles(options.repoRoot);
+    currentSession === null
+      ? null
+      : await readFilteredChangedFiles(options.repoRoot, currentSession.baseRef);
   const sessions = applyHistoryFilters(history.sessions, filters, currentSessionId).slice(0, limit);
 
   return {
@@ -109,19 +113,22 @@ function normalizeHistoryState(value: string): HistoryStateFilter {
   throw new Error(`History state filter must be one of: ${historyStateFilterLabels.join(", ")}.`);
 }
 
-async function readCurrentSessionId(repoRoot: string): Promise<string | null> {
+async function readOptionalCurrentSession(repoRoot: string): Promise<AgentFlightSession | null> {
   try {
-    return (await readCurrentSession(repoRoot)).id;
+    return await readCurrentSession(repoRoot);
   } catch {
     return null;
   }
 }
 
-async function readFilteredChangedFiles(repoRoot: string): Promise<string[] | null> {
+async function readFilteredChangedFiles(
+  repoRoot: string,
+  baseRef?: string | undefined
+): Promise<string[] | null> {
   const config = await loadConfig(repoRoot);
   let changedFiles: string[];
   try {
-    changedFiles = await listChangedFiles(repoRoot);
+    changedFiles = await listChangedFiles(repoRoot, baseRef ? { baseRef } : undefined);
   } catch {
     return null;
   }

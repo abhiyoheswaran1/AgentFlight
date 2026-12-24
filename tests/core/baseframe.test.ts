@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createTempRepo } from "../helpers/temp.js";
@@ -630,6 +630,192 @@ describe("Baseframe integration contracts", () => {
     });
 
     expect(failedResult.readiness).toBe("not_ready_for_review");
+  });
+
+  it("marks a gate incomplete when an incomplete rerun starts after an earlier passing run (AF-02)", () => {
+    const runs: VerificationRun[] = [
+      verificationRun("run-1", "npm run typecheck", "passed"),
+      verificationRun("run-2", "npm test -- auth", "passed")
+    ];
+
+    const matched = matchVerificationGates({
+      gates: [gate("typecheck", "npm run typecheck"), gate("auth-tests", "npm test -- auth")],
+      runs,
+      events: [
+        {
+          id: "evt-rerun",
+          type: "verification_started",
+          timestamp: "2026-06-26T10:30:00.000Z",
+          title: "Verification started",
+          metadata: { command: "npm test -- auth" }
+        }
+      ]
+    });
+
+    expect(matched).toEqual([
+      {
+        gateId: "typecheck",
+        command: "npm run typecheck",
+        status: "passed",
+        matchingVerificationRunId: "run-1"
+      },
+      {
+        gateId: "auth-tests",
+        command: "npm test -- auth",
+        status: "incomplete"
+      }
+    ]);
+  });
+
+  it("returns needs_verification and blocking stale-proof gap when files change after required gate passed (AF-02)", async () => {
+    const repoRoot = await createBaseframeFixtureRepo({
+      task: {
+        acceptanceCriteria: [{ id: "ac-1", text: "Password reset works.", status: "satisfied" }],
+        verificationGates: [
+          {
+            id: "typecheck",
+            command: "npm run typecheck",
+            reason: "TypeScript must compile.",
+            required: true,
+            status: "pending"
+          }
+        ]
+      }
+    });
+    const context = await loadBaseframeIntegrationContext({
+      repoRoot,
+      taskPath: `.baseframe/evidence/${taskId}/agentloopkit-task.json`
+    });
+    const session: AgentFlightSession = {
+      ...buildBaseframeSession(repoRoot, context),
+      verificationRuns: [
+        {
+          ...verificationRun("run-1", "npm run typecheck", "passed"),
+          proofSnapshot: {
+            schemaVersion: 1,
+            capturedAt: "2026-06-26T10:01:01.000Z",
+            gitCommit: "abc123",
+            source: "git_status",
+            changedFiles: ["src/auth/reset.ts"],
+            hashAlgorithm: "sha256",
+            files: [{ path: "src/auth/reset.ts", state: "present", size: 10, sha256: "old-hash" }],
+            fingerprintHash: "old-fp"
+          }
+        }
+      ]
+    };
+
+    const result = await buildAgentFlightResult({
+      repoRoot,
+      session,
+      changedFiles: ["src/auth/reset.ts"],
+      currentProofSnapshot: {
+        schemaVersion: 1,
+        capturedAt: "2026-06-26T11:00:00.000Z",
+        gitCommit: "abc123",
+        source: "git_status",
+        changedFiles: ["src/auth/reset.ts"],
+        hashAlgorithm: "sha256",
+        files: [{ path: "src/auth/reset.ts", state: "present", size: 12, sha256: "new-hash" }],
+        fingerprintHash: "new-fp"
+      },
+      now: new Date("2026-06-26T11:00:00.000Z")
+    });
+
+    expect(result.readiness).toBe("needs_verification");
+    expect(result.proofGaps).toContainEqual(
+      expect.objectContaining({
+        severity: "blocking",
+        message: "Required verification gate proof is stale: npm run typecheck",
+        suggestedCommand: "npm run typecheck",
+        relatedFiles: ["src/auth/reset.ts"]
+      })
+    );
+  });
+
+  it("blocks symlink escapes in resolveSafeLocalPath and validates taskId and reviewFirst paths (AF-04, AF-12)", async () => {
+    const repoRoot = await createBaseframeFixtureRepo();
+    const outsideRoot = await createTempRepo();
+    const outsideFile = join(outsideRoot, "secret-task.json");
+    await writeFile(
+      outsideFile,
+      await readFile("tests/fixtures/baseframe/agentloopkit-task.json", "utf8")
+    );
+    const symlinkTaskPath = join(repoRoot, ".baseframe", "evidence", taskId, "escape-link.json");
+    await symlink(outsideFile, symlinkTaskPath);
+
+    await expect(
+      loadBaseframeIntegrationContext({
+        repoRoot,
+        taskPath: `.baseframe/evidence/${taskId}/escape-link.json`
+      })
+    ).rejects.toThrow("Unsafe Baseframe path");
+
+    const unsafeReviewFirstRepo = await createBaseframeFixtureRepo({
+      task: {
+        scope: {
+          allowedPaths: ["src/auth/**"],
+          reviewFirst: [{ path: "../outside/secret.ts", reasons: ["escape"] }],
+          excludedPaths: []
+        }
+      }
+    });
+    await expect(
+      loadBaseframeIntegrationContext({
+        repoRoot: unsafeReviewFirstRepo,
+        taskPath: `.baseframe/evidence/${taskId}/agentloopkit-task.json`
+      })
+    ).rejects.toThrow("Unsafe Baseframe path in AgentLoopKit scope.reviewFirst");
+
+    const unsafeTaskIdRepo = await createBaseframeFixtureRepo({
+      task: { taskId: "../escape-task" },
+      assessment: { taskId: "../escape-task" }
+    });
+    await expect(
+      loadBaseframeIntegrationContext({
+        repoRoot: unsafeTaskIdRepo,
+        taskPath: `.baseframe/evidence/${taskId}/agentloopkit-task.json`
+      })
+    ).rejects.toThrow("Unsafe Baseframe task ID");
+
+    const badGateRepo = await createBaseframeFixtureRepo({
+      task: {
+        verificationGates: [
+          {
+            id: "typecheck",
+            command: "npm run typecheck",
+            reason: "compile",
+            required: "yes" as unknown as boolean,
+            status: "pending"
+          }
+        ]
+      }
+    });
+    await expect(
+      loadBaseframeIntegrationContext({
+        repoRoot: badGateRepo,
+        taskPath: `.baseframe/evidence/${taskId}/agentloopkit-task.json`
+      })
+    ).rejects.toThrow("Invalid AgentLoopKit verificationGate: expected required boolean.");
+
+    const badRiskRepo = await createBaseframeFixtureRepo({
+      assessment: {
+        risks: [
+          {
+            id: "r1",
+            severity: "critical" as unknown as "blocking",
+            category: "auth",
+            message: "bad severity"
+          }
+        ]
+      }
+    });
+    await expect(
+      loadBaseframeIntegrationContext({
+        repoRoot: badRiskRepo,
+        taskPath: `.baseframe/evidence/${taskId}/agentloopkit-task.json`
+      })
+    ).rejects.toThrow("Invalid ProjScan risk: expected severity");
   });
 });
 

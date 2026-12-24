@@ -1035,4 +1035,49 @@ npm test`);
 
     expect(handoff.exitCode).toBe(1);
   });
+
+  it("returns exitCode 1 from doctor on error and rejects non-object or wrong-version config.json (AF-10)", async () => {
+    const repoRoot = await createTempRepo();
+    await runInitCommand({
+      repoRoot,
+      now: new Date("2026-06-13T12:00:00.000Z"),
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+
+    const healthy = await runDoctorCommand({
+      repoRoot,
+      nodeVersion: "v20.11.0",
+      npmVersion: "10.0.0",
+      gitAvailable: true,
+      packageManager: "npm",
+      projscanAvailable: true,
+      agentloopkitAvailable: true
+    });
+    expect(healthy.exitCode).toBe(0);
+
+    const configPath = join(repoRoot, ".agentflight", "config.json");
+    for (const invalidJson of ["[]\n", "{}\n", '{"version": 2}\n', "null\n"]) {
+      await writeFile(configPath, invalidJson, "utf8");
+      const broken = await runDoctorCommand({
+        repoRoot,
+        nodeVersion: "v20.11.0",
+        npmVersion: "10.0.0",
+        gitAvailable: true,
+        packageManager: "npm",
+        projscanAvailable: true,
+        agentloopkitAvailable: true
+      });
+      expect(broken.result.status).toBe("error");
+      expect(broken.exitCode).toBe(1);
+      expect(broken.result.checks).toContainEqual(
+        expect.objectContaining({
+          name: "config validity",
+          status: "error"
+        })
+      );
+    }
+  });
 });

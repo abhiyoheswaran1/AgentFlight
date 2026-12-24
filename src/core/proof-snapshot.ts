@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
-import { join } from "node:path";
+import { lstat, readlink, realpath } from "node:fs/promises";
+import { dirname, isAbsolute, relative, resolve } from "node:path";
 import type { ProofFileFingerprint, ProofSnapshot, ProofSnapshotSource } from "../types/index.js";
 
 export interface BuildProofSnapshotOptions {
@@ -23,8 +23,9 @@ export async function buildProofSnapshot(
   options: BuildProofSnapshotOptions
 ): Promise<ProofSnapshot> {
   const changedFiles = normalizeChangedFiles(options.changedFiles);
+  const realRepo = await resolveRealRepoRoot(options.repoRoot);
   const files = await Promise.all(
-    changedFiles.map((file) => fingerprintChangedFile(options.repoRoot, file))
+    changedFiles.map((file) => fingerprintChangedFile(options.repoRoot, realRepo, file))
   );
   const sortedFiles = files.sort((left, right) => left.path.localeCompare(right.path));
 
@@ -49,10 +50,19 @@ export function compareProofSnapshotToCurrent(
   current: ProofSnapshot
 ): ProofSnapshotComparison {
   const proofFiles = new Map(proof.files.map((file) => [file.path, file]));
-  const staleFiles = current.files
-    .filter((file) => !fingerprintsEqual(proofFiles.get(file.path), file))
-    .map((file) => file.path)
-    .sort((left, right) => left.localeCompare(right));
+  const currentFiles = new Map(current.files.map((file) => [file.path, file]));
+  const allPaths = new Set([...proofFiles.keys(), ...currentFiles.keys()]);
+  const staleFiles: string[] = [];
+
+  for (const path of allPaths) {
+    const proofFile = proofFiles.get(path);
+    const currentFile = currentFiles.get(path);
+    if (!currentFile || !fingerprintsEqual(proofFile, currentFile)) {
+      staleFiles.push(path);
+    }
+  }
+
+  staleFiles.sort((left, right) => left.localeCompare(right));
 
   if (staleFiles.length === 0) {
     return {
@@ -79,14 +89,65 @@ function normalizeFilePath(file: string): string {
   return file.replaceAll("\\", "/").replace(/^\.\//, "").trim();
 }
 
+async function resolveRealRepoRoot(repoRoot: string): Promise<string> {
+  const resolved = resolve(repoRoot);
+  try {
+    return await realpath(resolved);
+  } catch {
+    return resolved;
+  }
+}
+
+function isUnsafeRelativePath(repoRoot: string, file: string): boolean {
+  if (file.includes("\0")) return true;
+  if (isAbsolute(file) || /^[A-Za-z]:\//.test(file)) return true;
+  if (file === ".." || file.startsWith("../") || file.split("/").includes("..")) return true;
+  const repo = resolve(repoRoot);
+  const absolutePath = resolve(repo, file);
+  const rel = relative(repo, absolutePath);
+  return rel.startsWith("..") || isAbsolute(rel);
+}
+
+function isInsideRealRepo(realRepo: string, targetPath: string): boolean {
+  const rel = relative(realRepo, targetPath);
+  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+}
+
 async function fingerprintChangedFile(
   repoRoot: string,
+  realRepo: string,
   file: string
 ): Promise<ProofFileFingerprint> {
-  const absolutePath = join(repoRoot, file);
+  if (isUnsafeRelativePath(repoRoot, file)) {
+    return {
+      path: file,
+      state: "unreadable",
+      reason: "unsafe path outside repository root"
+    };
+  }
+
+  const absolutePath = resolve(repoRoot, file);
 
   try {
-    const stats = await stat(absolutePath);
+    const stats = await lstat(absolutePath);
+    if (stats.isSymbolicLink()) {
+      const parentReal = await realpath(dirname(absolutePath));
+      if (!isInsideRealRepo(realRepo, parentReal)) {
+        return {
+          path: file,
+          state: "unreadable",
+          reason: "path escapes repository root via symlink"
+        };
+      }
+      const target = await readlink(absolutePath);
+      return {
+        path: file,
+        state: "present",
+        size: Buffer.byteLength(target, "utf8"),
+        sha256: hashSymlinkTarget(target)
+      };
+    }
+
     if (!stats.isFile()) {
       return {
         path: file,
@@ -95,11 +156,20 @@ async function fingerprintChangedFile(
       };
     }
 
+    const realTarget = await realpath(absolutePath);
+    if (!isInsideRealRepo(realRepo, realTarget)) {
+      return {
+        path: file,
+        state: "unreadable",
+        reason: "path escapes repository root via symlink"
+      };
+    }
+
     return {
       path: file,
       state: "present",
       size: stats.size,
-      sha256: await hashFile(absolutePath)
+      sha256: await hashFile(realTarget)
     };
   } catch (error) {
     if (isNodeError(error) && error.code === "ENOENT") {
@@ -117,13 +187,17 @@ async function fingerprintChangedFile(
   }
 }
 
+function hashSymlinkTarget(target: string): string {
+  return createHash("sha256").update(`symlink:${target}`).digest("hex");
+}
+
 function hashFile(path: string): Promise<string> {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolveHash, reject) => {
     const hash = createHash("sha256");
     const stream = createReadStream(path);
     stream.on("data", (chunk) => hash.update(chunk));
     stream.on("error", reject);
-    stream.on("end", () => resolve(hash.digest("hex")));
+    stream.on("end", () => resolveHash(hash.digest("hex")));
   });
 }
 
@@ -151,6 +225,7 @@ function fingerprintsEqual(
   current: ProofFileFingerprint
 ): boolean {
   if (!proof) return false;
+  if (proof.state === "unreadable" || current.state === "unreadable") return false;
   return (
     proof.path === current.path &&
     proof.state === current.state &&

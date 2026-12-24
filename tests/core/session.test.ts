@@ -7,6 +7,7 @@ import {
   addSessionEvent,
   addReviewReceipt,
   appendReviewReceipt,
+  appendSessionEvent,
   buildSessionRecord,
   getLatestReviewReceipt,
   getReviewReceipts,
@@ -530,5 +531,114 @@ describe("session records", () => {
       const persisted = JSON.parse(await readFile(started.sessionPath, "utf8"));
       expect(persisted.id).toBe(started.session.id);
     }
+  });
+
+  it("does not overwrite current/session.json when updating an older session after a newer session started (AF-14)", async () => {
+    const repoRoot = await createTempRepo();
+    await initAgentFlight({ repoRoot, now: new Date("2026-06-13T12:00:00.000Z") });
+
+    const older = await startSession({
+      repoRoot,
+      task: "Older active task",
+      now: new Date("2026-06-13T12:01:00.000Z"),
+      git: { branch: "main", commit: "abc123", dirty: false, changedFiles: [] },
+      packageManager: "npm",
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+    const newer = await startSession({
+      repoRoot,
+      task: "Newer active task",
+      now: new Date("2026-06-13T12:02:00.000Z"),
+      git: { branch: "main", commit: "def456", dirty: false, changedFiles: [] },
+      packageManager: "npm",
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+
+    await appendSessionEvent(repoRoot, older.session, {
+      type: "snapshot_created",
+      timestamp: "2026-06-13T12:03:00.000Z",
+      title: "Late event on older session"
+    });
+
+    const current = JSON.parse(
+      await readFile(join(repoRoot, ".agentflight", "current", "session.json"), "utf8")
+    ) as { id: string };
+    expect(current.id).toBe(newer.session.id);
+
+    const persistedOlder = JSON.parse(await readFile(older.sessionPath, "utf8")) as {
+      events: Array<{ title: string }>;
+    };
+    expect(persistedOlder.events.some((e) => e.title === "Late event on older session")).toBe(true);
+  });
+
+  it("skips sessions with non-string startedAt and sorts invalid startedAt deterministically", async () => {
+    const repoRoot = await createTempRepo();
+    await initAgentFlight({ repoRoot, now: new Date("2026-06-13T12:00:00.000Z") });
+
+    const older = await startSession({
+      repoRoot,
+      task: "Older valid session",
+      now: new Date("2026-06-13T10:00:00.000Z"),
+      git: { branch: "main", commit: "older", dirty: false, changedFiles: [] },
+      packageManager: "npm",
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+    const newer = await startSession({
+      repoRoot,
+      task: "Newer valid session",
+      now: new Date("2026-06-13T11:00:00.000Z"),
+      git: { branch: "main", commit: "newer", dirty: false, changedFiles: [] },
+      packageManager: "npm",
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+
+    const invalidDateSession = {
+      ...older.session,
+      id: "af-20260613-invalid-date",
+      task: { title: "Invalid date string" },
+      startedAt: "not-a-valid-date"
+    };
+    await writeFile(
+      join(repoRoot, ".agentflight", "sessions", "af-20260613-invalid-date.json"),
+      JSON.stringify(invalidDateSession, null, 2),
+      "utf8"
+    );
+
+    const missingStartedAtSession = {
+      ...older.session,
+      id: "af-20260613-missing-started-at",
+      task: { title: "Missing startedAt" },
+      startedAt: undefined
+    };
+    await writeFile(
+      join(repoRoot, ".agentflight", "sessions", "af-20260613-missing-started-at.json"),
+      JSON.stringify(missingStartedAtSession, null, 2),
+      "utf8"
+    );
+
+    const history = await listSessionSummaries(repoRoot);
+
+    expect(history.sessions.map((session) => session.id)).toEqual([
+      newer.session.id,
+      older.session.id,
+      "af-20260613-invalid-date"
+    ]);
+    expect(history.skipped).toEqual([
+      expect.objectContaining({
+        path: expect.stringContaining("af-20260613-missing-started-at.json")
+      })
+    ]);
   });
 });

@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createCli } from "../../src/cli.js";
-import { runGuardCommand } from "../../src/commands/guard.js";
+import { normalizeIntervalMs, runGuardCommand } from "../../src/commands/guard.js";
 import { runInitCommand } from "../../src/commands/init.js";
 import { runStartCommand } from "../../src/commands/start.js";
 import { runVerifyCommand } from "../../src/commands/verify.js";
@@ -278,6 +278,148 @@ describe("guard command", () => {
     } finally {
       process.stdout.write = originalWrite;
     }
+  });
+
+  it("scopes verify proofSnapshot with --base so guard transitions ready then stale on edit (AF-01)", async () => {
+    const repoRoot = await createTempRepo();
+    await mkdir(join(repoRoot, "src", "auth"), { recursive: true });
+    await writeFile(join(repoRoot, "README.md"), "base\n");
+    await runInitCommand({
+      repoRoot,
+      now: new Date("2026-06-28T12:00:00.000Z"),
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+    await initializeGitRepo(repoRoot);
+    await runGit(repoRoot, ["branch", "-M", "main"]);
+    await runGit(repoRoot, ["checkout", "-b", "feature/auth-pr-proof"]);
+
+    await runStartCommand({
+      repoRoot,
+      task: "PR auth proof",
+      now: new Date("2026-06-28T12:05:00.000Z"),
+      packageManager: "npm",
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+
+    await writeFile(join(repoRoot, "src", "auth", "reset.ts"), "export const reset = 1;\n");
+    await runGit(repoRoot, ["add", "src/auth/reset.ts"]);
+    await runGit(repoRoot, ["commit", "-m", "Add committed auth change"]);
+
+    const headResult = await runCommand("git", ["rev-parse", "--short", "HEAD"], {
+      cwd: repoRoot
+    });
+    const liveHead = headResult.stdout.trim();
+
+    const verify = await runVerifyCommand({
+      repoRoot,
+      commandArgs: ["npm", "test"],
+      baseRef: "main",
+      now: clock("2026-06-28T12:10:00.000Z"),
+      commandRunner: async () => ({ exitCode: 0, stdout: "all auth tests passed\n", stderr: "" })
+    });
+    expect(verify.exitCode).toBe(0);
+    expect(verify.runs[0]?.proofSnapshot?.changedFiles).toEqual(["src/auth/reset.ts"]);
+    expect(verify.runs[0]?.proofSnapshot?.gitCommit).toBe(liveHead);
+
+    const readyGuard = await runGuardCommand({
+      repoRoot,
+      once: true,
+      format: "json",
+      baseRef: "main",
+      now: new Date("2026-06-28T12:15:00.000Z")
+    });
+    expect(readyGuard.exitCode).toBe(0);
+    expect(JSON.parse(readyGuard.output).readiness.state).toBe("ready_for_review");
+
+    await writeFile(join(repoRoot, "src", "auth", "reset.ts"), "export const reset = 2;\n");
+
+    const staleGuard = await runGuardCommand({
+      repoRoot,
+      once: true,
+      format: "json",
+      baseRef: "main",
+      now: new Date("2026-06-28T12:20:00.000Z")
+    });
+    expect(staleGuard.exitCode).toBe(1);
+    expect(JSON.parse(staleGuard.output).readiness.state).toBe("needs_verification");
+  });
+
+  it("defaults verify and guard baseRef from start --base when not explicitly provided (AF-01)", async () => {
+    const repoRoot = await createTempRepo();
+    await mkdir(join(repoRoot, "src", "auth"), { recursive: true });
+    await writeFile(join(repoRoot, "README.md"), "base\n");
+    await runInitCommand({
+      repoRoot,
+      now: new Date("2026-06-28T12:00:00.000Z"),
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+    await initializeGitRepo(repoRoot);
+    await runGit(repoRoot, ["branch", "-M", "main"]);
+    await runGit(repoRoot, ["checkout", "-b", "feature/default-base"]);
+    await writeFile(join(repoRoot, "src", "auth", "reset.ts"), "export const reset = 1;\n");
+    await runGit(repoRoot, ["add", "src/auth/reset.ts"]);
+    await runGit(repoRoot, ["commit", "-m", "Add committed auth change"]);
+
+    await runStartCommand({
+      repoRoot,
+      task: "PR default base",
+      baseRef: "main",
+      now: new Date("2026-06-28T12:05:00.000Z"),
+      packageManager: "npm",
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+
+    const verify = await runVerifyCommand({
+      repoRoot,
+      commandArgs: ["npm", "test"],
+      now: clock("2026-06-28T12:10:00.000Z"),
+      commandRunner: async () => ({ exitCode: 0, stdout: "ok\n", stderr: "" })
+    });
+    expect(verify.runs[0]?.proofSnapshot?.changedFiles).toEqual(["src/auth/reset.ts"]);
+
+    const guard = await runGuardCommand({
+      repoRoot,
+      once: true,
+      format: "json",
+      now: new Date("2026-06-28T12:15:00.000Z")
+    });
+    expect(guard.exitCode).toBe(0);
+    expect(JSON.parse(guard.output).changedFiles.paths).toEqual(["src/auth/reset.ts"]);
+    expect(JSON.parse(guard.output).readiness.state).toBe("ready_for_review");
+  });
+
+  it("removes SIGINT listener when watch mode fails on initial poll and clamps intervalMs (AF-13)", async () => {
+    const repoRoot = await createTempRepo();
+    const beforeListeners = process.listenerCount("SIGINT");
+
+    await expect(
+      runGuardCommand({
+        repoRoot,
+        once: false,
+        format: "text"
+      })
+    ).rejects.toThrow("No active AgentFlight session");
+
+    expect(process.listenerCount("SIGINT")).toBe(beforeListeners);
+
+    expect(normalizeIntervalMs(undefined)).toBe(2_000);
+    expect(normalizeIntervalMs(Number.NaN)).toBe(2_000);
+    expect(normalizeIntervalMs(Number.POSITIVE_INFINITY)).toBe(2_000);
+    expect(normalizeIntervalMs(Number.NEGATIVE_INFINITY)).toBe(2_000);
+    expect(normalizeIntervalMs(100)).toBe(500);
+    expect(normalizeIntervalMs(1e15)).toBe(3_600_000);
   });
 });
 

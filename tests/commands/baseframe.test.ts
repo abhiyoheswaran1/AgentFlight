@@ -177,6 +177,25 @@ describe("Baseframe command workflow", () => {
     expect(handoff.exitCode).toBe(1);
   });
 
+  it("refuses to record an accepted review receipt via handoff --accept when Baseframe readiness is not ready_for_review (AF-06)", async () => {
+    const repoRoot = await createStartedBaseframeRepo();
+    const handoff = await runHandoffCommand({
+      repoRoot,
+      changedFiles: ["docs/password-reset.md"],
+      accept: true,
+      now: new Date("2026-06-26T10:15:00.000Z")
+    });
+
+    expect(handoff.exitCode).toBe(1);
+    expect(handoff.output).toContain("Review receipt not recorded:");
+    expect(handoff.output).toContain("current Baseframe readiness is needs_verification");
+
+    const session = JSON.parse(
+      await readFile(join(repoRoot, ".agentflight", "current", "session.json"), "utf8")
+    ) as AgentFlightSession;
+    expect(session.reviewReceipts ?? []).toHaveLength(0);
+  });
+
   it("finalizes the Baseframe result, writes workflow manifest, and prints AgentLoopKit reconciliation", async () => {
     const repoRoot = await createStartedBaseframeRepo();
     await runVerifyCommand({

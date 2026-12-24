@@ -3,7 +3,7 @@ import { inspectProjScan } from "../adapters/projscan.js";
 import { loadBaseframeContracts } from "../core/baseframe.js";
 import { initAgentFlight, loadConfig } from "../core/config.js";
 import { pathExists } from "../core/fs-safe.js";
-import { getGitInfo } from "../core/git.js";
+import { getGitInfo, normalizeGitBaseRef } from "../core/git.js";
 import {
   AGENTFLIGHT_PROJECT_CONFIG_GUIDANCE,
   AGENTFLIGHT_RUNTIME_EVIDENCE_GUIDANCE,
@@ -28,6 +28,7 @@ export interface StartCommandOptions {
   taskId?: string | undefined;
   fromTask?: string | undefined;
   fromProjscan?: string | undefined;
+  baseRef?: string | undefined;
   yes?: boolean | undefined;
   now?: Date | undefined;
   git?: GitInfo | undefined;
@@ -76,6 +77,7 @@ export async function runStartCommand(options: StartCommandOptions): Promise<Sta
       : configuredVerificationCommands.length > 0
         ? configuredVerificationCommands
         : verificationCommands;
+  const baseRef = options.baseRef !== undefined ? normalizeGitBaseRef(options.baseRef) : undefined;
   const git = options.git ?? (await getGitInfo(options.repoRoot));
   const packageManager = options.packageManager ?? (await detectPackageManager(options.repoRoot));
   const tools = options.tools ?? (await inspectStartTools(options.repoRoot, taskTitle));
@@ -85,6 +87,7 @@ export async function runStartCommand(options: StartCommandOptions): Promise<Sta
     task: taskTitle,
     now: options.now,
     git,
+    baseRef,
     packageManager,
     verificationCommands: sessionVerificationCommands,
     baseframeIntegration: baseframe?.context,

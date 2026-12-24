@@ -157,7 +157,7 @@ Generated locally by AgentFlight. Not posted automatically.
 - Risk: ${input.risk.level}
 - Changed files: ${input.changedFiles.length}
 
-${renderBaseframeIntegration(input).replaceAll("## ", "### ")}
+${renderBaseframeIntegration(input, "###")}
 
 ### Review first
 ${renderReviewFirst(input)}
@@ -260,8 +260,16 @@ function renderList(items: string[], empty = "None."): string {
     : empty;
 }
 
-function renderBaseframeIntegration(input: MarkdownReportInput): string {
-  return input.baseframeResult ? formatBaseframeResultForMarkdown(input.baseframeResult) : "";
+function renderBaseframeIntegration(
+  input: MarkdownReportInput,
+  headingPrefix?: "##" | "###"
+): string {
+  return input.baseframeResult
+    ? formatBaseframeResultForMarkdown(
+        input.baseframeResult,
+        headingPrefix ? { headingPrefix } : undefined
+      )
+    : "";
 }
 
 function renderChangedFileList(files: string[]): string {

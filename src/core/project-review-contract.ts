@@ -402,6 +402,9 @@ function bestPassedProofForRequirement(
   relatedFiles: string[],
   options: EvaluateProjectReviewContractOptions
 ): PassedRequirementProof | undefined {
+  const unresolvedFailedKinds = new Set(
+    options.unresolvedFailedRuns.map((run) => classifyVerificationProofKind(run.command))
+  );
   let best: (PassedRequirementProof & { index: number }) | undefined;
 
   options.verificationRuns.forEach((run, index) => {
@@ -409,6 +412,7 @@ function bestPassedProofForRequirement(
 
     const kind = classifyVerificationProofKind(run.command);
     if (!proofKinds.includes(kind)) return;
+    if (unresolvedFailedKinds.has(kind)) return;
 
     const proofStatus = proofFreshnessForRequirementRun(run, relatedFiles, options);
     if (

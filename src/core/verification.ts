@@ -1,8 +1,8 @@
-import { readFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { filterChangedFiles } from "./changed-files.js";
 import { ensureDir, pathExists, tryWriteTextFileExclusive, writeTextFileSafe } from "./fs-safe.js";
-import { listChangedFiles } from "./git.js";
+import { getCurrentGitCommit, listChangedFiles } from "./git.js";
 import { runCommand, type CommandRunner } from "./process.js";
 import { buildProofSnapshot } from "./proof-snapshot.js";
 import { resolveAgentFlightPaths } from "./paths.js";
@@ -36,6 +36,7 @@ export interface RunVerificationCommandOptions {
   repoRoot: string;
   session: AgentFlightSession;
   commandArgs: string[];
+  baseRef?: string | undefined;
   now?: (() => Date) | undefined;
   commandRunner?: CommandRunner | undefined;
   changedFileIgnore?: string[] | undefined;
@@ -91,10 +92,16 @@ export async function runVerificationCommand(
   });
   const runner = options.commandRunner ?? runCommand;
 
-  const result = await runner(options.commandArgs[0]!, options.commandArgs.slice(1), {
-    cwd: options.repoRoot,
-    timeoutMs: 10 * 60_000
-  });
+  let result;
+  try {
+    result = await runner(options.commandArgs[0]!, options.commandArgs.slice(1), {
+      cwd: options.repoRoot,
+      timeoutMs: 10 * 60_000
+    });
+  } catch (error) {
+    await rm(join(options.repoRoot, stdoutPath), { force: true }).catch(() => undefined);
+    throw error;
+  }
   const finishedAt = now();
 
   await writeTextFileSafe(join(options.repoRoot, stdoutPath), result.stdout, { overwrite: true });
@@ -104,6 +111,7 @@ export async function runVerificationCommand(
   const proofSnapshot = await captureVerificationProofSnapshot({
     repoRoot: options.repoRoot,
     session: options.session,
+    baseRef: options.baseRef,
     capturedAt: finishedAt.toISOString(),
     changedFileIgnore: options.changedFileIgnore ?? []
   });
@@ -127,6 +135,7 @@ export async function runVerificationCommand(
 interface CaptureVerificationProofSnapshotOptions {
   repoRoot: string;
   session: AgentFlightSession;
+  baseRef?: string | undefined;
   capturedAt: string;
   changedFileIgnore: string[];
 }
@@ -152,10 +161,20 @@ async function captureVerificationProofSnapshot(
     });
   }
 
+  const effectiveBaseRef = options.baseRef ?? options.session.baseRef;
+  const liveGitCommit =
+    (await getCurrentGitCommit(options.repoRoot)) ?? options.session.git.commit ?? null;
+
   try {
-    changedFiles = filterChangedFiles(await listChangedFiles(options.repoRoot), {
-      ignore: options.changedFileIgnore
-    });
+    changedFiles = filterChangedFiles(
+      await listChangedFiles(
+        options.repoRoot,
+        effectiveBaseRef ? { baseRef: effectiveBaseRef } : undefined
+      ),
+      {
+        ignore: options.changedFileIgnore
+      }
+    );
   } catch (error) {
     changedFiles = filterChangedFiles(options.session.git.changedFiles, {
       ignore: options.changedFileIgnore
@@ -168,7 +187,7 @@ async function captureVerificationProofSnapshot(
     repoRoot: options.repoRoot,
     changedFiles,
     capturedAt: options.capturedAt,
-    gitCommit: options.session.git.commit ?? null,
+    gitCommit: liveGitCommit,
     source,
     unavailableReason
   });
@@ -190,11 +209,13 @@ async function reserveVerificationEvidencePaths(
 
   for (let offset = 0; offset < 1000; offset += 1) {
     const runName = `verification-${options.firstRunNumber + offset}`;
-    const claimPath = join(evidenceDir, `.${runName}.claim`);
-    const claimed = await tryWriteTextFileExclusive(
-      claimPath,
-      `${process.pid} ${new Date().toISOString()}\n`
-    );
+    const legacyClaimPath = join(evidenceDir, `.${runName}.claim`);
+    const stdoutAbsolutePath = join(evidenceDir, `${runName}.stdout.txt`);
+    const stderrAbsolutePath = join(evidenceDir, `${runName}.stderr.txt`);
+    if ((await pathExists(legacyClaimPath)) || (await pathExists(stderrAbsolutePath))) {
+      continue;
+    }
+    const claimed = await tryWriteTextFileExclusive(stdoutAbsolutePath, "");
     if (!claimed) continue;
 
     return {

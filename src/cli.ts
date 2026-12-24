@@ -78,6 +78,7 @@ export function createCli(cliOptions: CreateCliOptions = {}): Command {
     .option("--task-id <taskId>", "Baseframe task ID")
     .option("--from-task <path>", "AgentLoopKit Baseframe task contract JSON")
     .option("--from-projscan <path>", "ProjScan Baseframe assessment JSON")
+    .option("--base <ref>", "default base git ref for branch diff scoping (e.g. origin/main)")
     .option("-y, --yes", "initialise safely if AgentFlight is missing")
     .action(
       async (options: {
@@ -85,6 +86,7 @@ export function createCli(cliOptions: CreateCliOptions = {}): Command {
         taskId?: string;
         fromTask?: string;
         fromProjscan?: string;
+        base?: string;
         yes?: boolean;
       }) => {
         await emitResult(
@@ -94,6 +96,7 @@ export function createCli(cliOptions: CreateCliOptions = {}): Command {
             taskId: options.taskId,
             fromTask: options.fromTask,
             fromProjscan: options.fromProjscan,
+            baseRef: options.base,
             yes: options.yes
           }),
           { commandName: "start" }
@@ -151,15 +154,17 @@ export function createCli(cliOptions: CreateCliOptions = {}): Command {
     .command("verify")
     .description("Run verification and capture local evidence for the current session.")
     .option("--profile <name>", "run a named verification profile from .agentflight/config.json")
+    .option("--base <ref>", "include committed changes since base git ref (e.g. origin/main)")
     .allowUnknownOption(true)
     .allowExcessArguments(true)
     .argument("[command...]", "verification command to run after --")
-    .action(async (commandArgs: string[], options: { profile?: string }) => {
+    .action(async (commandArgs: string[], options: { profile?: string; base?: string }) => {
       await emitResult(
         runVerifyCommand({
           repoRoot: await getRepositoryRoot(process.cwd()),
           commandArgs,
           profile: options.profile,
+          baseRef: options.base,
           onHeartbeat: (message) => console.log(message)
         }),
         { commandName: "verify" }
@@ -170,11 +175,13 @@ export function createCli(cliOptions: CreateCliOptions = {}): Command {
     .command("snapshot")
     .description("Record a timeline snapshot for the current session.")
     .option("--note <note>", "short snapshot note")
-    .action(async (options: { note?: string }) => {
+    .option("--base <ref>", "include committed changes since base git ref (e.g. origin/main)")
+    .action(async (options: { note?: string; base?: string }) => {
       await emitResult(
         runSnapshotCommand({
           repoRoot: await getRepositoryRoot(process.cwd()),
-          note: options.note
+          note: options.note,
+          baseRef: options.base
         }),
         { commandName: "snapshot" }
       );
@@ -184,9 +191,14 @@ export function createCli(cliOptions: CreateCliOptions = {}): Command {
     .command("report")
     .description("Generate a Markdown proof report for the current session.")
     .option("--mode <mode>", "Markdown report mode: full, compact, or pr-comment", "full")
-    .action(async (options: { mode?: string }) => {
+    .option("--base <ref>", "include committed changes since base git ref (e.g. origin/main)")
+    .action(async (options: { mode?: string; base?: string }) => {
       await emitResult(
-        runReportCommand({ repoRoot: await getRepositoryRoot(process.cwd()), mode: options.mode }),
+        runReportCommand({
+          repoRoot: await getRepositoryRoot(process.cwd()),
+          mode: options.mode,
+          baseRef: options.base
+        }),
         { commandName: "report" }
       );
     });
@@ -194,30 +206,46 @@ export function createCli(cliOptions: CreateCliOptions = {}): Command {
   program
     .command("replay")
     .description("Generate a local HTML replay of the current session.")
-    .action(async () => {
-      await emitResult(runReplayCommand({ repoRoot: await getRepositoryRoot(process.cwd()) }), {
-        commandName: "replay"
-      });
+    .option("--base <ref>", "include committed changes since base git ref (e.g. origin/main)")
+    .action(async (options: { base?: string }) => {
+      await emitResult(
+        runReplayCommand({
+          repoRoot: await getRepositoryRoot(process.cwd()),
+          baseRef: options.base
+        }),
+        {
+          commandName: "replay"
+        }
+      );
     });
 
   program
     .command("resume")
     .description("Generate a prompt to continue the current session safely.")
-    .action(async () => {
-      await emitResult(runResumeCommand({ repoRoot: await getRepositoryRoot(process.cwd()) }), {
-        commandName: "resume"
-      });
+    .option("--base <ref>", "include committed changes since base git ref (e.g. origin/main)")
+    .action(async (options: { base?: string }) => {
+      await emitResult(
+        runResumeCommand({
+          repoRoot: await getRepositoryRoot(process.cwd()),
+          baseRef: options.base
+        }),
+        {
+          commandName: "resume"
+        }
+      );
     });
 
   program
     .command("finalize")
     .description("Write the Baseframe AgentFlight result artifact for AgentLoopKit.")
     .option("--task-id <taskId>", "Baseframe task ID")
-    .action(async (options: { taskId?: string }) => {
+    .option("--base <ref>", "include committed changes since base git ref (e.g. origin/main)")
+    .action(async (options: { taskId?: string; base?: string }) => {
       await emitResult(
         runFinalizeCommand({
           repoRoot: await getRepositoryRoot(process.cwd()),
-          taskId: options.taskId
+          taskId: options.taskId,
+          baseRef: options.base
         }),
         { commandName: "finalize" }
       );
@@ -226,21 +254,28 @@ export function createCli(cliOptions: CreateCliOptions = {}): Command {
   program
     .command("finish")
     .description("Generate the local Review Passport and end-of-session review packet.")
-    .action(async () => {
-      await emitResult(runFinishCommand({ repoRoot: await getRepositoryRoot(process.cwd()) }), {
-        commandName: "finish"
-      });
+    .option("--base <ref>", "include committed changes since base git ref (e.g. origin/main)")
+    .action(async (options: { base?: string }) => {
+      await emitResult(
+        runFinishCommand({
+          repoRoot: await getRepositoryRoot(process.cwd()),
+          baseRef: options.base
+        }),
+        { commandName: "finish" }
+      );
     });
 
   program
     .command("handoff")
     .description("Generate a local review handoff for the current session.")
     .option("--accept", "record a local accepted review receipt for the generated handoff")
-    .action(async (options: { accept?: boolean }) => {
+    .option("--base <ref>", "include committed changes since base git ref (e.g. origin/main)")
+    .action(async (options: { accept?: boolean; base?: string }) => {
       await emitResult(
         runHandoffCommand({
           repoRoot: await getRepositoryRoot(process.cwd()),
-          accept: options.accept
+          accept: options.accept,
+          baseRef: options.base
         }),
         { commandName: "handoff" }
       );

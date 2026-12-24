@@ -1,8 +1,9 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { runSnapshotCommand } from "../../src/commands/snapshot.js";
 import { initAgentFlight } from "../../src/core/config.js";
+import { runCommand } from "../../src/core/process.js";
 import { startSession } from "../../src/core/session.js";
 import { createTempRepo } from "../helpers/temp.js";
 
@@ -106,7 +107,95 @@ describe("snapshot command", () => {
       changedFiles: 2
     });
   });
+
+  it("preserves committed branch changedFiles and Baseframe scope drift on a --base session", async () => {
+    const repoRoot = await createTempRepo();
+    await initAgentFlight({ repoRoot, now: new Date("2026-06-13T11:00:00.000Z") });
+    await writeFile(join(repoRoot, "README.md"), "base branch\n", "utf8");
+    await runGit(repoRoot, ["init", "-b", "main"]);
+    await runGit(repoRoot, ["config", "user.email", "agentflight@example.invalid"]);
+    await runGit(repoRoot, ["config", "user.name", "AgentFlight Test"]);
+    await runGit(repoRoot, [
+      "add",
+      "README.md",
+      ".agentflight/.gitignore",
+      ".agentflight/config.json"
+    ]);
+    await runGit(repoRoot, ["commit", "-m", "Base commit"]);
+    const baseCommit = await runGitOutput(repoRoot, ["rev-parse", "--short", "HEAD"]);
+
+    await runGit(repoRoot, ["checkout", "-b", "feat/base-snapshot"]);
+    const taskId = "auth-base-snapshot-20260613-01";
+    await startSession({
+      repoRoot,
+      task: "Branch snapshot scope drift",
+      baseRef: "main",
+      now: new Date("2026-06-13T11:30:00.000Z"),
+      git: { branch: "feat/base-snapshot", commit: baseCommit, dirty: false, changedFiles: [] },
+      packageManager: "npm",
+      verificationCommands: ["npm test"],
+      baseframeIntegration: {
+        schemaVersion: "1.0",
+        taskId,
+        expectedScope: {
+          allowedPaths: ["src/auth/**"],
+          excludedPaths: []
+        },
+        requiredVerification: [],
+        importedReviewFocus: []
+      },
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+
+    await mkdir(join(repoRoot, "src", "payments"), { recursive: true });
+    await writeFile(join(repoRoot, "src", "payments", "card.ts"), "export const charge = 1;\n");
+    await runGit(repoRoot, ["add", "src/payments/card.ts"]);
+    await runGit(repoRoot, ["commit", "-m", "Committed branch edit outside allowed scope"]);
+    const headCommit = await runGitOutput(repoRoot, ["rev-parse", "--short", "HEAD"]);
+
+    const result = await runSnapshotCommand({
+      repoRoot,
+      note: "After committed branch edit",
+      now: new Date("2026-06-13T12:00:00.000Z")
+    });
+
+    expect(result.output).toContain("Changed files: 1");
+    expect(result.event.metadata?.git).toMatchObject({
+      branch: "feat/base-snapshot",
+      commit: headCommit,
+      dirty: true,
+      changedFiles: ["src/payments/card.ts"]
+    });
+
+    const baseframeResult = JSON.parse(
+      await readFile(
+        join(repoRoot, ".baseframe", "evidence", taskId, "agentflight-result.json"),
+        "utf8"
+      )
+    );
+    expect(baseframeResult.scopeDrift).toEqual([
+      { path: "src/payments/card.ts", reason: "outside-allowed-scope" }
+    ]);
+  });
 });
+
+async function runGit(repoRoot: string, args: string[]): Promise<void> {
+  const result = await runCommand("git", args, { cwd: repoRoot, timeoutMs: 10_000 });
+  if (result.exitCode !== 0) {
+    throw new Error(`git ${args.join(" ")} failed: ${result.stderr || result.stdout}`);
+  }
+}
+
+async function runGitOutput(repoRoot: string, args: string[]): Promise<string> {
+  const result = await runCommand("git", args, { cwd: repoRoot, timeoutMs: 10_000 });
+  if (result.exitCode !== 0) {
+    throw new Error(`git ${args.join(" ")} failed: ${result.stderr || result.stdout}`);
+  }
+  return result.stdout.trim();
+}
 
 async function startedRepo(): Promise<string> {
   const repoRoot = await createTempRepo();

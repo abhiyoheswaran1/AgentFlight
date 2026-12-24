@@ -1,4 +1,4 @@
-import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -133,5 +133,91 @@ describe("proof snapshots", () => {
       await chmod(join(repoRoot, "src", "unreadable.ts"), 0o600).catch(() => undefined);
       await readFile(join(repoRoot, "src", "unreadable.ts"), "utf8").catch(() => undefined);
     }
+  });
+
+  it("rejects escaping paths and hashes symlink targets without dereferencing external files (AF-04)", async () => {
+    const repoRoot = await createTempRepo();
+    const outsideRoot = await createTempRepo();
+    const outsideSecret = join(outsideRoot, "secret.txt");
+    await writeFile(outsideSecret, "TOP_SECRET_V1\n", "utf8");
+    await mkdir(join(repoRoot, "src"), { recursive: true });
+    await symlink(outsideSecret, join(repoRoot, "src", "external-link.txt"));
+    await symlink(
+      join(outsideRoot, "does-not-exist.txt"),
+      join(repoRoot, "src", "broken-link.txt")
+    );
+
+    const first = await buildProofSnapshot({
+      repoRoot,
+      changedFiles: [
+        "../outside.txt",
+        outsideSecret,
+        "src/external-link.txt",
+        "src/broken-link.txt"
+      ],
+      capturedAt: "2026-06-21T12:00:00.000Z",
+      gitCommit: "abc123"
+    });
+
+    expect(first.files).toContainEqual(
+      expect.objectContaining({
+        path: "../outside.txt",
+        state: "unreadable"
+      })
+    );
+    expect(first.files).toContainEqual(
+      expect.objectContaining({
+        path: outsideSecret,
+        state: "unreadable"
+      })
+    );
+    const brokenEntry = first.files.find((entry) => entry.path === "src/broken-link.txt");
+    expect(brokenEntry?.state).toBe("present");
+    expect(brokenEntry?.sha256).toMatch(/^[a-f0-9]{64}$/);
+
+    // Changing external file contents must NOT change the symlink fingerprint because external files are not dereferenced.
+    await writeFile(outsideSecret, "TOP_SECRET_V2_DIFFERENT_LENGTH\n", "utf8");
+    const second = await buildProofSnapshot({
+      repoRoot,
+      changedFiles: ["src/external-link.txt"],
+      capturedAt: "2026-06-21T12:05:00.000Z",
+      gitCommit: "abc123"
+    });
+    const firstExternal = first.files.find((entry) => entry.path === "src/external-link.txt");
+    const secondExternal = second.files.find((entry) => entry.path === "src/external-link.txt");
+    expect(secondExternal).toEqual(firstExternal);
+  });
+
+  it("detects disappeared files and never treats unreadable files as equal (AF-08)", async () => {
+    const repoRoot = await createTempRepo();
+    await mkdir(join(repoRoot, "src"), { recursive: true });
+    await writeFile(join(repoRoot, "src", "a.ts"), "export const a = 1;\n", "utf8");
+    await writeFile(join(repoRoot, "src", "b.ts"), "export const b = 1;\n", "utf8");
+
+    const proof = await buildProofSnapshot({
+      repoRoot,
+      changedFiles: ["src/a.ts", "src/b.ts"],
+      capturedAt: "2026-06-21T12:00:00.000Z",
+      gitCommit: "abc123"
+    });
+    const current = await buildProofSnapshot({
+      repoRoot,
+      changedFiles: ["src/a.ts"],
+      capturedAt: "2026-06-21T12:05:00.000Z",
+      gitCommit: "abc123"
+    });
+
+    const disappeared = compareProofSnapshotToCurrent(proof, current);
+    expect(disappeared.current).toBe(false);
+    expect(disappeared.staleFiles).toEqual(["src/b.ts"]);
+
+    const unreadableProof = {
+      ...proof,
+      changedFiles: ["../escape.ts"],
+      files: [{ path: "../escape.ts", state: "unreadable" as const, reason: "unsafe" }]
+    };
+    const unreadableComparison = compareProofSnapshotToCurrent(unreadableProof, unreadableProof);
+    expect(unreadableComparison.current).toBe(false);
+    expect(unreadableComparison.staleFiles).toEqual(["../escape.ts"]);
   });
 });

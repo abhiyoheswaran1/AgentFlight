@@ -205,9 +205,12 @@ export function buildReviewIntelligence(
     : [];
   const unresolvedFailedRuns = getUnresolvedFailedRuns(runs);
   const proofKinds = summarizeProofKinds(runs);
-  const proofFreshness = summarizeProofFreshness(runs, options.currentProofSnapshot);
-  const incompleteVerifications = detectIncompleteVerificationAttempts(options.session);
   const filesByCategory = groupFilesByCategory(options.changedFiles);
+  const proofFreshness = summarizeProofFreshness(runs, options.currentProofSnapshot, {
+    filesByCategory,
+    projectReviewContract: options.projectReviewContract
+  });
+  const incompleteVerifications = detectIncompleteVerificationAttempts(options.session);
   const projectReviewContract = options.projectReviewContract
     ? evaluateProjectReviewContract({
         contract: options.projectReviewContract,
@@ -512,7 +515,12 @@ function staleProofDeltaItems(
     {
       kind: "stale_proof",
       severity: highestProofGapSeverity(staleGaps),
-      message: proofFreshness.state === "stale" ? proofFreshness.reason : staleGaps[0]!.message,
+      message:
+        staleGaps.length === 1
+          ? staleGaps[0]!.message
+          : proofFreshness.state === "stale"
+            ? proofFreshness.reason
+            : staleGaps[0]!.message,
       relatedFiles: uniqueSorted(staleGaps.flatMap((gap) => gap.relatedFiles)),
       ...(suggestedCommand ? { suggestedCommand } : {}),
       relatedProofGapIds: uniqueSorted(staleGaps.map((gap) => gap.id))
@@ -1172,15 +1180,43 @@ interface ProofFreshnessSummary {
 
 function summarizeProofFreshness(
   runs: VerificationRun[],
-  currentProofSnapshot: ProofSnapshot | undefined
+  currentProofSnapshot: ProofSnapshot | undefined,
+  context: {
+    filesByCategory: Map<RiskCategory, string[]>;
+    projectReviewContract?: ProjectReviewContractConfig | undefined;
+  }
 ): ProofFreshnessSummary {
-  const latestPassedRun = [...runs].reverse().find((run) => run.status === "passed");
+  const passedRuns = runs.filter((run) => run.status === "passed");
+  const latestPassedRun = passedRuns.at(-1);
   if (!latestPassedRun) {
     return {
       state: "none",
       staleFiles: [],
       staleCategories: [],
       reason: "No passing verification proof has been recorded."
+    };
+  }
+
+  const requiredStale = collectStaleRequiredProofFiles(
+    passedRuns,
+    currentProofSnapshot,
+    context.filesByCategory,
+    context.projectReviewContract
+  );
+  if (requiredStale.staleFiles.length > 0) {
+    const latestStale =
+      latestPassedRun.proofSnapshot?.source === "git_status" && currentProofSnapshot
+        ? compareProofSnapshotToCurrent(latestPassedRun.proofSnapshot, currentProofSnapshot)
+            .staleFiles
+        : [];
+    const staleFiles = uniqueSorted([...requiredStale.staleFiles, ...latestStale]);
+    const staleCategories = buildProofFreshnessCategories(staleFiles);
+    return {
+      state: "stale",
+      run: requiredStale.run ?? latestPassedRun,
+      staleFiles,
+      staleCategories,
+      reason: formatProofFreshnessReason(staleCategories)
     };
   }
 
@@ -1214,6 +1250,71 @@ function summarizeProofFreshness(
     staleFiles: comparison.staleFiles,
     staleCategories,
     reason: comparison.current ? comparison.reason : formatProofFreshnessReason(staleCategories)
+  };
+}
+
+function collectStaleRequiredProofFiles(
+  passedRuns: VerificationRun[],
+  currentProofSnapshot: ProofSnapshot | undefined,
+  filesByCategory: Map<RiskCategory, string[]>,
+  projectReviewContract: ProjectReviewContractConfig | undefined
+): { staleFiles: string[]; run?: VerificationRun | undefined } {
+  if (!currentProofSnapshot || currentProofSnapshot.source !== "git_status") {
+    return { staleFiles: [] };
+  }
+
+  const requirementSpecs: Array<{
+    categories: RiskCategory[];
+    proofKinds: VerificationProofKind[];
+  }> = projectReviewContract?.enabled
+    ? projectReviewContract.rules
+        .filter((rule) => (rule.requiredProof ?? []).length > 0)
+        .map((rule) => ({
+          categories: rule.categories,
+          proofKinds: rule.requiredProof ?? []
+        }))
+    : categoryProofGapRules.map((rule) => ({
+        categories: rule.categories,
+        proofKinds: rule.proofKinds
+      }));
+
+  const staleFiles = new Set<string>();
+  let staleRun: VerificationRun | undefined;
+
+  for (const spec of requirementSpecs) {
+    const relatedFiles = uniqueSorted(
+      spec.categories.flatMap((category) => filesByCategory.get(category) ?? [])
+    );
+    if (relatedFiles.length === 0) continue;
+
+    const matchingRuns = passedRuns.filter((run) =>
+      spec.proofKinds.includes(classifyVerificationProofKind(run.command))
+    );
+    if (matchingRuns.length === 0) continue;
+
+    const hasFreshOrLegacyRun = matchingRuns.some((run) => {
+      if (!run.proofSnapshot || run.proofSnapshot.source !== "git_status") return true;
+      const comparison = compareProofSnapshotToCurrent(run.proofSnapshot, currentProofSnapshot);
+      const staleSet = new Set(comparison.staleFiles);
+      return !relatedFiles.some((file) => staleSet.has(file));
+    });
+    if (hasFreshOrLegacyRun) continue;
+
+    const latestMatchingRun = matchingRuns.at(-1)!;
+    const comparison = compareProofSnapshotToCurrent(
+      latestMatchingRun.proofSnapshot!,
+      currentProofSnapshot
+    );
+    const staleSet = new Set(comparison.staleFiles);
+    for (const file of relatedFiles) {
+      if (staleSet.has(file)) staleFiles.add(file);
+    }
+    staleRun ??= latestMatchingRun;
+  }
+
+  return {
+    staleFiles: [...staleFiles],
+    run: staleRun
   };
 }
 
@@ -1308,6 +1409,7 @@ function addStaleProofGap(
     proofFreshness: ProofFreshnessSummary;
   }
 ): void {
+  if (input.changedFiles.length === 0) return;
   if (input.proofFreshness.state !== "stale") return;
   if (input.proofKinds.passed.size === 0) return;
 
