@@ -545,6 +545,92 @@ describe("Baseframe integration contracts", () => {
       }
     });
   });
+
+  it("allows ready_for_review when acceptance criteria are pending human review, and still blocks failed criteria", async () => {
+    const repoRoot = await createBaseframeFixtureRepo({
+      task: {
+        acceptanceCriteria: [
+          {
+            id: "AC-1",
+            text: "All verification checks pass.",
+            status: "pending"
+          }
+        ],
+        verificationGates: [
+          {
+            id: "typecheck",
+            command: "npm run typecheck",
+            reason: "TypeScript must compile.",
+            required: true,
+            status: "pending"
+          }
+        ]
+      }
+    });
+    const context = await loadBaseframeIntegrationContext({
+      repoRoot,
+      taskPath: `.baseframe/evidence/${taskId}/agentloopkit-task.json`
+    });
+    const session: AgentFlightSession = {
+      ...buildBaseframeSession(repoRoot, context),
+      verificationRuns: [verificationRun("run-1", "npm run typecheck", "passed")]
+    };
+
+    const pendingResult = await createAgentFlightResult({
+      repoRoot,
+      session,
+      changedFiles: ["src/auth/reset.ts"],
+      now: new Date("2026-06-26T11:30:00.000Z")
+    });
+
+    expect(pendingResult.readiness).toBe("ready_for_review");
+    expect(pendingResult.proofGaps).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          severity: "warning",
+          message: 'Acceptance criterion "All verification checks pass." is still pending.'
+        })
+      ])
+    );
+
+    const failedRepoRoot = await createBaseframeFixtureRepo({
+      task: {
+        acceptanceCriteria: [
+          {
+            id: "AC-1",
+            text: "All verification checks pass.",
+            status: "failed"
+          }
+        ],
+        verificationGates: [
+          {
+            id: "typecheck",
+            command: "npm run typecheck",
+            reason: "TypeScript must compile.",
+            required: true,
+            status: "pending"
+          }
+        ]
+      }
+    });
+    const failedContext = await loadBaseframeIntegrationContext({
+      repoRoot: failedRepoRoot,
+      taskPath: `.baseframe/evidence/${taskId}/agentloopkit-task.json`
+    });
+    const failedSession: AgentFlightSession = {
+      ...buildBaseframeSession(failedRepoRoot, failedContext),
+      verificationRuns: [verificationRun("run-1", "npm run typecheck", "passed")]
+    };
+
+    const failedResult = await createAgentFlightResult({
+      repoRoot: failedRepoRoot,
+      session: failedSession,
+      changedFiles: ["src/auth/reset.ts"],
+      now: new Date("2026-06-26T11:30:00.000Z")
+    });
+
+    expect(failedResult.readiness).toBe("not_ready_for_review");
+  });
 });
 
 async function createBaseframeFixtureRepo(overrides: ContractOverrides = {}): Promise<string> {
