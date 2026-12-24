@@ -1,0 +1,110 @@
+
+> agentflight@0.16.4 test
+> vitest run
+
+
+ RUN  v4.1.8 /Users/abhi/Local dev folder/dev tools/AgentFlight
+
+ ✓ tests/core/git.test.ts (7 tests) 2172ms
+     ✓ inspects real git repos with spaces, renames, non-ASCII filenames, and --base diffs  2165ms
+ ✓ tests/core/fs-safe.test.ts (5 tests) 3056ms
+     ✓ keeps JSON readable while overwrite writes are in flight  2897ms
+ ✓ tests/commands/snapshot.test.ts (4 tests) 2437ms
+     ✓ preserves committed branch changedFiles and Baseframe scope drift on a --base session  1869ms
+ ✓ tests/core/process.test.ts (5 tests) 1184ms
+     ✓ does not fail a passing command that writes more than one MiB  498ms
+     ✓ populates stderr from failure message when a command fails with empty stderr  569ms
+ ✓ tests/commands/verify.test.ts (16 tests) 3952ms
+     ✓ records a successful explicit command in the current session  549ms
+     ✓ records a failing explicit command and returns non-zero after persistence  628ms
+     ✓ keeps terminal failure excerpts capped  320ms
+     ✓ runs configured verification commands when no explicit command is provided  557ms
+     ✓ runs commands from a named verification profile  595ms
+     ✓ does not leave .verification-*.claim files behind after runVerifyCommand (AF-03)  507ms
+ ✓ tests/commands/baseframe.test.ts (8 tests) 4065ms
+     ✓ refreshes Baseframe result after report generation and shows renderer sections  709ms
+     ✓ keeps status read-only without writing or wiping agentflight-result.json artifacts  688ms
+     ✓ exits 1 from handoff when Baseframe readiness is not ready_for_review  366ms
+     ✓ finalizes the Baseframe result, writes workflow manifest, and prints AgentLoopKit reconciliation  866ms
+     ✓ runs an end-to-end Baseframe fixture flow without runtime dependencies on sibling packages  830ms
+ ✓ tests/core/baseframe.test.ts (17 tests) 1211ms
+ ✓ tests/core/session.test.ts (14 tests) 1125ms
+     ✓ persists appended local review receipts to the session and current pointer  402ms
+ ✓ tests/commands/workflow.test.ts (20 tests) 4401ms
+     ✓ initialises, starts, reports, replays, resumes, and doctors a local session  1173ms
+     ✓ records a local review receipt from handoff and marks it stale after later changes  512ms
+     ✓ keeps full long suggested proof commands recoverable in status and handoff  371ms
+     ✓ keeps text and JSON status next action aligned after handoff exists  305ms
+     ✓ returns exitCode 1 from doctor on error and rejects non-object or wrong-version config.json (AF-10)  651ms
+ ✓ tests/core/proof-calibration.test.ts (10 tests) 261ms
+ ✓ tests/adapters/agentloopkit.test.ts (11 tests) 28ms
+ ✓ tests/core/changed-files.test.ts (8 tests) 6ms
+ ✓ tests/core/review-intelligence.test.ts (63 tests) 121ms
+ ✓ tests/core/verification.test.ts (17 tests) 1083ms
+     ✓ captures stdout, stderr, timing, and passed status for a successful command  445ms
+     ✓ records failed status and exit code without throwing for a failing command  545ms
+ ✓ tests/commands/history.test.ts (16 tests) 5974ms
+     ✓ lists recent sessions newest first with current marker and local artifact paths  642ms
+     ✓ shows local review receipt summaries and current/stale state in history  680ms
+     ✓ marks current accepted receipts stale when new files are added after acceptance  918ms
+     ✓ marks current accepted receipts stale on --base branches when committed files change after acceptance  1418ms
+     ✓ filters sessions by task text before applying the display limit  319ms
+     ✓ filters sessions by recorded readiness state aliases  902ms
+     ✓ shows a clear empty result while preserving malformed-session reporting  326ms
+ ✓ tests/core/review-passport.test.ts (7 tests) 67ms
+ ✓ tests/commands/finish.test.ts (6 tests) 5640ms
+     ✓ writes a Review Passport and review artifacts for a standalone session  891ms
+     ✓ finalizes Baseframe evidence and links it from the Review Passport  1259ms
+     ✓ exits 1 when Baseframe readiness is not ready_for_review even for docs-only changes  479ms
+     ✓ keeps generated Baseframe output out of scope drift during finish  2708ms
+ ✓ tests/core/proof-snapshot.test.ts (6 tests) 385ms
+ ✓ tests/core/review-contract.test.ts (8 tests) 49ms
+ ✓ tests/adapters/projscan.test.ts (9 tests) 9ms
+ ✓ tests/renderers/html-replay.test.ts (17 tests) 37ms
+ ✓ tests/core/guard.test.ts (6 tests) 14ms
+ ✓ tests/core/config.test.ts (5 tests) 355ms
+ ✓ tests/core/output.test.ts (15 tests) 86ms
+ ✓ tests/public-positioning.test.ts (2 tests) 119ms
+ ✓ tests/cli-entrypoint.test.ts (5 tests) 44ms
+ ✓ tests/renderers/markdown-report.test.ts (17 tests) 99ms
+ ✓ tests/core/doctor.test.ts (11 tests) 70ms
+ ✓ tests/core/risk.test.ts (19 tests) 11ms
+ ✓ tests/adapters/tool-runner.test.ts (4 tests) 4ms
+ ✓ tests/core/ids.test.ts (3 tests) 2ms
+ ✓ tests/renderers/resume-prompt.test.ts (9 tests) 7ms
+ ✓ tests/commands/guard.test.ts (13 tests) 8973ms
+     ✓ prints a one-shot local trust view for a standalone session  664ms
+     ✓ includes Baseframe scope drift and gate signals  1894ms
+     ✓ exits 1 when Baseframe readiness is not ready_for_review even on docs-only changes  1044ms
+     ✓ detects committed branch changes when --base is provided in a clean worktree  1810ms
+     ✓ scopes verify proofSnapshot with --base so guard transitions ready then stale on edit (AF-01)  2105ms
+     ✓ defaults verify and guard baseRef from start --base when not explicitly provided (AF-01)  1215ms
+ ✓ tests/commands/evidence-output.test.ts (44 tests) 13567ms
+     ✓ shows verification evidence and readiness in status  798ms
+     ✓ shows capped review-focus counts in status and handoff  647ms
+     ✓ compacts long verification evidence commands in status without changing stored evidence  643ms
+     ✓ emits parseable local JSON status for scripts  520ms
+     ✓ marks stale proof in status and handoff when files changed after verification  560ms
+     ✓ fails honestly when changed-file detection is unavailable  323ms
+     ✓ shows clean worktree readiness in status text and JSON  674ms
+     ✓ keeps unresolved failed verification details visible in clean status  758ms
+     ✓ marks failed verification as blocked in status  395ms
+     ✓ includes verification evidence and recommendation in report and replay  717ms
+     ✓ stores compact review readiness metadata for report and replay artifacts  579ms
+     ✓ writes a compact Markdown report without changing the full report default  584ms
+     ✓ writes a local PR comment draft report mode without posting anywhere  322ms
+     ✓ uses stderr-preferred failed excerpts in local PR comment drafts  449ms
+     ✓ points ready resume prompts at an existing handoff artifact  393ms
+     ✓ points ready status output at an existing handoff artifact  308ms
+     ✓ points ready report and replay recommendations to the handoff packet  329ms
+     ✓ shows stderr-preferred failure excerpts in blocked local handoffs  679ms
+     ✓ keeps resolved failed verification excerpts out of ready local handoffs  568ms
+     ✓ shows only unresolved failed verification excerpts in blocked local handoffs  577ms
+ ✓ tests/core/work-hint.test.ts (23 tests) 18835ms
+     ✓ prints the hint line once locally and hides it in CI, opt-out, json, report, resume, and error runs  18827ms
+
+ Test Files  35 passed (35)
+      Tests  450 passed (450)
+   Start at  10:12:04
+   Duration  19.68s (transform 10.70s, setup 0ms, import 17.87s, tests 79.45s, environment 4ms)
+
