@@ -1,0 +1,320 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "agentflight-result",
+  "producer": {
+    "name": "agentflight",
+    "version": "0.16.3"
+  },
+  "taskId": "agentflight-dogfood-baseframe-01",
+  "generatedAt": "2026-12-24T08:05:58.727Z",
+  "source": {
+    "projscanAssessmentPath": ".baseframe/evidence/agentflight-dogfood-baseframe-01/projscan-assessment.json",
+    "agentloopkitTaskPath": ".baseframe/evidence/agentflight-dogfood-baseframe-01/agentloopkit-task.json"
+  },
+  "readiness": "ready_for_review",
+  "summary": "Readiness: ready_for_review. Repository assessment: caution. Task contract: 5 required verification gates. 1 acceptance criterion still pending. Execution: 6 files changed.",
+  "changedFiles": [
+    ".agentflight/config.json",
+    ".baseframe/config.json",
+    ".github/workflows/baseframe-gate.yml",
+    ".prettierignore",
+    "AGENTS.md",
+    "eslint.config.js"
+  ],
+  "scopeDrift": [],
+  "verification": [
+    {
+      "command": "npm run typecheck",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run lint",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "npm test",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run build",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run format:check",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run typecheck",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run lint",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "npm test",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run build",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run format:check",
+      "status": "passed",
+      "exitCode": 0
+    }
+  ],
+  "gates": [
+    {
+      "gateId": "VG-1",
+      "command": "npm run typecheck",
+      "status": "passed",
+      "verificationRunId": "verification-6"
+    },
+    {
+      "gateId": "VG-2",
+      "command": "npm run lint",
+      "status": "passed",
+      "verificationRunId": "verification-7"
+    },
+    {
+      "gateId": "VG-3",
+      "command": "npm test",
+      "status": "passed",
+      "verificationRunId": "verification-8"
+    },
+    {
+      "gateId": "VG-4",
+      "command": "npm run build",
+      "status": "passed",
+      "verificationRunId": "verification-9"
+    },
+    {
+      "gateId": "VG-5",
+      "command": "npm run format:check",
+      "status": "passed",
+      "verificationRunId": "verification-10"
+    },
+    {
+      "gateId": "VG-6",
+      "command": "projscan file src/core/review-intelligence.ts --format json",
+      "status": "skipped"
+    },
+    {
+      "gateId": "VG-7",
+      "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/core/review-intelligence.ts\" --format json",
+      "status": "skipped"
+    },
+    {
+      "gateId": "VG-8",
+      "command": "projscan quality-scorecard --format json",
+      "status": "skipped"
+    },
+    {
+      "gateId": "VG-9",
+      "command": "projscan file src/commands/handoff.ts --format json",
+      "status": "skipped"
+    },
+    {
+      "gateId": "VG-10",
+      "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/commands/handoff.ts\" --format json",
+      "status": "skipped"
+    },
+    {
+      "gateId": "VG-11",
+      "command": "projscan file src/renderers/html-replay.ts --format json",
+      "status": "skipped"
+    },
+    {
+      "gateId": "VG-12",
+      "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/renderers/html-replay.ts\" --format json",
+      "status": "skipped"
+    },
+    {
+      "gateId": "VG-13",
+      "command": "projscan file src/commands/status.ts --format json",
+      "status": "skipped"
+    },
+    {
+      "gateId": "VG-14",
+      "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/commands/status.ts\" --format json",
+      "status": "skipped"
+    },
+    {
+      "gateId": "VG-15",
+      "command": "projscan file tests/commands/evidence-output.test.ts --format json",
+      "status": "skipped"
+    },
+    {
+      "gateId": "VG-16",
+      "command": "projscan simulate --plan \"Reduce the risk behind Hotspot tests/commands/evidence-output.test.ts\" --format json",
+      "status": "skipped"
+    },
+    {
+      "gateId": "VG-17",
+      "command": "projscan assess --mode fix-first --format json",
+      "status": "skipped"
+    },
+    {
+      "gateId": "VG-18",
+      "command": "projscan preflight --mode before_commit --format json",
+      "status": "skipped"
+    }
+  ],
+  "proofGaps": [
+    {
+      "severity": "warning",
+      "message": "ProjScan caution: caution: watch: 5 proof-backed action(s), projected risk delta +12"
+    },
+    {
+      "severity": "warning",
+      "message": "Acceptance criterion \"Typecheck, lint, tests, build, format check, and baseframe-gate.yml pass with exit code 0\" is still pending."
+    }
+  ],
+  "reviewFocus": [
+    {
+      "path": ".github/workflows/baseframe-gate.yml",
+      "priority": "high",
+      "reasons": [
+        "changed config file"
+      ],
+      "sources": [
+        "agentflight"
+      ]
+    },
+    {
+      "path": ".prettierignore",
+      "priority": "high",
+      "reasons": [
+        "changed config file"
+      ],
+      "sources": [
+        "agentflight"
+      ]
+    },
+    {
+      "path": "eslint.config.js",
+      "priority": "high",
+      "reasons": [
+        "changed config file"
+      ],
+      "sources": [
+        "agentflight"
+      ]
+    },
+    {
+      "path": "src/commands/handoff.ts",
+      "priority": "high",
+      "reasons": [
+        "Hotspot src/commands/handoff.ts",
+        "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+      ],
+      "sources": [
+        "projscan",
+        "agentloopkit"
+      ]
+    },
+    {
+      "path": "src/commands/status.ts",
+      "priority": "high",
+      "reasons": [
+        "Hotspot src/commands/status.ts",
+        "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+      ],
+      "sources": [
+        "projscan",
+        "agentloopkit"
+      ]
+    },
+    {
+      "path": "src/core/review-intelligence.ts",
+      "priority": "high",
+      "reasons": [
+        "Hotspot src/core/review-intelligence.ts",
+        "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+      ],
+      "sources": [
+        "projscan",
+        "agentloopkit"
+      ]
+    },
+    {
+      "path": "src/renderers/html-replay.ts",
+      "priority": "high",
+      "reasons": [
+        "Hotspot src/renderers/html-replay.ts",
+        "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+      ],
+      "sources": [
+        "projscan",
+        "agentloopkit"
+      ]
+    },
+    {
+      "path": "tests/commands/evidence-output.test.ts",
+      "priority": "high",
+      "reasons": [
+        "Hotspot tests/commands/evidence-output.test.ts",
+        "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+      ],
+      "sources": [
+        "projscan",
+        "agentloopkit"
+      ]
+    },
+    {
+      "path": ".agentflight/config.json",
+      "priority": "medium",
+      "reasons": [
+        "changed agentflight/config file"
+      ],
+      "sources": [
+        "agentflight"
+      ]
+    },
+    {
+      "path": ".baseframe/config.json",
+      "priority": "medium",
+      "reasons": [
+        "changed unknown file"
+      ],
+      "sources": [
+        "agentflight"
+      ]
+    },
+    {
+      "path": "AGENTS.md",
+      "priority": "low",
+      "reasons": [
+        "changed docs file"
+      ],
+      "sources": [
+        "agentflight"
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "kind": "report",
+      "path": ".agentflight/reports/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli-proof.md"
+    },
+    {
+      "kind": "replay",
+      "path": ".agentflight/reports/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli-replay.html"
+    },
+    {
+      "kind": "resume",
+      "path": ".agentflight/reports/af-20261224-075634-dogfood-baseframe-verify-suite-and-merge-gate-action-on-agentfli-resume.md"
+    }
+  ]
+}

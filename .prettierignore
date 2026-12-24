@@ -4,6 +4,10 @@ node_modules
 .agentflight/sessions
 .agentflight/reports
 .agentflight/current
+.agentflight/evidence
+.baseframe/evidence
+.baseframe/agent-workflow.json
+.veris
 .agentloop
 output
 .projscan-cache

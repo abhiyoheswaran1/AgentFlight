@@ -16,7 +16,13 @@
     "commands": ["npm run verify"]
   },
   "changedFileFilters": {
-    "ignore": [".projscan-memory/**"]
+    "ignore": [
+      ".projscan-memory/**",
+      ".projscan-cache/**",
+      ".veris/**",
+      ".baseframe/evidence/**",
+      ".agentloop/tasks/**"
+    ]
   },
   "privacy": {
     "localOnly": true,
