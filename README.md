@@ -698,7 +698,7 @@ Keep changes scoped, local-first, and honest about proof. Do not claim tests pas
 
 ## Using this at work?
 
-If you use AgentFlight across a team at work, see [baseframelabs.com/team](https://www.baseframelabs.com/team).
+AgentFlight is Apache-2.0 licensed and free to use locally as part of Baseframe Verify (four verification tools plus TokenTrace). If you use AgentFlight across a team at work, see [baseframelabs.com/team](https://www.baseframelabs.com/team).
 
 ## License
 
