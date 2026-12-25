@@ -249,6 +249,10 @@ export function detectScopeDrift(input: DetectScopeDriftInput): ScopeDriftFindin
       continue;
     }
 
+    if (isBaseframeSuiteEvidenceFile(file)) {
+      continue;
+    }
+
     if (hasAllowedScope && !matchesAnyPattern(file, allowedPatterns)) {
       findings.push({
         path: file,
@@ -849,6 +853,14 @@ function determineBaseframeReadiness(input: {
   }
   if (input.proofGaps.some((gap) => gap.severity === "blocking")) return "not_ready_for_review";
   return "ready_for_review";
+}
+
+function isBaseframeSuiteEvidenceFile(file: string): boolean {
+  const normalized = file.replaceAll("\\", "/").replace(/^\.\//, "");
+  if (normalized === ".baseframe/agent-workflow.json") return true;
+  return /^\.baseframe\/evidence\/[^/]+\/(?:agentflight-result|agentloopkit-task|projscan-assessment)\.json$/.test(
+    normalized
+  );
 }
 
 function buildUnifiedReviewFocus(input: {

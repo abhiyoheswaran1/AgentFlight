@@ -34,6 +34,7 @@ export interface CreateAgentFlightGuardSummaryInput {
     reviewRoutes?: ReviewRoutes | { items: ReviewRouteItem[] } | undefined;
   };
   baseframe?: AgentFlightResultV1 | null | undefined;
+  extraSignals?: AgentFlightGuardSignal[] | undefined;
   nextAction: string;
 }
 
@@ -41,6 +42,7 @@ export function createAgentFlightGuardSummary(
   input: CreateAgentFlightGuardSummaryInput
 ): AgentFlightGuardSummary {
   const signals = [
+    ...(input.extraSignals ?? []),
     ...proofGapSignals(input.review.proofGaps),
     ...baseframeScopeDriftSignals(input.baseframe),
     ...baseframeGateSignals(input.baseframe),

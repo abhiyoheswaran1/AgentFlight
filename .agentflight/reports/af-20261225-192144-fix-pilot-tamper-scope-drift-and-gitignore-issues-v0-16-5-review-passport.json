@@ -1,0 +1,549 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "agentflight-review-passport",
+  "producer": {
+    "name": "agentflight",
+    "version": "0.16.5"
+  },
+  "generatedAt": "2026-12-25T19:22:04.390Z",
+  "session": {
+    "id": "af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5",
+    "task": "Fix pilot tamper, scope-drift, and gitignore issues (v0.16.5)",
+    "startedAt": "2026-12-25T19:21:44.164Z",
+    "branch": "fix/pilot-tamper-scope-and-gitignore",
+    "commit": "6237767",
+    "packageManager": "npm"
+  },
+  "readiness": {
+    "state": "ready_for_review",
+    "label": "Ready for review",
+    "reason": "Verification evidence matches the observed review risk.",
+    "nextAction": "Share the Review Passport and handoff packet for scoped review."
+  },
+  "summary": "Ready for review. 12 changed file(s), risk medium, 5 verification run(s) passed, 0 failed, 0 proof gap(s).",
+  "changedFiles": [
+    "CHANGELOG.md",
+    "package-lock.json",
+    "package.json",
+    "src/commands/guard.ts",
+    "src/core/baseframe.ts",
+    "src/core/config.ts",
+    "src/core/guard.ts",
+    "src/core/proof-snapshot.ts",
+    "src/core/review-passport.ts",
+    "src/types/index.ts",
+    "tests/commands/guard.test.ts",
+    "tests/core/config.test.ts"
+  ],
+  "risk": {
+    "level": "medium",
+    "reasons": [
+      "Dependency or package metadata changed.",
+      "Application source files changed."
+    ],
+    "categories": [
+      {
+        "category": "docs",
+        "files": [
+          "CHANGELOG.md"
+        ]
+      },
+      {
+        "category": "dependencies",
+        "files": [
+          "package-lock.json",
+          "package.json"
+        ]
+      },
+      {
+        "category": "source",
+        "files": [
+          "src/commands/guard.ts",
+          "src/core/baseframe.ts",
+          "src/core/config.ts",
+          "src/core/guard.ts",
+          "src/core/proof-snapshot.ts",
+          "src/core/review-passport.ts",
+          "src/types/index.ts"
+        ]
+      },
+      {
+        "category": "tests",
+        "files": [
+          "tests/commands/guard.test.ts",
+          "tests/core/config.test.ts"
+        ]
+      }
+    ]
+  },
+  "verification": {
+    "passed": 5,
+    "failed": 0,
+    "unresolvedFailed": 0,
+    "resolvedFailed": 0,
+    "runs": [
+      {
+        "command": "npm run typecheck",
+        "status": "passed",
+        "exitCode": 0,
+        "startedAt": "2026-12-25T19:21:44.293Z",
+        "finishedAt": "2026-12-25T19:21:46.385Z",
+        "durationMs": 2092
+      },
+      {
+        "command": "npm run lint",
+        "status": "passed",
+        "exitCode": 0,
+        "startedAt": "2026-12-25T19:21:46.690Z",
+        "finishedAt": "2026-12-25T19:21:48.896Z",
+        "durationMs": 2206
+      },
+      {
+        "command": "npm test",
+        "status": "passed",
+        "exitCode": 0,
+        "startedAt": "2026-12-25T19:21:49.147Z",
+        "finishedAt": "2026-12-25T19:21:57.614Z",
+        "durationMs": 8467
+      },
+      {
+        "command": "npm run build",
+        "status": "passed",
+        "exitCode": 0,
+        "startedAt": "2026-12-25T19:21:57.907Z",
+        "finishedAt": "2026-12-25T19:22:00.020Z",
+        "durationMs": 2113
+      },
+      {
+        "command": "npm run format:check",
+        "status": "passed",
+        "exitCode": 0,
+        "startedAt": "2026-12-25T19:22:00.342Z",
+        "finishedAt": "2026-12-25T19:22:03.918Z",
+        "durationMs": 3576
+      }
+    ]
+  },
+  "proofGaps": [],
+  "reviewFocus": [
+    {
+      "rank": 1,
+      "path": "package-lock.json",
+      "category": "dependencies",
+      "proofStatus": "current",
+      "reasons": [
+        "dependency metadata changed",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check install/build impact and dependency risk first."
+    },
+    {
+      "rank": 2,
+      "path": "package.json",
+      "category": "dependencies",
+      "proofStatus": "current",
+      "reasons": [
+        "dependency metadata changed",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check install/build impact and dependency risk first."
+    },
+    {
+      "rank": 3,
+      "path": "src/commands/guard.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 4,
+      "path": "src/core/baseframe.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 5,
+      "path": "src/core/config.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 6,
+      "path": "src/core/guard.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 7,
+      "path": "src/core/proof-snapshot.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 8,
+      "path": "src/core/review-passport.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 9,
+      "path": "src/types/index.ts",
+      "category": "source",
+      "proofStatus": "current",
+      "reasons": [
+        "source code",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check core behavior, command flow, and edge cases first."
+    },
+    {
+      "rank": 10,
+      "path": "tests/commands/guard.test.ts",
+      "category": "tests",
+      "proofStatus": "current",
+      "reasons": [
+        "tests file",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check whether tests cover the changed behavior."
+    },
+    {
+      "rank": 11,
+      "path": "tests/core/config.test.ts",
+      "category": "tests",
+      "proofStatus": "current",
+      "reasons": [
+        "tests file",
+        "proof current"
+      ],
+      "suggestedReviewerFocus": "Check whether tests cover the changed behavior."
+    },
+    {
+      "rank": 12,
+      "path": "CHANGELOG.md",
+      "category": "docs",
+      "proofStatus": "not_required",
+      "reasons": [
+        "docs file"
+      ],
+      "suggestedReviewerFocus": "Check accuracy and scope of documentation changes."
+    }
+  ],
+  "reviewQueue": [
+    {
+      "rank": 1,
+      "action": "inspect_manual_review",
+      "label": "Review manual-only changes",
+      "detail": "Manual review remains: Dependency review.",
+      "relatedFiles": [
+        "package-lock.json",
+        "package.json"
+      ]
+    },
+    {
+      "rank": 2,
+      "action": "inspect_manual_review",
+      "label": "Review manual-only changes",
+      "detail": "Manual review remains: Documentation review.",
+      "relatedFiles": [
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "rank": 3,
+      "action": "inspect_file",
+      "label": "Inspect package-lock.json",
+      "detail": "Check install/build impact and dependency risk first.",
+      "relatedFiles": [
+        "package-lock.json"
+      ]
+    },
+    {
+      "rank": 4,
+      "action": "inspect_file",
+      "label": "Inspect package.json",
+      "detail": "Check install/build impact and dependency risk first.",
+      "relatedFiles": [
+        "package.json"
+      ]
+    },
+    {
+      "rank": 5,
+      "action": "inspect_file",
+      "label": "Inspect src/commands/guard.ts",
+      "detail": "Check core behavior, command flow, and edge cases first.",
+      "relatedFiles": [
+        "src/commands/guard.ts"
+      ]
+    }
+  ],
+  "reviewRoutes": [
+    {
+      "role": "maintainer",
+      "label": "Maintainer",
+      "status": "needs_review",
+      "summary": "Start with the highest-signal changed files and trust-state summary.",
+      "relatedFiles": [
+        "package-lock.json",
+        "package.json",
+        "src/commands/guard.ts"
+      ]
+    },
+    {
+      "role": "verification",
+      "label": "Verification",
+      "status": "clear",
+      "summary": "Recorded proof is current for the proof-relevant change.",
+      "relatedFiles": [
+        "package-lock.json",
+        "package.json",
+        "src/commands/guard.ts"
+      ]
+    },
+    {
+      "role": "security",
+      "label": "Security",
+      "status": "needs_review",
+      "summary": "Security-sensitive paths need focused manual inspection.",
+      "relatedFiles": [
+        "package-lock.json",
+        "package.json"
+      ]
+    },
+    {
+      "role": "docs_dx",
+      "label": "Docs/DX",
+      "status": "needs_review",
+      "summary": "User-facing docs, examples, or command/report copy changed.",
+      "relatedFiles": [
+        "CHANGELOG.md",
+        "src/commands/guard.ts"
+      ]
+    },
+    {
+      "role": "release",
+      "label": "Release",
+      "status": "needs_review",
+      "summary": "Release-facing metadata or review acceptance needs manual signoff.",
+      "relatedFiles": [
+        "CHANGELOG.md",
+        "package-lock.json",
+        "package.json"
+      ]
+    }
+  ],
+  "trustDelta": {
+    "summary": "Ready for review; manual review remains.",
+    "items": [
+      {
+        "kind": "manual_review",
+        "severity": "info",
+        "message": "Manual review remains: Dependency review.",
+        "relatedFiles": [
+          "package-lock.json",
+          "package.json"
+        ]
+      },
+      {
+        "kind": "manual_review",
+        "severity": "info",
+        "message": "Manual review remains: Documentation review.",
+        "relatedFiles": [
+          "CHANGELOG.md"
+        ]
+      }
+    ]
+  },
+  "artifacts": [
+    {
+      "kind": "passport-json",
+      "path": ".agentflight/reports/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5-review-passport.json"
+    },
+    {
+      "kind": "passport-markdown",
+      "path": ".agentflight/reports/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5-review-passport.md"
+    },
+    {
+      "kind": "handoff",
+      "path": ".agentflight/reports/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5-handoff.md"
+    },
+    {
+      "kind": "report",
+      "path": ".agentflight/reports/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5-proof.md"
+    },
+    {
+      "kind": "replay",
+      "path": ".agentflight/reports/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5-replay.html"
+    },
+    {
+      "kind": "resume",
+      "path": ".agentflight/reports/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5-resume.md"
+    },
+    {
+      "kind": "baseframe-result",
+      "path": ".baseframe/evidence/agentflight-pilot-fixes-01/agentflight-result.json"
+    }
+  ],
+  "integrity": {
+    "hashAlgorithm": "sha256",
+    "inputs": [
+      {
+        "kind": "session",
+        "sha256": "722a975af2cabefc80764c2a1e44fa61a5ca055360322b7f8f12814736b6a69a"
+      },
+      {
+        "kind": "changed-files",
+        "sha256": "614f98957ec4e94c36aa883c7debc0d747b5c196ca6bd3ff30518ce3baa7e50b"
+      },
+      {
+        "kind": "verification",
+        "sha256": "243f49063131871fd5d1a32202ffb20cf6ca01dc569ca0d29bef460d6fd3ac39"
+      },
+      {
+        "kind": "review",
+        "sha256": "ab2103d7750b344aaa4d2ea049762060be5559ee3aede04cf0d79ba4f2f302a1"
+      },
+      {
+        "kind": "baseframe",
+        "sha256": "16a01f90e544fd874cda8a2b5174b4a2871c04ea661022938c6a2f7f1ad0198d"
+      },
+      {
+        "kind": "artifacts",
+        "sha256": "4dfae83cba01ac7f787844afbda036d484df97dc526373abce7477a8c2ab7b11"
+      }
+    ],
+    "fingerprintHash": "a85fb08e3b671b15d610dfbfe1ecf65ae0f4d298c9e5645b72fe247028a9b924"
+  },
+  "baseframe": {
+    "taskId": "agentflight-pilot-fixes-01",
+    "readiness": "ready_for_review",
+    "resultPath": ".baseframe/evidence/agentflight-pilot-fixes-01/agentflight-result.json",
+    "gates": [
+      {
+        "gateId": "VG-1",
+        "command": "npm run typecheck",
+        "status": "passed",
+        "verificationRunId": "verification-1"
+      },
+      {
+        "gateId": "VG-2",
+        "command": "npm run lint",
+        "status": "passed",
+        "verificationRunId": "verification-2"
+      },
+      {
+        "gateId": "VG-3",
+        "command": "npm test",
+        "status": "passed",
+        "verificationRunId": "verification-3"
+      },
+      {
+        "gateId": "VG-4",
+        "command": "npm run build",
+        "status": "passed",
+        "verificationRunId": "verification-4"
+      },
+      {
+        "gateId": "VG-5",
+        "command": "npm run format:check",
+        "status": "passed",
+        "verificationRunId": "verification-5"
+      },
+      {
+        "gateId": "VG-6",
+        "command": "projscan file src/core/review-intelligence.ts --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-7",
+        "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/core/review-intelligence.ts\" --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-8",
+        "command": "projscan quality-scorecard --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-9",
+        "command": "projscan file src/commands/handoff.ts --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-10",
+        "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/commands/handoff.ts\" --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-11",
+        "command": "projscan file src/renderers/html-replay.ts --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-12",
+        "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/renderers/html-replay.ts\" --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-13",
+        "command": "projscan file src/commands/status.ts --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-14",
+        "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/commands/status.ts\" --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-15",
+        "command": "projscan file src/commands/history.ts --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-16",
+        "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/commands/history.ts\" --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-17",
+        "command": "projscan assess --mode fix-first --format json",
+        "status": "skipped"
+      },
+      {
+        "gateId": "VG-18",
+        "command": "projscan preflight --mode before_commit --format json",
+        "status": "skipped"
+      }
+    ],
+    "scopeDrift": []
+  }
+}

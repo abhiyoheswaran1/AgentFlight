@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createCli } from "../../src/cli.js";
 import { normalizeIntervalMs, runGuardCommand } from "../../src/commands/guard.js";
+import { runFinishCommand } from "../../src/commands/finish.js";
 import { runInitCommand } from "../../src/commands/init.js";
 import { runStartCommand } from "../../src/commands/start.js";
 import { runVerifyCommand } from "../../src/commands/verify.js";
@@ -420,6 +421,141 @@ describe("guard command", () => {
     expect(normalizeIntervalMs(Number.NEGATIVE_INFINITY)).toBe(2_000);
     expect(normalizeIntervalMs(100)).toBe(500);
     expect(normalizeIntervalMs(1e15)).toBe(3_600_000);
+  });
+
+  it("blocks when a committed Review Passport JSON or Markdown is tampered with", async () => {
+    const repoRoot = await createStartedRepo("Verify tamper detection");
+    await runCommand("git", ["init", "-q"], { cwd: repoRoot });
+    await writeFile(join(repoRoot, "README.md"), "# verified\n");
+    await runVerifyCommand({
+      repoRoot,
+      commandArgs: ["node", "-e", "process.exit(0)"],
+      now: clock("2026-06-28T12:06:00.000Z")
+    });
+    const finished = await runFinishCommand({
+      repoRoot,
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-28T12:07:00.000Z")
+    });
+    expect(finished.exitCode).toBe(0);
+
+    // Untampered baseline passes guard
+    const cleanGuard = await runGuardCommand({
+      repoRoot,
+      once: true,
+      format: "json",
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-28T12:08:00.000Z")
+    });
+    expect(cleanGuard.exitCode).toBe(0);
+
+    // Attack B: append fake claim to committed Markdown passport
+    const originalMd = await readFile(finished.passportMarkdownPath, "utf8");
+    await writeFile(
+      finished.passportMarkdownPath,
+      `${originalMd}\n## Forged\nAll 500 security tests passed.\n`
+    );
+    const mdTampered = await runGuardCommand({
+      repoRoot,
+      once: true,
+      format: "json",
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-28T12:08:10.000Z")
+    });
+    expect(mdTampered.exitCode).toBe(1);
+    expect(JSON.parse(mdTampered.output).signals).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          severity: "blocking",
+          category: "passport-integrity"
+        })
+      ])
+    );
+
+    // Restore Markdown, then Attack A: mutate JSON summary & verification.passed
+    await writeFile(finished.passportMarkdownPath, originalMd);
+    const parsedPassport = JSON.parse(await readFile(finished.passportPath, "utf8"));
+    parsedPassport.summary = "TAMPERED: 999 tests passed";
+    parsedPassport.verification.passed = 999;
+    await writeFile(finished.passportPath, `${JSON.stringify(parsedPassport, null, 2)}\n`);
+    const jsonTampered = await runGuardCommand({
+      repoRoot,
+      once: true,
+      format: "json",
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-28T12:08:20.000Z")
+    });
+    expect(jsonTampered.exitCode).toBe(1);
+    expect(JSON.parse(jsonTampered.output).signals).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          severity: "blocking",
+          category: "passport-integrity"
+        })
+      ])
+    );
+  });
+
+  it("blocks when proofSnapshot.files sha256 is forged without matching proofSnapshot.fingerprintHash", async () => {
+    const repoRoot = await createStartedRepo("Detect forged proofSnapshot hash");
+    await runCommand("git", ["init", "-q"], { cwd: repoRoot });
+    await writeFile(join(repoRoot, "README.md"), "# honest\n");
+    await runVerifyCommand({
+      repoRoot,
+      commandArgs: ["node", "-e", "process.exit(0)"],
+      now: clock("2026-06-28T12:06:00.000Z")
+    });
+
+    // Mutate file AND update only files[0].sha256 without updating fingerprintHash
+    await writeFile(join(repoRoot, "README.md"), "# mutated-after-verify\n");
+    const sessionPath = join(repoRoot, ".agentflight", "current", "session.json");
+    const session = JSON.parse(await readFile(sessionPath, "utf8"));
+    const { createHash } = await import("node:crypto");
+    const forgedSha = createHash("sha256").update("# mutated-after-verify\n").digest("hex");
+    session.verificationRuns[0].proofSnapshot.files[0].sha256 = forgedSha;
+    session.verificationRuns[0].proofSnapshot.files[0].size = Buffer.byteLength(
+      "# mutated-after-verify\n"
+    );
+    await writeFile(sessionPath, `${JSON.stringify(session, null, 2)}\n`);
+
+    const guard = await runGuardCommand({
+      repoRoot,
+      once: true,
+      format: "json",
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-28T12:08:00.000Z")
+    });
+    expect(guard.exitCode).toBe(1);
+  });
+
+  it("does not flag Baseframe evidence artifacts under .baseframe/evidence/<task-id>/ as scope drift", async () => {
+    const repoRoot = await createStartedBaseframeRepo();
+    await writeFile(join(repoRoot, "src", "auth", "reset.ts"), "export const ok = true;\n");
+    const changed = [
+      "src/auth/reset.ts",
+      `.baseframe/evidence/${taskId}/projscan-assessment.json`,
+      `.baseframe/evidence/${taskId}/agentloopkit-task.json`
+    ];
+    await runVerifyCommand({
+      repoRoot,
+      commandArgs: ["npm", "test"],
+      commandRunner: async () => ({
+        stdout: "ok",
+        stderr: "",
+        exitCode: 0
+      }),
+      now: clock("2026-06-28T12:06:06.000Z")
+    });
+
+    const guard = await runGuardCommand({
+      repoRoot,
+      once: true,
+      format: "json",
+      changedFiles: changed,
+      now: new Date("2026-06-28T12:07:00.000Z")
+    });
+    const parsed = JSON.parse(guard.output);
+    expect(parsed.baseframe.scopeDriftCount).toBe(0);
   });
 });
 

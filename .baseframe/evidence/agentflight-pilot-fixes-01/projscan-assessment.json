@@ -1,0 +1,192 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "projscan-assessment",
+  "producer": {
+    "name": "projscan",
+    "version": "5.2.1"
+  },
+  "taskId": "agentflight-pilot-fixes-01",
+  "intent": "Fix passport tamper verification, Baseframe scope drift, and .gitignore for v0.16.5",
+  "generatedAt": "2026-12-25T19:21:37.556Z",
+  "repository": {
+    "root": "/private/tmp/bf-assess-af0165",
+    "commit": "c37f3d50d062d681209fc76953b6703fe3e0ab13"
+  },
+  "verdict": "caution",
+  "summary": "caution: watch: 5 proof-backed action(s), projected risk delta +12",
+  "repositoryType": "TypeScript repository (Playwright, Vitest; npm)",
+  "impactedAreas": [
+    {
+      "name": "src",
+      "paths": [
+        "src/commands/handoff.ts",
+        "src/commands/history.ts",
+        "src/commands/status.ts",
+        "src/core/review-intelligence.ts",
+        "src/renderers/html-replay.ts"
+      ],
+      "reason": "Hotspot src/commands/handoff.ts; Hotspot src/commands/history.ts; Hotspot src/commands/status.ts; Hotspot src/core/review-intelligence.ts; Hotspot src/renderers/html-replay.ts"
+    }
+  ],
+  "reviewFocus": [
+    {
+      "path": "src/commands/handoff.ts",
+      "priority": "high",
+      "reasons": [
+        "Hotspot src/commands/handoff.ts",
+        "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+      ]
+    },
+    {
+      "path": "src/commands/history.ts",
+      "priority": "high",
+      "reasons": [
+        "Hotspot src/commands/history.ts",
+        "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+      ]
+    },
+    {
+      "path": "src/commands/status.ts",
+      "priority": "high",
+      "reasons": [
+        "Hotspot src/commands/status.ts",
+        "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+      ]
+    },
+    {
+      "path": "src/core/review-intelligence.ts",
+      "priority": "high",
+      "reasons": [
+        "Hotspot src/core/review-intelligence.ts",
+        "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+      ]
+    },
+    {
+      "path": "src/renderers/html-replay.ts",
+      "priority": "high",
+      "reasons": [
+        "Hotspot src/renderers/html-replay.ts",
+        "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+      ]
+    }
+  ],
+  "risks": [
+    {
+      "id": "proof-qs-hotspot-src-core-review-intelligence-ts",
+      "severity": "warning",
+      "category": "hotspot",
+      "message": "Hotspot src/core/review-intelligence.ts",
+      "files": [
+        "src/core/review-intelligence.ts"
+      ],
+      "suggestedAction": "Reduce the risk behind \"Hotspot src/core/review-intelligence.ts\" with one focused extraction or test first."
+    },
+    {
+      "id": "proof-qs-hotspot-src-commands-handoff-ts",
+      "severity": "warning",
+      "category": "hotspot",
+      "message": "Hotspot src/commands/handoff.ts",
+      "files": [
+        "src/commands/handoff.ts"
+      ],
+      "suggestedAction": "Reduce the risk behind \"Hotspot src/commands/handoff.ts\" with one focused extraction or test first."
+    },
+    {
+      "id": "proof-qs-hotspot-src-renderers-html-replay-ts",
+      "severity": "warning",
+      "category": "hotspot",
+      "message": "Hotspot src/renderers/html-replay.ts",
+      "files": [
+        "src/renderers/html-replay.ts"
+      ],
+      "suggestedAction": "Reduce the risk behind \"Hotspot src/renderers/html-replay.ts\" with one focused extraction or test first."
+    },
+    {
+      "id": "proof-qs-hotspot-src-commands-status-ts",
+      "severity": "warning",
+      "category": "hotspot",
+      "message": "Hotspot src/commands/status.ts",
+      "files": [
+        "src/commands/status.ts"
+      ],
+      "suggestedAction": "Reduce the risk behind \"Hotspot src/commands/status.ts\" with one focused extraction or test first."
+    },
+    {
+      "id": "proof-qs-hotspot-src-commands-history-ts",
+      "severity": "warning",
+      "category": "hotspot",
+      "message": "Hotspot src/commands/history.ts",
+      "files": [
+        "src/commands/history.ts"
+      ],
+      "suggestedAction": "Reduce the risk behind \"Hotspot src/commands/history.ts\" with one focused extraction or test first."
+    }
+  ],
+  "suggestedChecks": [
+    {
+      "command": "projscan file src/core/review-intelligence.ts --format json",
+      "reason": "Proof-card verification for Hotspot src/core/review-intelligence.ts.",
+      "required": false
+    },
+    {
+      "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/core/review-intelligence.ts\" --format json",
+      "reason": "Proof-card verification for Hotspot src/core/review-intelligence.ts.",
+      "required": false
+    },
+    {
+      "command": "projscan quality-scorecard --format json",
+      "reason": "Proof-card verification for Hotspot src/commands/history.ts.",
+      "required": false
+    },
+    {
+      "command": "projscan file src/commands/handoff.ts --format json",
+      "reason": "Proof-card verification for Hotspot src/commands/handoff.ts.",
+      "required": false
+    },
+    {
+      "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/commands/handoff.ts\" --format json",
+      "reason": "Proof-card verification for Hotspot src/commands/handoff.ts.",
+      "required": false
+    },
+    {
+      "command": "projscan file src/renderers/html-replay.ts --format json",
+      "reason": "Proof-card verification for Hotspot src/renderers/html-replay.ts.",
+      "required": false
+    },
+    {
+      "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/renderers/html-replay.ts\" --format json",
+      "reason": "Proof-card verification for Hotspot src/renderers/html-replay.ts.",
+      "required": false
+    },
+    {
+      "command": "projscan file src/commands/status.ts --format json",
+      "reason": "Proof-card verification for Hotspot src/commands/status.ts.",
+      "required": false
+    },
+    {
+      "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/commands/status.ts\" --format json",
+      "reason": "Proof-card verification for Hotspot src/commands/status.ts.",
+      "required": false
+    },
+    {
+      "command": "projscan file src/commands/history.ts --format json",
+      "reason": "Proof-card verification for Hotspot src/commands/history.ts.",
+      "required": false
+    },
+    {
+      "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/commands/history.ts\" --format json",
+      "reason": "Proof-card verification for Hotspot src/commands/history.ts.",
+      "required": false
+    },
+    {
+      "command": "projscan assess --mode fix-first --format json",
+      "reason": "ProjScan assessment follow-up.",
+      "required": false
+    },
+    {
+      "command": "projscan preflight --mode before_commit --format json",
+      "reason": "ProjScan assessment follow-up.",
+      "required": false
+    }
+  ]
+}
