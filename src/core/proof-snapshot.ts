@@ -52,6 +52,21 @@ export function compareProofSnapshotToCurrent(
   const proofFiles = new Map(proof.files.map((file) => [file.path, file]));
   const currentFiles = new Map(current.files.map((file) => [file.path, file]));
   const allPaths = new Set([...proofFiles.keys(), ...currentFiles.keys()]);
+
+  if (
+    typeof proof.fingerprintHash === "string" &&
+    /^[a-f0-9]{64}$/i.test(proof.fingerprintHash) &&
+    proof.fingerprintHash !== hashFingerprintRows(proof.files)
+  ) {
+    const staleFiles = [...allPaths].sort((left, right) => left.localeCompare(right));
+    return {
+      current: false,
+      staleFiles,
+      reason:
+        "Proof snapshot fingerprint hash mismatch (proof snapshot was modified after capture)."
+    };
+  }
+
   const staleFiles: string[] = [];
 
   for (const path of allPaths) {
@@ -199,6 +214,10 @@ function hashFile(path: string): Promise<string> {
     stream.on("error", reject);
     stream.on("end", () => resolveHash(hash.digest("hex")));
   });
+}
+
+export function hashProofFingerprintRows(files: ProofFileFingerprint[]): string {
+  return hashFingerprintRows(files);
 }
 
 function hashFingerprintRows(files: ProofFileFingerprint[]): string {

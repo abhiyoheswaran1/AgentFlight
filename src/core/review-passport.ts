@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { writeJsonFileSafe, writeTextFileSafe } from "./fs-safe.js";
+import { readFile } from "node:fs/promises";
+import { pathExists, writeJsonFileSafe, writeTextFileSafe } from "./fs-safe.js";
 import { escapeMarkdownTextForDisplay } from "./output.js";
 import { formatRepoRelativePath, resolveAgentFlightPaths } from "./paths.js";
 import { assertSafeSessionId } from "./session-id.js";
@@ -503,6 +504,183 @@ export function stableStringify(value: unknown): string {
       .join(",")}}`;
   }
   return JSON.stringify(value) ?? "null";
+}
+
+export interface VerifyReviewPassportOptions {
+  repoRoot: string;
+  session: AgentFlightSession;
+  riskLevel?: string | undefined;
+}
+
+export interface ReviewPassportVerificationResult {
+  ok: boolean;
+  checked: boolean;
+  findings: string[];
+  relatedFiles: string[];
+}
+
+export async function verifyReviewPassportArtifacts(
+  options: VerifyReviewPassportOptions
+): Promise<ReviewPassportVerificationResult> {
+  const paths = reviewPassportArtifactPaths(options.repoRoot, options.session.id);
+  const [hasJson, hasMarkdown] = await Promise.all([
+    pathExists(paths.jsonPath),
+    pathExists(paths.markdownPath)
+  ]);
+
+  if (!hasJson && !hasMarkdown) {
+    return { ok: true, checked: false, findings: [], relatedFiles: [] };
+  }
+
+  const findings: string[] = [];
+  const relatedFiles: string[] = [];
+  if (hasJson) relatedFiles.push(paths.jsonRelativePath);
+  if (hasMarkdown) relatedFiles.push(paths.markdownRelativePath);
+
+  if (!hasJson && hasMarkdown) {
+    findings.push(
+      `Review Passport Markdown exists without matching Review Passport JSON (${paths.jsonRelativePath}).`
+    );
+    return { ok: false, checked: true, findings, relatedFiles };
+  }
+
+  let passport: ReviewPassportV1;
+  try {
+    const raw = await readFile(paths.jsonPath, "utf8");
+    passport = JSON.parse(raw) as ReviewPassportV1;
+  } catch (error) {
+    findings.push(
+      `Review Passport JSON is unreadable or invalid JSON: ${error instanceof Error ? error.message : String(error)}`
+    );
+    return { ok: false, checked: true, findings, relatedFiles };
+  }
+
+  if (
+    !passport ||
+    typeof passport !== "object" ||
+    passport.schemaVersion !== "1.0" ||
+    passport.kind !== "agentflight-review-passport" ||
+    !passport.integrity ||
+    passport.integrity.hashAlgorithm !== "sha256" ||
+    !Array.isArray(passport.integrity.inputs) ||
+    typeof passport.integrity.fingerprintHash !== "string"
+  ) {
+    findings.push("Review Passport JSON has invalid schema or missing integrity metadata.");
+    return { ok: false, checked: true, findings, relatedFiles };
+  }
+
+  const recomputedFingerprint = sha256Json(passport.integrity.inputs);
+  if (passport.integrity.fingerprintHash !== recomputedFingerprint) {
+    findings.push(
+      "Review Passport JSON integrity fingerprintHash does not match integrity inputs."
+    );
+  }
+
+  const expectedInputs = buildIntegrityInputs({
+    session: passport.session,
+    changedFiles: passport.changedFiles,
+    verification: passport.verification?.runs ?? [],
+    review: {
+      readiness: passport.readiness,
+      proofGaps: passport.proofGaps,
+      reviewFocus: passport.reviewFocus,
+      reviewQueue: passport.reviewQueue,
+      reviewRoutes: passport.reviewRoutes,
+      trustDelta: passport.trustDelta
+    },
+    ...(passport.baseframe ? { baseframe: passport.baseframe } : {}),
+    artifacts: passport.artifacts
+  });
+
+  if (stableStringify(expectedInputs) !== stableStringify(passport.integrity.inputs)) {
+    findings.push("Review Passport JSON content does not match recorded integrity inputs.");
+  }
+
+  const runs = Array.isArray(passport.verification?.runs) ? passport.verification.runs : [];
+  const actualPassed = runs.filter((run) => run.status === "passed").length;
+  const actualFailed = runs.filter((run) => run.status === "failed").length;
+  if (
+    passport.verification?.passed !== actualPassed ||
+    passport.verification?.failed !== actualFailed
+  ) {
+    findings.push(
+      `Review Passport JSON verification counts (${passport.verification?.passed} passed, ${passport.verification?.failed} failed) do not match recorded runs (${actualPassed} passed, ${actualFailed} failed).`
+    );
+  }
+
+  if (options.riskLevel && passport.risk?.level !== options.riskLevel) {
+    findings.push(
+      `Review Passport JSON risk level (${passport.risk?.level}) does not match current session risk (${options.riskLevel}).`
+    );
+  }
+
+  const expectedSummary = buildPassportSummary({
+    changedFiles: Array.isArray(passport.changedFiles) ? passport.changedFiles.length : 0,
+    riskLevel: passport.risk?.level ?? "unknown",
+    verificationPassed: passport.verification?.passed ?? 0,
+    verificationFailed: passport.verification?.failed ?? 0,
+    proofGaps: Array.isArray(passport.proofGaps) ? passport.proofGaps.length : 0,
+    readinessLabel: passport.readiness?.label ?? "Unknown"
+  });
+  if (passport.summary !== expectedSummary) {
+    findings.push("Review Passport JSON summary does not match passport fields.");
+  }
+
+  if (
+    passport.session?.id !== options.session.id ||
+    passport.session?.task !== options.session.task.title
+  ) {
+    findings.push("Review Passport JSON session metadata does not match active session.");
+  }
+
+  const sessionRuns = options.session.verificationRuns ?? [];
+  if (runs.length !== sessionRuns.length) {
+    findings.push(
+      `Review Passport JSON verification run count (${runs.length}) does not match active session (${sessionRuns.length}).`
+    );
+  } else {
+    for (let index = 0; index < runs.length; index += 1) {
+      const passportRun = runs[index];
+      const sessionRun = sessionRuns[index];
+      if (
+        !passportRun ||
+        !sessionRun ||
+        passportRun.command !== sessionRun.command ||
+        passportRun.status !== sessionRun.status ||
+        passportRun.exitCode !== sessionRun.exitCode ||
+        passportRun.startedAt !== sessionRun.startedAt ||
+        passportRun.finishedAt !== sessionRun.finishedAt
+      ) {
+        findings.push(
+          `Review Passport JSON verification run #${index + 1} does not match active session.`
+        );
+        break;
+      }
+    }
+  }
+
+  if (hasMarkdown) {
+    try {
+      const actualMarkdown = (await readFile(paths.markdownPath, "utf8")).replaceAll("\r\n", "\n");
+      const expectedMarkdown = renderReviewPassportMarkdown(passport).replaceAll("\r\n", "\n");
+      if (actualMarkdown !== expectedMarkdown) {
+        findings.push(
+          "Review Passport Markdown was modified and does not match the Review Passport JSON."
+        );
+      }
+    } catch (error) {
+      findings.push(
+        `Review Passport Markdown is unreadable: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+  }
+
+  return {
+    ok: findings.length === 0,
+    checked: true,
+    findings,
+    relatedFiles
+  };
 }
 
 function md(value: string): string {

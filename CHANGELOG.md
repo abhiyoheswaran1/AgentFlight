@@ -4,6 +4,18 @@ All notable AgentFlight changes are documented here.
 
 ## Unreleased
 
+## [0.16.5] - 2026-12-25
+
+### Security
+
+- Verified committed Review Passport artifacts (`*-review-passport.json` and `*-review-passport.md`) during `agentflight guard --once`: blocks (`exit 1`) with a `passport-integrity` signal if the JSON fingerprint, integrity inputs, summary, verification counts, risk level, session verification runs, or rendered Markdown have been tampered with or drifted from `current/session.json`.
+- Verified `proofSnapshot.fingerprintHash` against `proofSnapshot.files` in `compareProofSnapshotToCurrent()` so partial `session.json` file-hash edits are rejected as stale/tampered.
+
+### Fixed
+
+- Excluded Baseframe Suite v1 coordination artifacts (`.baseframe/agent-workflow.json` and `.baseframe/evidence/<task-id>/{projscan-assessment,agentloopkit-task,agentflight-result}.json`) from Baseframe user scope-drift checks so full 4-tool workflows no longer fail `guard` with false `scope drift`.
+- Updated `agentflight init`'s `.agentflight/.gitignore` template to un-ignore the 3 metadata-only merge-gate files (`current/session.json`, `reports/*-review-passport.json`, `reports/*-review-passport.md`) while keeping verbose handoffs, replays, sessions, and raw evidence logs ignored — allowing plain `git add` without `-f`.
+
 ## [0.16.4] - 2026-12-24
 
 ### Security

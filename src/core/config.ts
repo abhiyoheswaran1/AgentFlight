@@ -12,7 +12,16 @@ import { readPackageJson } from "./project.js";
 import { detectVerificationCommands } from "./verification.js";
 import type { AgentFlightConfig, AgentFlightPaths } from "../types/index.js";
 
-const runtimeGitignore = ["/sessions/", "/reports/", "/evidence/", "/current/", ""].join("\n");
+const runtimeGitignore = [
+  "/sessions/",
+  "/evidence/",
+  "/current/*",
+  "!/current/session.json",
+  "/reports/*",
+  "!/reports/*-review-passport.json",
+  "!/reports/*-review-passport.md",
+  ""
+].join("\n");
 
 export interface CreateDefaultConfigOptions {
   repoRoot: string;

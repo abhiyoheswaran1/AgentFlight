@@ -197,6 +197,7 @@ export type AgentFlightGuardSignalCategory =
   | "verification-gate"
   | "scope-drift"
   | "review-receipt"
+  | "passport-integrity"
   | "readiness";
 
 export interface AgentFlightGuardSignal {

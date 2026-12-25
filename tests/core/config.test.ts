@@ -110,7 +110,16 @@ describe("AgentFlight config", () => {
     expect(JSON.parse(await readFile(configPath, "utf8"))).toEqual({ version: 99, keep: true });
 
     await expect(readFile(gitignorePath, "utf8")).resolves.toBe(
-      ["/sessions/", "/reports/", "/evidence/", "/current/", ""].join("\n")
+      [
+        "/sessions/",
+        "/evidence/",
+        "/current/*",
+        "!/current/session.json",
+        "/reports/*",
+        "!/reports/*-review-passport.json",
+        "!/reports/*-review-passport.md",
+        ""
+      ].join("\n")
     );
     await expect(readFile(join(root, "sessions", ".gitkeep"), "utf8")).rejects.toThrow();
     await expect(readFile(join(root, "reports", ".gitkeep"), "utf8")).rejects.toThrow();
