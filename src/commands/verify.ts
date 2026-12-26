@@ -1,4 +1,6 @@
-import { loadConfig } from "../core/config.js";
+import { loadConfig, validateAgentFlightConfig } from "../core/config.js";
+import { pathExists, readJsonFile } from "../core/fs-safe.js";
+import { resolveAgentFlightPaths } from "../core/paths.js";
 import { readPackageJson } from "../core/project.js";
 import { appendSessionEvent, appendVerificationRun } from "../core/session.js";
 import {
@@ -9,7 +11,7 @@ import {
 } from "../core/verification.js";
 import { refreshBaseframeResultIfPresent } from "./baseframe-result.js";
 import { readCurrentSession } from "./status.js";
-import type { AgentFlightSession, VerificationRun } from "../types/index.js";
+import type { AgentFlightConfig, AgentFlightSession, VerificationRun } from "../types/index.js";
 import type { CommandRunner } from "../core/process.js";
 
 export interface VerifyCommandOptions {
@@ -242,13 +244,35 @@ async function resolveCommandSets(options: VerifyCommandOptions): Promise<Comman
     return { commandSets: [options.commandArgs] };
   }
 
-  const config = await loadConfig(options.repoRoot);
-
   if (profile.name) {
+    const config = await loadConfigForProfile(options.repoRoot);
     return resolveProfileCommandSets(config?.verification, profile.name);
   }
 
+  const config = await loadConfig(options.repoRoot);
   return resolveConfiguredCommandSets(options.repoRoot, config?.verification?.commands);
+}
+
+async function loadConfigForProfile(repoRoot: string): Promise<AgentFlightConfig | null> {
+  const paths = resolveAgentFlightPaths(repoRoot);
+  if (!(await pathExists(paths.config))) return null;
+
+  let raw: unknown;
+  try {
+    raw = await readJsonFile<unknown>(paths.config);
+  } catch {
+    return loadConfig(repoRoot);
+  }
+
+  const validation = validateAgentFlightConfig(raw);
+  const nonProfileErrors = validation.errors.filter(
+    (error) => !error.startsWith("verification.profiles")
+  );
+  if (nonProfileErrors.length > 0) {
+    return loadConfig(repoRoot);
+  }
+
+  return raw as AgentFlightConfig;
 }
 
 function hasExplicitCommandArgs(options: VerifyCommandOptions): options is VerifyCommandOptions & {

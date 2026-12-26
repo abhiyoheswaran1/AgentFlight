@@ -1,5 +1,10 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { runDoctorCommand } from "../../src/commands/doctor.js";
+import { createDefaultConfig } from "../../src/core/config.js";
 import { evaluateDoctorChecks } from "../../src/core/doctor.js";
+import { createTempRepo } from "../helpers/temp.js";
 
 describe("doctor checks", () => {
   it("warns when package proof scripts exist but no verification commands are configured", () => {
@@ -329,6 +334,119 @@ describe("doctor checks", () => {
         name: "generated tool state",
         status: "ok",
         message: ".projscan-memory/memory.json is filtered by changedFileFilters.ignore."
+      })
+    );
+  });
+
+  it("reports config errors and unknown-field warnings in evaluateDoctorChecks", () => {
+    const invalid = evaluateDoctorChecks({
+      nodeVersion: "v20.11.0",
+      npmVersion: "10.5.0",
+      gitAvailable: true,
+      packageManager: "npm",
+      repoRoot: "/repo",
+      agentFlightExists: true,
+      configValid: false,
+      configErrors: ["changedFileFilters.ignore must be an array of strings."],
+      writable: true,
+      currentSessionExists: true,
+      projscanAvailable: true,
+      agentloopkitAvailable: true,
+      scripts: { test: true, build: true, typecheck: true, lint: true }
+    });
+
+    expect(invalid.status).toBe("error");
+    expect(invalid.checks).toContainEqual(
+      expect.objectContaining({
+        name: "config validity",
+        status: "error",
+        message: expect.stringContaining("changedFileFilters.ignore must be an array of strings.")
+      })
+    );
+
+    const warned = evaluateDoctorChecks({
+      nodeVersion: "v20.11.0",
+      npmVersion: "10.5.0",
+      gitAvailable: true,
+      packageManager: "npm",
+      repoRoot: "/repo",
+      agentFlightExists: true,
+      configValid: true,
+      configWarnings: ['Unknown config key "changedFileFilter".'],
+      writable: true,
+      currentSessionExists: true,
+      projscanAvailable: true,
+      agentloopkitAvailable: true,
+      scripts: { test: true, build: true, typecheck: true, lint: true }
+    });
+
+    expect(warned.status).toBe("warning");
+    expect(warned.checks).toContainEqual(
+      expect.objectContaining({
+        name: "config validity",
+        status: "warning",
+        message: expect.stringContaining('Unknown config key "changedFileFilter".')
+      })
+    );
+  });
+
+  it("flags malformed nested config fields as error and unknown keys as warning in runDoctorCommand", async () => {
+    const repoRoot = await createTempRepo();
+    const root = join(repoRoot, ".agentflight");
+    const configPath = join(root, "config.json");
+    await mkdir(root, { recursive: true });
+    const baseConfig = createDefaultConfig({
+      repoRoot,
+      now: new Date("2026-06-13T12:00:00.000Z"),
+      verificationCommands: ["npm test"]
+    });
+
+    for (const badConfig of [
+      { ...baseConfig, changedFileFilters: { ignore: [123] } },
+      { ...baseConfig, projectReviewContract: "off" },
+      { ...baseConfig, projectReviewContract: { enabled: true, rules: [{}] } },
+      { ...baseConfig, verification: { commands: [123] } }
+    ]) {
+      await writeFile(configPath, JSON.stringify(badConfig, null, 2), "utf8");
+      const broken = await runDoctorCommand({
+        repoRoot,
+        nodeVersion: "v20.11.0",
+        npmVersion: "10.5.0",
+        gitAvailable: true,
+        packageManager: "npm",
+        projscanAvailable: true,
+        agentloopkitAvailable: true
+      });
+      expect(broken.exitCode).toBe(1);
+      expect(broken.result.checks).toContainEqual(
+        expect.objectContaining({
+          name: "config validity",
+          status: "error"
+        })
+      );
+    }
+
+    await writeFile(
+      configPath,
+      JSON.stringify({ ...baseConfig, changedFileFilter: { ignore: [] } }, null, 2),
+      "utf8"
+    );
+    const warned = await runDoctorCommand({
+      repoRoot,
+      nodeVersion: "v20.11.0",
+      npmVersion: "10.5.0",
+      gitAvailable: true,
+      packageManager: "npm",
+      projscanAvailable: true,
+      agentloopkitAvailable: true
+    });
+    expect(warned.exitCode).toBe(0);
+    expect(warned.result.status).toBe("warning");
+    expect(warned.result.checks).toContainEqual(
+      expect.objectContaining({
+        name: "config validity",
+        status: "warning",
+        message: expect.stringContaining('Unknown config key "changedFileFilter".')
       })
     );
   });

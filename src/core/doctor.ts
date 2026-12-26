@@ -8,6 +8,8 @@ export interface DoctorEvaluationInput {
   repoRoot: string | null;
   agentFlightExists: boolean;
   configValid: boolean;
+  configErrors?: string[] | undefined;
+  configWarnings?: string[] | undefined;
   writable: boolean;
   currentSessionExists: boolean;
   projscanAvailable: boolean;
@@ -84,15 +86,7 @@ export function evaluateDoctorChecks(input: DoctorEvaluationInput): DoctorResult
         )
   );
 
-  checks.push(
-    input.configValid
-      ? ok("config validity", ".agentflight/config.json is valid.")
-      : error(
-          "config validity",
-          ".agentflight/config.json is missing or invalid.",
-          "Run agentflight init or fix config.json."
-        )
-  );
+  checks.push(configValidityCheck(input));
 
   checks.push(
     input.writable
@@ -164,6 +158,30 @@ export function evaluateDoctorChecks(input: DoctorEvaluationInput): DoctorResult
         : "ok",
     checks
   };
+}
+
+function configValidityCheck(input: DoctorEvaluationInput): DoctorCheck {
+  if (!input.configValid) {
+    const detail =
+      input.configErrors && input.configErrors.length > 0
+        ? ` (${input.configErrors.join("; ")})`
+        : "";
+    return error(
+      "config validity",
+      `.agentflight/config.json is missing or invalid${detail}.`,
+      "Run agentflight init or fix config.json."
+    );
+  }
+
+  if (input.configWarnings && input.configWarnings.length > 0) {
+    return warning(
+      "config validity",
+      `.agentflight/config.json is valid with warnings: ${input.configWarnings.join("; ")}`,
+      "Remove or rename unknown keys in .agentflight/config.json."
+    );
+  }
+
+  return ok("config validity", ".agentflight/config.json is valid.");
 }
 
 function verificationCommandsCheck(input: DoctorEvaluationInput): DoctorCheck {

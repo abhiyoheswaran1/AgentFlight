@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { inspectAgentLoopKit } from "../adapters/agentloopkit.js";
 import { inspectProjScan } from "../adapters/projscan.js";
 import { filterChangedFiles } from "../core/changed-files.js";
-import { loadConfig } from "../core/config.js";
+import { validateAgentFlightConfig } from "../core/config.js";
 import { evaluateDoctorChecks } from "../core/doctor.js";
 import { isPathWritable, pathExists } from "../core/fs-safe.js";
 import { getRepositoryRoot } from "../core/git.js";
@@ -14,7 +14,7 @@ import { detectVerificationCommands } from "../core/verification.js";
 import { resolveAgentFlightPaths } from "../core/paths.js";
 import { appendSessionEvent } from "../core/session.js";
 import { readCurrentSession } from "./status.js";
-import type { DoctorResult } from "../types/index.js";
+import type { AgentFlightConfig, DoctorResult } from "../types/index.js";
 
 export interface DoctorCommandOptions {
   repoRoot: string;
@@ -59,11 +59,11 @@ export async function runDoctorCommand(
         ? Promise.resolve({ available: options.agentloopkitAvailable })
         : inspectAgentLoopKit({ cwd: options.repoRoot })
     ]);
-  const configValid = await isConfigValid(paths.config);
+  const configInspection = await inspectConfig(paths.config);
   const projscanMemoryPresent = await pathExists(
     join(options.repoRoot, ".projscan-memory", "memory.json")
   );
-  const config = configValid ? await loadConfig(options.repoRoot) : null;
+  const config = configInspection.config;
   const configuredVerificationCommands = Array.isArray(config?.verification?.commands)
     ? config.verification.commands.length
     : undefined;
@@ -80,7 +80,9 @@ export async function runDoctorCommand(
     packageManager,
     repoRoot,
     agentFlightExists: await pathExists(paths.root),
-    configValid,
+    configValid: configInspection.valid,
+    configErrors: configInspection.errors,
+    configWarnings: configInspection.warnings,
     writable: await isPathWritable(paths.root),
     currentSessionExists: await pathExists(paths.currentSession),
     projscanAvailable: projscan.available,
@@ -134,21 +136,43 @@ async function getNpmVersion(repoRoot: string): Promise<string | null> {
   return result.exitCode === 0 ? result.stdout.trim() : null;
 }
 
-async function isConfigValid(path: string): Promise<boolean> {
-  try {
-    const parsed: unknown = JSON.parse(await readFile(path, "utf8"));
-    return isValidConfigShape(parsed);
-  } catch {
-    return false;
-  }
+interface ConfigInspection {
+  valid: boolean;
+  errors: string[];
+  warnings: string[];
+  config: AgentFlightConfig | null;
 }
 
-function isValidConfigShape(value: unknown): boolean {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return false;
+async function inspectConfig(path: string): Promise<ConfigInspection> {
+  if (!(await pathExists(path))) {
+    return {
+      valid: false,
+      errors: [".agentflight/config.json is missing"],
+      warnings: [],
+      config: null
+    };
   }
-  const record = value as Record<string, unknown>;
-  return record.version === 1;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(await readFile(path, "utf8"));
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    return {
+      valid: false,
+      errors: [`invalid JSON: ${detail}`],
+      warnings: [],
+      config: null
+    };
+  }
+
+  const validation = validateAgentFlightConfig(parsed);
+  return {
+    valid: validation.valid,
+    errors: validation.errors,
+    warnings: validation.warnings,
+    config: validation.valid ? (parsed as AgentFlightConfig) : null
+  };
 }
 
 function renderDoctor(result: DoctorResult): string {
