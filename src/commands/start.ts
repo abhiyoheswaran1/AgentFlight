@@ -48,7 +48,7 @@ export interface StartCommandResult {
 }
 
 export async function runStartCommand(options: StartCommandOptions): Promise<StartCommandResult> {
-  const autoInitNotice = await ensureAgentFlightInitialized(options);
+  const baseRef = options.baseRef !== undefined ? normalizeGitBaseRef(options.baseRef) : undefined;
   const baseframe = options.fromTask
     ? await loadBaseframeContracts({
         repoRoot: options.repoRoot,
@@ -57,10 +57,11 @@ export async function runStartCommand(options: StartCommandOptions): Promise<Sta
         taskId: options.taskId
       })
     : undefined;
-  const taskTitle = options.task ?? baseframe?.task.title;
+  const taskTitle = (options.task ?? baseframe?.task.title)?.trim();
   if (!taskTitle) {
     throw new Error('Provide --task "Describe the task" or --from-task <agentloopkit-task.json>.');
   }
+  const autoInitNotice = await ensureAgentFlightInitialized(options);
   const config = await loadConfig(options.repoRoot);
   const packageJson = await readPackageJson(options.repoRoot);
   const verificationCommands = detectVerificationCommands(packageJson);
@@ -77,7 +78,6 @@ export async function runStartCommand(options: StartCommandOptions): Promise<Sta
       : configuredVerificationCommands.length > 0
         ? configuredVerificationCommands
         : verificationCommands;
-  const baseRef = options.baseRef !== undefined ? normalizeGitBaseRef(options.baseRef) : undefined;
   const git = options.git ?? (await getGitInfo(options.repoRoot));
   const packageManager = options.packageManager ?? (await detectPackageManager(options.repoRoot));
   const tools = options.tools ?? (await inspectStartTools(options.repoRoot, taskTitle));
