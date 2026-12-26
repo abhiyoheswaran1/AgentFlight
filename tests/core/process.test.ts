@@ -34,6 +34,55 @@ describe("process runner", () => {
     expect(timedOut.stderr).toMatch(/killed|signal|terminated/i);
   });
 
+  it("terminates descendants keeping stdio open when a timed-out child traps SIGTERM", async () => {
+    if (process.platform === "win32") return;
+
+    const script = [
+      "const { spawn } = require('node:child_process');",
+      "const child = spawn(process.execPath, ['-e', \"process.on('SIGTERM', () => {}); setTimeout(() => {}, 15000);\"], { stdio: 'inherit' });",
+      "process.stdout.write('CHILD_PID=' + child.pid + '\\n');",
+      "process.on('SIGTERM', () => {});",
+      "setTimeout(() => {}, 15000);"
+    ].join(" ");
+
+    const startedAt = Date.now();
+    const result = await runCommand(process.execPath, ["-e", script], { timeoutMs: 300 });
+    const elapsedMs = Date.now() - startedAt;
+
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toMatch(/killed|signal|terminated/i);
+    expect(elapsedMs).toBeLessThan(3000);
+
+    const match = /CHILD_PID=(\d+)/.exec(result.stdout);
+    expect(match?.[1]).toBeTruthy();
+    const childPid = Number(match![1]);
+
+    const isAlive = (pid: number): boolean => {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    try {
+      const deadline = Date.now() + 500;
+      while (isAlive(childPid) && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      expect(isAlive(childPid)).toBe(false);
+    } finally {
+      if (isAlive(childPid)) {
+        try {
+          process.kill(childPid, "SIGKILL");
+        } catch {
+          // Ignore cleanup errors.
+        }
+      }
+    }
+  });
+
   it("caret-escapes quotes and cmd metacharacters on win32 to prevent BatBadBut breakout", () => {
     const invocation = resolveCommandInvocation("npm", ['a"&calc&"'], "win32");
 

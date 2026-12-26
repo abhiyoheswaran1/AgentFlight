@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { access, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { access, link, lstat, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 
@@ -62,12 +62,31 @@ export async function writeTextFileSafe(
   const directory = dirname(path);
   await mkdir(directory, { recursive: true });
 
-  const exists = await pathExists(path);
+  const exists = await entryExists(path);
   if (exists && options.overwrite !== true) {
     return { path, status: "skipped" };
   }
 
   const tempPath = join(directory, `.${basename(path)}.${process.pid}.${randomUUID()}.tmp`);
+  if (options.overwrite !== true) {
+    try {
+      await writeFile(tempPath, value, "utf8");
+      await link(tempPath, path);
+      return { path, status: "created" };
+    } catch (error) {
+      if (isNodeError(error) && error.code === "EEXIST") {
+        return { path, status: "skipped" };
+      }
+      if (isLinkUnsupportedError(error)) {
+        const created = await tryWriteTextFileExclusive(path, value);
+        return { path, status: created ? "created" : "skipped" };
+      }
+      throw error;
+    } finally {
+      await rm(tempPath, { force: true }).catch(() => undefined);
+    }
+  }
+
   try {
     await writeFile(tempPath, value, "utf8");
     await rename(tempPath, path);
@@ -106,12 +125,15 @@ export async function withFileLock<T>(
   const lockToken = `${process.pid} ${randomUUID()}\n`;
 
   while (!(await tryWriteTextFileExclusive(lockPath, lockToken))) {
-    if (await tryRecoverStaleLock(lockPath, staleMs)) {
-      continue;
-    }
+    const recovered = await tryRecoverStaleLock(lockPath, staleMs);
 
     if (Date.now() - startedAt >= timeoutMs) {
       throw new Error("Timed out waiting for AgentFlight local file lock.");
+    }
+
+    if (recovered) {
+      await sleep(Math.min(pollMs, 1));
+      continue;
     }
 
     await sleep(pollMs);
@@ -127,9 +149,13 @@ export async function withFileLock<T>(
 async function tryRecoverStaleLock(lockPath: string, staleMs: number): Promise<boolean> {
   let stats;
   try {
-    stats = await stat(lockPath);
+    stats = await lstat(lockPath);
   } catch (error) {
     if (isNodeError(error) && error.code === "ENOENT") return true;
+    return false;
+  }
+
+  if (stats.isSymbolicLink() || !stats.isFile()) {
     return false;
   }
 
@@ -152,8 +178,13 @@ async function tryRecoverStaleLock(lockPath: string, staleMs: number): Promise<b
 
   // Re-verify lock identity right before moving it aside so we do not clobber a freshly acquired lock.
   try {
-    const currentStats = await stat(lockPath);
-    if (currentStats.ino !== stats.ino || currentStats.mtimeMs !== stats.mtimeMs) {
+    const currentStats = await lstat(lockPath);
+    if (
+      currentStats.isSymbolicLink() ||
+      !currentStats.isFile() ||
+      currentStats.ino !== stats.ino ||
+      currentStats.mtimeMs !== stats.mtimeMs
+    ) {
       return false;
     }
     const stalePath = join(
@@ -171,12 +202,13 @@ async function tryRecoverStaleLock(lockPath: string, staleMs: number): Promise<b
 
 async function releaseOwnedLock(lockPath: string, lockToken: string): Promise<void> {
   try {
+    const stats = await lstat(lockPath);
+    if (!stats.isFile()) return;
     const current = await readFile(lockPath, "utf8");
     if (current !== lockToken) return;
     await rm(lockPath, { force: true });
-  } catch (error) {
-    if (isNodeError(error) && error.code === "ENOENT") return;
-    await rm(lockPath, { force: true }).catch(() => undefined);
+  } catch {
+    return;
   }
 }
 
@@ -198,6 +230,22 @@ function isProcessDead(pid: number): boolean {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function entryExists(path: string): Promise<boolean> {
+  try {
+    await lstat(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isLinkUnsupportedError(error: unknown): boolean {
+  return (
+    isNodeError(error) &&
+    (error.code === "EXDEV" || error.code === "EPERM" || error.code === "ENOTSUP")
+  );
 }
 
 function isNodeError(error: unknown): error is NodeJS.ErrnoException {
