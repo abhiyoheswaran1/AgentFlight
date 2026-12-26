@@ -61,4 +61,31 @@ describe("risk categorisation", () => {
       reasons: ["No changed files are currently detected."]
     });
   });
+
+  it("normalizes leading ./ and backslashes identically to bare relative paths", () => {
+    const cases: Array<[string, string]> = [
+      ["./.agentloop/state.json", ".agentloop/state.json"],
+      ["././.agentloop/state.json", ".agentloop/state.json"],
+      ["./.agentflight/config.json", ".agentflight/config.json"],
+      ["./.agentflight/.gitignore", ".agentflight/.gitignore"],
+      ["./src/core/review-intelligence.ts", "src/core/review-intelligence.ts"],
+      [".\\src\\core\\review-intelligence.ts", "src/core/review-intelligence.ts"],
+      ["src\\commands\\handoff.ts", "src/commands/handoff.ts"]
+    ];
+
+    for (const [variant, bare] of cases) {
+      expect(categorizeFile(variant)).toBe(categorizeFile(bare));
+    }
+
+    expect(analyzeRisk(["./.agentloop/state.json"])).toMatchObject({
+      level: "low",
+      changedFiles: 1,
+      reasons: ["Only low-risk docs, tests, or isolated UI files changed."]
+    });
+    expect(analyzeRisk(["./src/core/review-intelligence.ts"])).toMatchObject({
+      level: "medium",
+      changedFiles: 1,
+      reasons: ["Application source files changed."]
+    });
+  });
 });

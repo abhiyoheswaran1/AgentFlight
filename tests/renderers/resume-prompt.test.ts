@@ -389,6 +389,36 @@ describe("resume prompt", () => {
           relatedFiles: ["src/auth/session.ts"]
         }
       ],
+      reviewContract: {
+        summary: {
+          total: 1,
+          supported: 0,
+          needsReview: 0,
+          unsupported: 1,
+          failed: 0,
+          stale: 0,
+          notTestable: 0,
+          unknown: 0
+        },
+        reviewPath: {
+          summary: "Review 1 unsupported claim before sharing.",
+          nextAction: `Fix the failed command, then rerun agentflight verify -- ${command}`,
+          inspectClaimIds: ["file-src-auth-session-ts"]
+        },
+        claims: [
+          {
+            id: "file-src-auth-session-ts",
+            text: "Changed file reviewed: src/auth/session.ts",
+            status: "unsupported",
+            source: "file",
+            reason: "matching proof missing",
+            files: ["src/auth/session.ts"],
+            evidence: ["Proof: missing"],
+            relatedProofGapIds: ["failed-verification"],
+            suggestedCommand: command
+          }
+        ]
+      },
       readiness: {
         state: "blocked_by_failed_verification",
         label: "Blocked by failed verification",
@@ -403,6 +433,24 @@ describe("resume prompt", () => {
     const summaryLine = prompt.split("\n").find((line) => line.startsWith("<summary>"));
     expect(summaryLine).toContain("&lt;/summary&gt;&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(summaryLine).not.toContain("</summary><script>alert(1)</script>");
+    const reviewContractSection = prompt.split("## Review Contract\n")[1]!.split("\n\n## ")[0]!;
+    expect(reviewContractSection).toContain(
+      "Review path: Review 1 unsupported claim before sharing.\nNext action: Fix the failed command, then rerun agentflight verify -- node -e"
+    );
+    expect(reviewContractSection).toContain("…");
+    expect(reviewContractSection).not.toContain(
+      "console.log('noise'); console.log('noise'); console.log('noise'); console.log('noise');"
+    );
+    const nextActionSection = prompt.split("## Next Recommended Action\n")[1]!.split("\n\n## ")[0]!;
+    expect(nextActionSection).toContain(
+      "Fix the failed command, then rerun agentflight verify -- node -e"
+    );
+    expect(nextActionSection).toContain("…");
+    expect(nextActionSection).not.toContain(
+      "console.log('noise'); console.log('noise'); console.log('noise'); console.log('noise');"
+    );
+    expect(prompt).toContain("## Full Suggested Commands");
+    expect(prompt).toContain(`agentflight verify -- ${command}`);
   });
 
   it("shows when review focus rows are capped", () => {

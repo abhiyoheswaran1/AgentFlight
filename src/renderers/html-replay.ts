@@ -39,6 +39,12 @@ import type {
 const HTML_REVIEW_FOCUS_LIMIT = 30;
 const HTML_GROUP_FILE_SAMPLE_LIMIT = 8;
 const HTML_CHANGED_FILE_DETAILS_LIMIT = 80;
+const HTML_CHANGED_FILE_RENDER_LIMIT = 200;
+const HTML_TIMELINE_RENDER_LIMIT = 200;
+const HTML_OUTPUT_EXCERPT_MAX_LINES = 40;
+const HTML_OUTPUT_EXCERPT_MAX_LINE_LENGTH = 240;
+const HTML_OUTPUT_EXCERPT_MAX_CHARS = 4_000;
+const HTML_FULL_COMMAND_MAX_LENGTH = 2_000;
 
 export type ReplayTimelineItem = Pick<
   SessionEvent,
@@ -62,20 +68,48 @@ export interface HtmlReplayInput {
 }
 
 export function renderHtmlReplay(input: HtmlReplayInput): string {
-  const readiness = input.reviewReadiness ?? "Unknown";
+  const timeline = Array.isArray(input.timeline)
+    ? input.timeline.filter(
+        (item): item is ReplayTimelineItem => typeof item === "object" && item !== null
+      )
+    : [];
+  const changedFiles = Array.isArray(input.changedFiles) ? input.changedFiles : [];
+  const changedFileGroups = Array.isArray(input.changedFileGroups)
+    ? input.changedFileGroups.filter(
+        (group): group is RiskCategorySummary => typeof group === "object" && group !== null
+      )
+    : [];
+  const riskBadges = Array.isArray(input.riskBadges) ? input.riskBadges : [];
+  const verificationEvidence = Array.isArray(input.verificationEvidence)
+    ? input.verificationEvidence.filter(
+        (item): item is VerificationRun => typeof item === "object" && item !== null
+      )
+    : [];
+  const readiness = typeof input.reviewReadiness === "string" ? input.reviewReadiness : "Unknown";
   const verdict = classifyReadiness(readiness);
-  const unresolvedFailedRunIndexes = getUnresolvedFailedRunIndexes(input.verificationEvidence);
+  const unresolvedFailedRunIndexes = getUnresolvedFailedRunIndexes(verificationEvidence);
   const urgentFailedRunIndex = firstRunIndex(unresolvedFailedRunIndexes);
   const recommendation = compactCommandInText(
-    input.recommendation,
-    input.review?.readiness.suggestedCommand
+    typeof input.recommendation === "string" ? input.recommendation : "",
+    input.review?.readiness?.suggestedCommand
   );
+  const normalizedInput: HtmlReplayInput = {
+    ...input,
+    timeline,
+    changedFiles,
+    changedFileGroups,
+    riskBadges,
+    verificationEvidence,
+    reviewReadiness: readiness,
+    recommendation
+  };
 
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none';">
   <title>AgentFlight Record ${escapeHtml(input.sessionId)}</title>
   <style>
     :root {
@@ -488,38 +522,38 @@ export function renderHtmlReplay(input: HtmlReplayInput): string {
       <div class="verdict verdict--${verdict.tone}">
         <span class="label">Review readiness</span>
         <span class="verdict-line"><span class="verdict-mark" aria-hidden="true"></span>${escapeHtml(readiness)}</span>
-        <div class="flags">${input.riskBadges.map((badge) => renderFlag(badge)).join("")}</div>
+        <div class="flags">${riskBadges.map((badge) => renderFlag(badge)).join("")}</div>
       </div>
     </header>
 
-    ${renderSummary(input)}
+    ${renderSummary(normalizedInput)}
 
-    ${renderJumpNav(input, urgentFailedRunIndex)}
+    ${renderJumpNav(normalizedInput, urgentFailedRunIndex)}
 
     ${renderBaseframeSections(input.baseframeResult)}
 
-    ${renderReviewPath(input, urgentFailedRunIndex)}
+    ${renderReviewPath(normalizedInput, urgentFailedRunIndex)}
 
     ${renderReview(input.review, urgentFailedRunIndex)}
 
     <section class="section" id="timeline">
-      <div class="section-head"><h2 class="label">Timeline</h2><span class="count">${escapeHtml(String(input.timeline.length))} events</span></div>
-      ${renderTimeline(input.timeline)}
+      <div class="section-head"><h2 class="label">Timeline</h2><span class="count">${escapeHtml(String(timeline.length))} events</span></div>
+      ${renderTimeline(timeline)}
     </section>
 
     <section class="section" id="changed-file-groups">
-      <div class="section-head"><h2 class="label">Changed File Groups</h2><span class="count">${escapeHtml(String(input.changedFileGroups?.length ?? 0))} groups</span></div>
-      ${renderFileGroups(input.changedFileGroups ?? [])}
+      <div class="section-head"><h2 class="label">Changed File Groups</h2><span class="count">${escapeHtml(String(changedFileGroups.length))} groups</span></div>
+      ${renderFileGroups(changedFileGroups)}
     </section>
 
     <section class="section" id="changed-files">
-      <div class="section-head"><h2 class="label">Changed Files</h2><span class="count">${escapeHtml(String(input.changedFiles.length))} files</span></div>
-      ${renderFileList(input.changedFiles)}
+      <div class="section-head"><h2 class="label">Changed Files</h2><span class="count">${escapeHtml(String(changedFiles.length))} files</span></div>
+      ${renderFileList(changedFiles)}
     </section>
 
     <section class="section" id="verification-evidence">
-      <div class="section-head"><h2 class="label">Verification Evidence</h2><span class="count">${escapeHtml(String(input.verificationEvidence.length))} runs</span></div>
-      ${renderVerification(input.verificationEvidence, input.verificationSummary, unresolvedFailedRunIndexes)}
+      <div class="section-head"><h2 class="label">Verification Evidence</h2><span class="count">${escapeHtml(String(verificationEvidence.length))} runs</span></div>
+      ${renderVerification(verificationEvidence, input.verificationSummary, unresolvedFailedRunIndexes)}
     </section>
 
     <section class="section" id="recommendation">
@@ -862,8 +896,17 @@ function renderReading(label: string, value: string, tone = ""): string {
 }
 
 function renderTimeline(items: ReplayTimelineItem[]): string {
-  if (items.length === 0) return `<p class="empty">No timeline events recorded.</p>`;
-  return `<div class="timeline">${items
+  const safeItems = Array.isArray(items)
+    ? items.filter((item): item is ReplayTimelineItem => typeof item === "object" && item !== null)
+    : [];
+  if (safeItems.length === 0) return `<p class="empty">No timeline events recorded.</p>`;
+  const omittedCount = Math.max(0, safeItems.length - HTML_TIMELINE_RENDER_LIMIT);
+  const visibleItems = omittedCount > 0 ? safeItems.slice(-HTML_TIMELINE_RENDER_LIMIT) : safeItems;
+  const notice =
+    omittedCount > 0
+      ? `<p class="empty">Showing latest ${escapeHtml(String(visibleItems.length))} of ${escapeHtml(String(safeItems.length))} events (${escapeHtml(String(omittedCount))} earlier events omitted).</p>`
+      : "";
+  return `${notice}<div class="timeline">${visibleItems
     .map(
       (item) => `<div class="timeline-item">
         <div class="timeline-time">${escapeHtml(item.timestamp)}</div>
@@ -1006,12 +1049,12 @@ function renderReviewRoutes(review: ReviewIntelligence): string {
     </section>`;
 }
 
-function formatTrustDeltaKind(kind: string): string {
-  return kind.replaceAll("_", " ");
+function formatTrustDeltaKind(kind: unknown): string {
+  return (typeof kind === "string" ? kind : "").replaceAll("_", " ");
 }
 
 function renderRelatedFilesLine(files: string[]): string {
-  if (files.length === 0) return "";
+  if (!Array.isArray(files) || files.length === 0) return "";
   return `<div class="reason"><span class="reason-strong">Files:</span> ${escapeHtml(formatFileListForDisplay(files))}</div>`;
 }
 
@@ -1123,12 +1166,15 @@ function renderReviewContract(
 }
 
 function renderProofGaps(gaps: ProofGap[]): string {
-  if (gaps.length === 0) return `<p class="empty">No proof gaps detected.</p>`;
-  return `<ul class="gaps">${gaps
-    .map(
-      (gap) =>
-        `<li id="${escapeHtml(proofGapAnchorId(gap.id))}"><span class="gap-sev sev-${escapeHtml(gap.severity.toLowerCase())}">${escapeHtml(gap.severity)}</span><span>${escapeHtml(compactCommandInText(gap.message, gap.suggestedCommand))}${gap.suggestedCommand ? ` ${renderSuggestedProof(gap.suggestedCommand)}` : ""}</span></li>`
-    )
+  const safeGaps = Array.isArray(gaps)
+    ? gaps.filter((gap): gap is ProofGap => typeof gap === "object" && gap !== null)
+    : [];
+  if (safeGaps.length === 0) return `<p class="empty">No proof gaps detected.</p>`;
+  return `<ul class="gaps">${safeGaps
+    .map((gap) => {
+      const severity = typeof gap.severity === "string" ? gap.severity : "unknown";
+      return `<li id="${escapeHtml(proofGapAnchorId(gap.id))}"><span class="gap-sev sev-${escapeHtml(severity.toLowerCase())}">${escapeHtml(severity)}</span><span>${escapeHtml(compactCommandInText(typeof gap.message === "string" ? gap.message : "", gap.suggestedCommand))}${gap.suggestedCommand ? ` ${renderSuggestedProof(gap.suggestedCommand)}` : ""}</span></li>`;
+    })
     .join("")}</ul>`;
 }
 
@@ -1172,14 +1218,16 @@ function renderProofReference(
   return `<a href="#${escapeHtml(href)}">${escapeHtml(label)}</a>`;
 }
 
-function renderSuggestedProof(command: string): string {
-  const full = `agentflight verify -- ${command}`;
-  const display = formatVerifyCommandForDisplay(command);
+function renderSuggestedProof(command: unknown): string {
+  const safeCommand = typeof command === "string" ? command : "";
+  const full = `agentflight verify -- ${safeCommand}`;
+  const truncatedFull = truncateCommandForHtml(full);
+  const display = formatVerifyCommandForDisplay(safeCommand);
   const details =
     display === full
       ? ""
-      : `<details><summary>Full command</summary><code>${escapeHtml(full)}</code></details>`;
-  return `<code title="${escapeHtml(full)}">${escapeHtml(display)}</code>${details}`;
+      : `<details><summary>Full command</summary><code>${escapeHtml(truncatedFull)}</code></details>`;
+  return `<code title="${escapeHtml(truncatedFull)}">${escapeHtml(display)}</code>${details}`;
 }
 
 function claimAnchorId(claim: ReviewContractClaim): string {
@@ -1198,24 +1246,113 @@ function proofGapAnchorId(id: string): string {
   return `proof-gap-${stableAnchorId(id)}`;
 }
 
-function renderLedgerCommand(command: string): string {
-  const display = formatCommandForDisplay(command);
-  const title = display === command ? "" : ` title="${escapeHtml(command)}"`;
+function renderLedgerCommand(command: unknown): string {
+  const safeCommand = typeof command === "string" ? command : "";
+  const display = formatCommandForDisplay(safeCommand);
+  const truncatedCommand = truncateCommandForHtml(safeCommand);
+  const title = display === safeCommand ? "" : ` title="${escapeHtml(truncatedCommand)}"`;
   const details =
-    display === command
+    display === safeCommand
       ? ""
-      : `<details><summary>Full command</summary><code>${escapeHtml(command)}</code></details>`;
+      : `<details><summary>Full command</summary><code>${escapeHtml(truncatedCommand)}</code></details>`;
   return `<div class="entry-cmd"${title}>${escapeHtml(display)}</div>${details}`;
 }
 
+function truncateCommandForHtml(command: string): string {
+  if (command.length <= HTML_FULL_COMMAND_MAX_LENGTH) return command;
+  return `${command.slice(0, HTML_FULL_COMMAND_MAX_LENGTH - 1)}…`;
+}
+
+function truncateOutputExcerptForHtml(source: string): string {
+  if (
+    source.length <= HTML_OUTPUT_EXCERPT_MAX_CHARS &&
+    countLinesUpTo(source, HTML_OUTPUT_EXCERPT_MAX_LINES + 1) <= HTML_OUTPUT_EXCERPT_MAX_LINES &&
+    allLinesWithinLength(source, HTML_OUTPUT_EXCERPT_MAX_LINE_LENGTH)
+  ) {
+    return source;
+  }
+
+  let end = source.length;
+  while (end > 0) {
+    const code = source.charCodeAt(end - 1);
+    if (code !== 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) break;
+    end -= 1;
+  }
+  if (end === 0) return "";
+
+  const rawLines: string[] = [];
+  let lineEnd = end;
+  let truncatedLine = false;
+
+  while (lineEnd > 0 && rawLines.length < HTML_OUTPUT_EXCERPT_MAX_LINES) {
+    const newlineIndex = source.lastIndexOf("\n", lineEnd - 1);
+    const lineStart = newlineIndex === -1 ? 0 : newlineIndex + 1;
+    let sliceEnd = lineEnd;
+    if (sliceEnd > lineStart && source.charCodeAt(sliceEnd - 1) === 0x0d) {
+      sliceEnd -= 1;
+    }
+    if (sliceEnd - lineStart > HTML_OUTPUT_EXCERPT_MAX_LINE_LENGTH) {
+      rawLines.push(`${source.slice(lineStart, lineStart + HTML_OUTPUT_EXCERPT_MAX_LINE_LENGTH)}…`);
+      truncatedLine = true;
+    } else {
+      rawLines.push(source.slice(lineStart, sliceEnd));
+    }
+    lineEnd = newlineIndex;
+  }
+
+  const hadEarlierLines = lineEnd >= 0;
+  rawLines.reverse();
+  let excerpt = rawLines.join("\n");
+  if (excerpt.length > HTML_OUTPUT_EXCERPT_MAX_CHARS) {
+    excerpt = `…${excerpt.slice(excerpt.length - HTML_OUTPUT_EXCERPT_MAX_CHARS)}`;
+  } else if (hadEarlierLines) {
+    excerpt = `…\n${excerpt}`;
+  } else if (truncatedLine && !excerpt.includes("…")) {
+    excerpt = `${excerpt}…`;
+  }
+  return excerpt;
+}
+
+function countLinesUpTo(source: string, limit: number): number {
+  let count = 1;
+  let index = 0;
+  while (count < limit) {
+    const next = source.indexOf("\n", index);
+    if (next === -1) break;
+    count += 1;
+    index = next + 1;
+  }
+  return count;
+}
+
+function allLinesWithinLength(source: string, maxLength: number): boolean {
+  let lineStart = 0;
+  while (lineStart <= source.length) {
+    const next = source.indexOf("\n", lineStart);
+    const lineEnd = next === -1 ? source.length : next;
+    const effectiveEnd =
+      lineEnd > lineStart && source.charCodeAt(lineEnd - 1) === 0x0d ? lineEnd - 1 : lineEnd;
+    if (effectiveEnd - lineStart > maxLength) return false;
+    if (next === -1) break;
+    lineStart = next + 1;
+  }
+  return true;
+}
+
 function renderFileGroups(groups: RiskCategorySummary[]): string {
-  if (groups.length === 0) return `<p class="empty">No changed file groups detected.</p>`;
-  return `<div class="records">${groups
+  const safeGroups = Array.isArray(groups)
+    ? groups.filter(
+        (group): group is RiskCategorySummary => typeof group === "object" && group !== null
+      )
+    : [];
+  if (safeGroups.length === 0) return `<p class="empty">No changed file groups detected.</p>`;
+  return `<div class="records">${safeGroups
     .map((group) => {
-      const visibleFiles = group.files.slice(0, HTML_GROUP_FILE_SAMPLE_LIMIT);
+      const groupFiles = Array.isArray(group.files) ? group.files : [];
+      const visibleFiles = groupFiles.slice(0, HTML_GROUP_FILE_SAMPLE_LIMIT);
       const overflow =
-        group.files.length > visibleFiles.length
-          ? `<div class="reason">and ${escapeHtml(String(group.files.length - visibleFiles.length))} more</div>`
+        groupFiles.length > visibleFiles.length
+          ? `<div class="reason">and ${escapeHtml(String(groupFiles.length - visibleFiles.length))} more</div>`
           : "";
       return `<div class="record"><div class="record-key"><span class="record-cat">${escapeHtml(group.category)}</span></div><div class="record-body"><div class="tags">${visibleFiles.map((file) => `<code>${escapeHtml(file)}</code>`).join("")}</div>${overflow}</div></div>`;
     })
@@ -1223,11 +1360,17 @@ function renderFileGroups(groups: RiskCategorySummary[]): string {
 }
 
 function renderFileList(files: string[]): string {
-  if (files.length === 0) return `<p class="empty">No changed files detected.</p>`;
-  if (files.length > HTML_CHANGED_FILE_DETAILS_LIMIT) {
-    return `<details><summary>${escapeHtml(String(files.length))} changed files</summary><ul class="files">${files.map((file) => `<li><code>${escapeHtml(file)}</code></li>`).join("")}</ul></details>`;
+  const safeFiles = Array.isArray(files) ? files : [];
+  if (safeFiles.length === 0) return `<p class="empty">No changed files detected.</p>`;
+  const visibleFiles = safeFiles.slice(0, HTML_CHANGED_FILE_RENDER_LIMIT);
+  const hiddenCount = safeFiles.length - visibleFiles.length;
+  const list = `<ul class="files">${visibleFiles.map((file) => `<li><code>${escapeHtml(file)}</code></li>`).join("")}</ul>`;
+  const overflow =
+    hiddenCount > 0 ? `<p class="empty">and ${escapeHtml(String(hiddenCount))} more</p>` : "";
+  if (safeFiles.length > HTML_CHANGED_FILE_DETAILS_LIMIT) {
+    return `<details><summary>${escapeHtml(String(safeFiles.length))} changed files</summary>${list}${overflow}</details>`;
   }
-  return `<ul class="files">${files.map((file) => `<li><code>${escapeHtml(file)}</code></li>`).join("")}</ul>`;
+  return `${list}${overflow}`;
 }
 
 function renderVerification(
@@ -1235,24 +1378,32 @@ function renderVerification(
   summary: VerificationFailureCounts | undefined,
   unresolvedFailedRunIndexes: Set<number>
 ): string {
-  if (evidence.length === 0) return `<p class="empty">No verification evidence recorded.</p>`;
-  return `<div class="ledger">${evidence
+  const safeEvidence = Array.isArray(evidence)
+    ? evidence.filter((item): item is VerificationRun => typeof item === "object" && item !== null)
+    : [];
+  if (safeEvidence.length === 0) return `<p class="empty">No verification evidence recorded.</p>`;
+  return `<div class="ledger">${safeEvidence
     .map((item, index) => {
       const runNumber = index + 1;
+      const status = typeof item.status === "string" ? item.status : "unknown";
+      const excerpt =
+        typeof item.outputExcerpt === "string" && item.outputExcerpt.length > 0
+          ? truncateOutputExcerptForHtml(item.outputExcerpt)
+          : "";
       const display = verificationRunDisplay(item, index, summary, unresolvedFailedRunIndexes);
       return `<div class="entry entry--${escapeHtml(display.entryClass)}" id="verification-run-${escapeHtml(String(runNumber))}">
         <div class="stamp stamp--${escapeHtml(display.stampClass)}">${escapeHtml(display.stamp)}</div>
         <div class="entry-body">
           ${renderLedgerCommand(item.command)}
-          <div class="entry-meta">exit ${escapeHtml(String(item.exitCode ?? "unknown"))} &middot; ${escapeHtml(String(item.durationMs))}ms</div>
-          ${item.status === "failed" && item.outputExcerpt ? `<pre class="excerpt excerpt--failed" aria-label="Output excerpt">${escapeHtml(item.outputExcerpt)}</pre>` : ""}
+          <div class="entry-meta">exit ${escapeHtml(String(item.exitCode ?? "unknown"))} &middot; ${escapeHtml(String(item.durationMs ?? "unknown"))}ms</div>
+          ${status === "failed" && excerpt ? `<pre class="excerpt excerpt--failed" aria-label="Output excerpt">${escapeHtml(excerpt)}</pre>` : ""}
           <details>
             <summary>Evidence files</summary>
             <div class="paths">
               <div>stdout: ${escapeHtml(item.stdoutPath)}</div>
               <div>stderr: ${escapeHtml(item.stderrPath)}</div>
             </div>
-            ${item.status === "passed" && item.outputExcerpt ? `<pre class="excerpt">${escapeHtml(item.outputExcerpt)}</pre>` : ""}
+            ${status === "passed" && excerpt ? `<pre class="excerpt">${escapeHtml(excerpt)}</pre>` : ""}
           </details>
         </div>
       </div>`;
@@ -1266,6 +1417,7 @@ function verificationRunDisplay(
   summary: VerificationFailureCounts | undefined,
   unresolvedFailedRunIndexes: Set<number>
 ): { entryClass: string; stampClass: string; stamp: string } {
+  const status = typeof item.status === "string" ? item.status : "unknown";
   if (isHistoricalFailedRun(item, index, summary, unresolvedFailedRunIndexes)) {
     return {
       entryClass: "historical-failed",
@@ -1275,9 +1427,9 @@ function verificationRunDisplay(
   }
 
   return {
-    entryClass: item.status,
-    stampClass: item.status,
-    stamp: stampText(item.status)
+    entryClass: status,
+    stampClass: status,
+    stamp: stampText(status)
   };
 }
 
@@ -1293,10 +1445,13 @@ function isHistoricalFailedRun(
 }
 
 function getUnresolvedFailedRunIndexes(runs: VerificationRun[]): Set<number> {
-  const unresolvedRuns = new Set(getUnresolvedFailedRuns(runs));
+  const validRuns = runs.filter(
+    (run) => typeof run === "object" && run !== null && typeof run.command === "string"
+  );
+  const unresolvedRuns = new Set(getUnresolvedFailedRuns(validRuns));
   const indexes = new Set<number>();
   runs.forEach((run, index) => {
-    if (run.status === "failed" && unresolvedRuns.has(run)) indexes.add(index);
+    if (run && run.status === "failed" && unresolvedRuns.has(run)) indexes.add(index);
   });
   return indexes;
 }
@@ -1309,16 +1464,16 @@ function firstRunIndex(indexes: Set<number>): number {
   return first;
 }
 
-function classifyReadiness(value: string): { tone: "ok" | "attention" | "blocked" | "neutral" } {
-  const normalized = value.toLowerCase();
+function classifyReadiness(value: unknown): { tone: "ok" | "attention" | "blocked" | "neutral" } {
+  const normalized = typeof value === "string" ? value.toLowerCase() : "";
   if (normalized.startsWith("ready")) return { tone: "ok" };
   if (normalized.includes("not ready") || normalized.includes("block")) return { tone: "blocked" };
   if (normalized.includes("needs") || normalized.includes("verif")) return { tone: "attention" };
   return { tone: "neutral" };
 }
 
-function riskTone(value: string): "high" | "medium" | "" {
-  const normalized = value.toLowerCase();
+function riskTone(value: unknown): "high" | "medium" | "" {
+  const normalized = typeof value === "string" ? value.toLowerCase() : "";
   if (normalized === "high") return "high";
   if (normalized === "medium") return "medium";
   return "";
@@ -1330,7 +1485,8 @@ function renderFlag(value: string): string {
   return `<span class="flag${toneClass}">${escapeHtml(value)}</span>`;
 }
 
-function nodeClass(type: string): string {
+function nodeClass(type: unknown): string {
+  if (typeof type !== "string") return "node--default";
   if (type.includes("passed")) return "node--ok";
   if (type.includes("failed")) return "node--fail";
   if (type.includes("snapshot")) return "node--snapshot";
@@ -1340,14 +1496,15 @@ function nodeClass(type: string): string {
   return "node--default";
 }
 
-function stampText(status: string): string {
+function stampText(status: unknown): string {
+  if (typeof status !== "string") return "UNKNOWN";
   if (status === "passed") return "PASS";
   if (status === "failed") return "FAIL";
   return status.toUpperCase();
 }
 
-function escapeHtml(value: string): string {
-  return value
+function escapeHtml(value: unknown): string {
+  return String(value ?? "")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")

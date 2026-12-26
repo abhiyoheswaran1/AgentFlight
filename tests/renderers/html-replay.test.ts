@@ -1,5 +1,9 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { renderHtmlReplay } from "../../src/renderers/html-replay.js";
+import { runReplayCommand } from "../../src/commands/replay.js";
+import { renderHtmlReplay, type HtmlReplayInput } from "../../src/renderers/html-replay.js";
+import { createTempRepo } from "../helpers/temp.js";
 
 describe("HTML replay", () => {
   it("renders a self-contained escaped replay artifact", () => {
@@ -1252,5 +1256,288 @@ describe("HTML replay", () => {
       'title="agentflight verify -- npm test &amp;&amp; echo &#39;&lt;unsafe&gt;&#39;"'
     );
     expect(html).not.toContain("<script>alert(1)</script>");
+  });
+
+  it("includes a strict Content-Security-Policy meta tag in head", () => {
+    const html = renderHtmlReplay({
+      task: "CSP check",
+      sessionId: "af-csp",
+      startedAt: "2026-06-25T12:00:00.000Z",
+      timeline: [],
+      changedFiles: [],
+      riskBadges: ["low"],
+      verificationEvidence: [],
+      reviewReadiness: "Ready for review",
+      recommendation: "Review replay."
+    });
+
+    const head = html.slice(0, html.indexOf("</head>"));
+    expect(head).toContain(
+      `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none';">`
+    );
+  });
+
+  it("caps oversized excerpts, changed files, timeline events, and full commands at render time", () => {
+    const hugeMultilineExcerpt = Array.from(
+      { length: 2_000 },
+      (_, index) => `line-${index}: ${"x".repeat(120)}`
+    ).join("\n");
+    const hugeSingleLineExcerpt = `START-${"y".repeat(250_000)}-END`;
+    const manyFiles = Array.from({ length: 1_200 }, (_, index) => `src/file-${index}.ts`);
+    const manyEvents = Array.from({ length: 260 }, (_, index) => ({
+      type: "snapshot_created" as const,
+      title: `Event ${index}`,
+      timestamp: `2026-06-25T12:${String(index % 60).padStart(2, "0")}:00.000Z`
+    }));
+    const hugeCommand = `node -e "${"console.log('noise'); ".repeat(400)}process.exit(1)"`;
+
+    const html = renderHtmlReplay({
+      task: "Large replay caps",
+      sessionId: "af-large-caps",
+      startedAt: "2026-06-25T12:00:00.000Z",
+      timeline: manyEvents,
+      changedFiles: manyFiles,
+      riskBadges: ["high"],
+      verificationEvidence: [
+        {
+          command: hugeCommand,
+          startedAt: "2026-06-25T12:01:00.000Z",
+          finishedAt: "2026-06-25T12:01:05.000Z",
+          durationMs: 5000,
+          exitCode: 1,
+          status: "failed",
+          stdoutPath: ".agentflight/evidence/af-large-caps/v1.stdout.txt",
+          stderrPath: ".agentflight/evidence/af-large-caps/v1.stderr.txt",
+          outputExcerpt: hugeMultilineExcerpt
+        },
+        {
+          command: "npm test",
+          startedAt: "2026-06-25T12:02:00.000Z",
+          finishedAt: "2026-06-25T12:02:05.000Z",
+          durationMs: 5000,
+          exitCode: 0,
+          status: "passed",
+          stdoutPath: ".agentflight/evidence/af-large-caps/v2.stdout.txt",
+          stderrPath: ".agentflight/evidence/af-large-caps/v2.stderr.txt",
+          outputExcerpt: hugeSingleLineExcerpt
+        }
+      ],
+      reviewReadiness: "Blocked by failed verification",
+      review: {
+        focus: [],
+        proofGaps: [
+          {
+            id: "huge-proof",
+            severity: "blocking",
+            message: "Run the proof command.",
+            suggestedCommand: hugeCommand,
+            relatedFiles: []
+          }
+        ],
+        readiness: {
+          state: "blocked_by_failed_verification",
+          label: "Blocked by failed verification",
+          reason: "Huge command failed.",
+          nextAction: "Fix it.",
+          suggestedCommand: hugeCommand,
+          proofGaps: []
+        }
+      },
+      recommendation: "Review replay."
+    });
+
+    // Multi-hundred-KB excerpts are truncated and bounded
+    expect(html.length).toBeLessThan(150_000);
+    const excerpts = [...html.matchAll(/<pre class="excerpt[^"]*"[^>]*>([\s\S]*?)<\/pre>/g)].map(
+      (match) => match[1]!
+    );
+    expect(excerpts).toHaveLength(2);
+    expect(excerpts[0]!.length).toBeLessThanOrEqual(4_100);
+    expect(excerpts[1]!.length).toBeLessThanOrEqual(4_100);
+    expect(html).toContain("line-1999:");
+    expect(html).not.toContain("line-0:");
+    expect(html).toContain("START-");
+    expect(html).not.toContain("-END");
+
+    // 1,200 changed files capped at 200 DOM items with overflow summary
+    const changedFilesSection = html.slice(
+      html.indexOf('id="changed-files"'),
+      html.indexOf('id="verification-evidence"')
+    );
+    expect(changedFilesSection).toContain("1200 files");
+    expect(changedFilesSection).toContain("1200 changed files");
+    expect(changedFilesSection.match(/<li><code>/g)).toHaveLength(200);
+    expect(changedFilesSection).toContain("src/file-0.ts");
+    expect(changedFilesSection).toContain("src/file-199.ts");
+    expect(changedFilesSection).not.toContain("src/file-200.ts");
+    expect(changedFilesSection).toContain("and 1000 more");
+
+    // 260 timeline events capped at latest 200 with omitted-events notice
+    const timelineSection = html.slice(
+      html.indexOf('id="timeline"'),
+      html.indexOf('id="changed-file-groups"')
+    );
+    expect(timelineSection).toContain("260 events");
+    expect(timelineSection).toContain(
+      "Showing latest 200 of 260 events (60 earlier events omitted)."
+    );
+    expect(timelineSection).not.toContain("Event 0");
+    expect(timelineSection).not.toContain("Event 59");
+    expect(timelineSection).toContain("Event 60");
+    expect(timelineSection).toContain("Event 259");
+
+    // Oversized command titles and <details> full commands are bounded with ellipsis
+    const unescape = (value: string): string =>
+      value
+        .replaceAll("&quot;", '"')
+        .replaceAll("&#39;", "'")
+        .replaceAll("&lt;", "<")
+        .replaceAll("&gt;", ">")
+        .replaceAll("&amp;", "&");
+    const ledgerTitleMatch = html.match(/<div class="entry-cmd" title="([^"]+)">/);
+    expect(ledgerTitleMatch).not.toBeNull();
+    expect(unescape(ledgerTitleMatch![1]!).length).toBeLessThanOrEqual(2_000);
+    expect(ledgerTitleMatch![1]!).toContain("…");
+    const fullCommandBlocks = [
+      ...html.matchAll(/<details><summary>Full command<\/summary><code>([^<]+)<\/code><\/details>/g)
+    ].map((match) => unescape(match[1]!));
+    expect(fullCommandBlocks.length).toBeGreaterThanOrEqual(2);
+    for (const block of fullCommandBlocks) {
+      expect(block.length).toBeLessThanOrEqual(2_000);
+      expect(block.endsWith("…")).toBe(true);
+    }
+    expect(html).not.toContain("process.exit(1)");
+  });
+
+  it("handles missing and malformed timeline, verificationEvidence, and proofGaps safely", () => {
+    const malformedInput = {
+      task: undefined,
+      sessionId: "af-malformed-render",
+      startedAt: null,
+      timeline: [null, { title: "Missing type" }, { type: "verification_failed" }],
+      changedFiles: null,
+      riskBadges: [null, "high"],
+      verificationEvidence: [
+        null,
+        { status: undefined, command: undefined, exitCode: undefined, durationMs: undefined },
+        { status: "failed", command: "npm test", outputExcerpt: 12345 }
+      ],
+      reviewReadiness: null,
+      review: {
+        focus: [],
+        proofGaps: [{ id: "g1", severity: null, message: undefined, relatedFiles: [] }],
+        readiness: {
+          state: "unknown",
+          label: "Unknown",
+          reason: "Malformed",
+          nextAction: "Inspect",
+          proofGaps: []
+        }
+      },
+      recommendation: undefined
+    } as unknown as HtmlReplayInput;
+
+    const html = renderHtmlReplay(malformedInput);
+
+    expect(html).toContain("<!doctype html>");
+    expect(html).toContain("af-malformed-render");
+    expect(html).toContain("UNKNOWN");
+    expect(html).toContain("Missing type");
+    expect(html).toContain("verification_failed");
+    expect(html).toContain("No changed files detected.");
+    expect(html).toContain("sev-unknown");
+  });
+});
+
+describe("runReplayCommand session validation", () => {
+  it("throws a clear error for corrupt JSON in current/session.json", async () => {
+    const repoRoot = await createTempRepo();
+    const currentDir = join(repoRoot, ".agentflight", "current");
+    await mkdir(currentDir, { recursive: true });
+    await writeFile(join(currentDir, "session.json"), "{ not valid json", "utf8");
+
+    await expect(runReplayCommand({ repoRoot, changedFiles: [] })).rejects.toThrow(
+      "Invalid or corrupted AgentFlight session file at .agentflight/current/session.json."
+    );
+  });
+
+  it("throws a clear error for null session in current/session.json", async () => {
+    const repoRoot = await createTempRepo();
+    const currentDir = join(repoRoot, ".agentflight", "current");
+    await mkdir(currentDir, { recursive: true });
+    await writeFile(join(currentDir, "session.json"), "null", "utf8");
+
+    await expect(runReplayCommand({ repoRoot, changedFiles: [] })).rejects.toThrow(
+      "Invalid AgentFlight session file: expected a JSON object with a valid session id."
+    );
+  });
+
+  it("normalizes partially malformed current/session.json and writes replay HTML", async () => {
+    const repoRoot = await createTempRepo();
+    const currentDir = join(repoRoot, ".agentflight", "current");
+    await mkdir(currentDir, { recursive: true });
+    await writeFile(
+      join(currentDir, "session.json"),
+      JSON.stringify({
+        id: "af-20260625-120000-malformed",
+        verificationCommands: "not-an-array",
+        verificationRuns: "not-an-array",
+        events: "not-an-array"
+      }),
+      "utf8"
+    );
+
+    const result = await runReplayCommand({
+      repoRoot,
+      changedFiles: ["src/index.ts"],
+      now: new Date("2026-06-25T12:05:00.000Z")
+    });
+    const html = await readFile(result.replayPath, "utf8");
+
+    expect(html).toContain("Untitled session");
+    expect(html).toContain("af-20260625-120000-malformed");
+    expect(html).toContain("Content-Security-Policy");
+    expect(html).toContain("src/index.ts");
+  });
+
+  it("filters malformed event and verificationRun entries without crashing", async () => {
+    const repoRoot = await createTempRepo();
+    const currentDir = join(repoRoot, ".agentflight", "current");
+    await mkdir(currentDir, { recursive: true });
+    await writeFile(
+      join(currentDir, "session.json"),
+      JSON.stringify({
+        id: "af-20260625-120100-mixed-items",
+        task: { title: "Mixed items" },
+        startedAt: "2026-06-25T12:00:00.000Z",
+        git: { branch: "main", commit: "abc123", dirty: true, changedFiles: [123, "src/a.ts"] },
+        verificationCommands: [42, "npm test"],
+        verificationRuns: [
+          null,
+          { command: "npm test" },
+          { status: "passed" },
+          { command: "npm test", status: "passed", durationMs: 120, exitCode: 0 }
+        ],
+        events: [
+          null,
+          { type: "session_started" },
+          { title: "Missing type" },
+          { type: "session_started", title: "Valid event", timestamp: "not-a-date" }
+        ]
+      }),
+      "utf8"
+    );
+
+    const result = await runReplayCommand({
+      repoRoot,
+      changedFiles: ["src/a.ts"],
+      now: new Date("2026-06-25T12:05:00.000Z")
+    });
+    const html = await readFile(result.replayPath, "utf8");
+
+    expect(html).toContain("Mixed items");
+    expect(html).toContain("Valid event");
+    expect(html).not.toContain("Missing type");
+    expect(html).toContain("1 passed / 0 failed");
   });
 });

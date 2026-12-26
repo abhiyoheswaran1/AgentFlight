@@ -86,7 +86,7 @@ export async function listChangedFiles(
   const normalizedBaseRef = normalizeGitBaseRef(baseRef);
   const diffResult = await run(
     "git",
-    ["diff", "--name-only", "-z", `${normalizedBaseRef}...HEAD`],
+    ["diff", "--name-only", "-z", `${normalizedBaseRef}...HEAD`, "--"],
     {
       cwd: repoRoot,
       timeoutMs: 10_000
@@ -101,20 +101,104 @@ export async function listChangedFiles(
   return filterBuiltInRuntimePaths(uniquePreserveOrder([...committedFiles, ...workingTreeFiles]));
 }
 
+const gitSimpleEscapeBytes: Record<string, number> = {
+  a: 0x07,
+  b: 0x08,
+  t: 0x09,
+  n: 0x0a,
+  v: 0x0b,
+  f: 0x0c,
+  r: 0x0d,
+  '"': 0x22,
+  "\\": 0x5c
+};
+
 export function parseGitStatusFiles(output: string): string[] {
   if (output.includes("\0")) {
     return parseGitStatusZFiles(output);
   }
   return output
     .split("\n")
-    .filter((line) => line.trim().length > 0)
+    .map((line) => line.replace(/\r$/, ""))
+    .filter((line) => line.trim().length > 0 && line.length >= 4)
     .map((line) => {
-      const pathPart = line.slice(3).trim();
-      const renameMatch = /.+ -> (.+)$/.exec(pathPart);
-      if (renameMatch?.[1]) return renameMatch[1];
-      return pathPart;
+      const status = line.slice(0, 2);
+      const pathPart = line.slice(3);
+      return parseGitPorcelainPath(pathPart, status.includes("R") || status.includes("C"));
     })
     .filter(Boolean);
+}
+
+function parseGitPorcelainPath(rawPath: string, isRenameOrCopy: boolean): string {
+  if (!isRenameOrCopy) {
+    return unquoteGitPath(rawPath);
+  }
+
+  if (rawPath.startsWith('"')) {
+    const endQuoteIndex = findClosingGitQuote(rawPath);
+    if (endQuoteIndex !== -1 && rawPath.startsWith(" -> ", endQuoteIndex + 1)) {
+      return unquoteGitPath(rawPath.slice(endQuoteIndex + 5));
+    }
+    return unquoteGitPath(rawPath);
+  }
+
+  const arrowIndex = rawPath.indexOf(" -> ");
+  if (arrowIndex !== -1) {
+    return unquoteGitPath(rawPath.slice(arrowIndex + 4));
+  }
+
+  return unquoteGitPath(rawPath);
+}
+
+function findClosingGitQuote(value: string): number {
+  for (let index = 1; index < value.length; index += 1) {
+    const char = value[index];
+    if (char === "\\") {
+      index += 1;
+      continue;
+    }
+    if (char === '"') {
+      return index;
+    }
+  }
+  return -1;
+}
+
+function unquoteGitPath(value: string): string {
+  if (value.length < 2 || !value.startsWith('"') || !value.endsWith('"')) {
+    return value;
+  }
+
+  const inner = value.slice(1, -1);
+  const bytes: number[] = [];
+
+  for (let index = 0; index < inner.length; index += 1) {
+    const char = inner[index]!;
+    if (char === "\\" && index + 1 < inner.length) {
+      const next = inner[index + 1]!;
+      const octal = inner.slice(index + 1, index + 4);
+      if (/^[0-7]{3}$/.test(octal)) {
+        bytes.push(Number.parseInt(octal, 8));
+        index += 3;
+        continue;
+      }
+
+      const escapedByte = gitSimpleEscapeBytes[next];
+      if (escapedByte !== undefined) {
+        bytes.push(escapedByte);
+        index += 1;
+        continue;
+      }
+
+      bytes.push(...Buffer.from(next, "utf8"));
+      index += 1;
+      continue;
+    }
+
+    bytes.push(...Buffer.from(char, "utf8"));
+  }
+
+  return Buffer.from(bytes).toString("utf8");
 }
 
 function parseGitStatusZFiles(output: string): string[] {

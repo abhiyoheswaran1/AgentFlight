@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createCli } from "../../src/cli.js";
@@ -526,6 +526,335 @@ describe("guard command", () => {
       now: new Date("2026-06-28T12:08:00.000Z")
     });
     expect(guard.exitCode).toBe(1);
+    const parsed = JSON.parse(guard.output);
+    expect(parsed.signals).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          severity: "blocking",
+          category: "passport-integrity"
+        })
+      ])
+    );
+    expect(parsed.nextAction).toContain("agentflight verify --");
+    expect(parsed.nextAction).not.toContain("agentflight finish");
+  });
+
+  it("blocks when proofSnapshot fingerprintHash is deleted, non-hex, or files is non-array", async () => {
+    const repoRoot = await createStartedRepo("Detect malformed proofSnapshot");
+    await runCommand("git", ["init", "-q"], { cwd: repoRoot });
+    await writeFile(join(repoRoot, "README.md"), "# honest\n");
+    await runVerifyCommand({
+      repoRoot,
+      commandArgs: ["node", "-e", "process.exit(0)"],
+      now: clock("2026-06-28T12:06:00.000Z")
+    });
+
+    await writeFile(join(repoRoot, "README.md"), "# mutated-after-verify\n");
+    const sessionPath = join(repoRoot, ".agentflight", "current", "session.json");
+    const baseSession = JSON.parse(await readFile(sessionPath, "utf8"));
+    const { createHash } = await import("node:crypto");
+    const forgedSha = createHash("sha256").update("# mutated-after-verify\n").digest("hex");
+
+    // Case 1: deleted fingerprintHash
+    const deletedHashSession = structuredClone(baseSession);
+    deletedHashSession.verificationRuns[0].proofSnapshot.files[0].sha256 = forgedSha;
+    deletedHashSession.verificationRuns[0].proofSnapshot.files[0].size = Buffer.byteLength(
+      "# mutated-after-verify\n"
+    );
+    delete deletedHashSession.verificationRuns[0].proofSnapshot.fingerprintHash;
+    await writeFile(sessionPath, `${JSON.stringify(deletedHashSession, null, 2)}\n`);
+
+    const deletedHashGuard = await runGuardCommand({
+      repoRoot,
+      once: true,
+      format: "json",
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-28T12:08:00.000Z")
+    });
+    expect(deletedHashGuard.exitCode).toBe(1);
+    expect(JSON.parse(deletedHashGuard.output).signals).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: "proof-snapshot-integrity-1",
+          severity: "blocking",
+          category: "passport-integrity"
+        })
+      ])
+    );
+    expect(JSON.parse(deletedHashGuard.output).nextAction).toContain("agentflight verify --");
+
+    // Case 2: non-hex fingerprintHash
+    const forgedHashSession = structuredClone(baseSession);
+    forgedHashSession.verificationRuns[0].proofSnapshot.files[0].sha256 = forgedSha;
+    forgedHashSession.verificationRuns[0].proofSnapshot.fingerprintHash = "forged";
+    await writeFile(sessionPath, `${JSON.stringify(forgedHashSession, null, 2)}\n`);
+
+    const forgedHashGuard = await runGuardCommand({
+      repoRoot,
+      once: true,
+      format: "json",
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-28T12:08:10.000Z")
+    });
+    expect(forgedHashGuard.exitCode).toBe(1);
+    expect(JSON.parse(forgedHashGuard.output).signals).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: "proof-snapshot-integrity-1",
+          severity: "blocking",
+          category: "passport-integrity"
+        })
+      ])
+    );
+
+    // Case 3: non-array proofSnapshot.files
+    const nonArrayFilesSession = structuredClone(baseSession);
+    nonArrayFilesSession.verificationRuns[0].proofSnapshot.files = "not-an-array";
+    await writeFile(sessionPath, `${JSON.stringify(nonArrayFilesSession, null, 2)}\n`);
+
+    const nonArrayGuard = await runGuardCommand({
+      repoRoot,
+      once: true,
+      format: "json",
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-28T12:08:20.000Z")
+    });
+    expect(nonArrayGuard.exitCode).toBe(1);
+    expect(JSON.parse(nonArrayGuard.output).signals).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: "proof-snapshot-integrity-1",
+          severity: "blocking",
+          category: "passport-integrity"
+        })
+      ])
+    );
+  });
+
+  it("blocks when Review Passport Markdown is deleted or both passport files are deleted after finish", async () => {
+    const repoRoot = await createStartedRepo("Detect deleted passports");
+    await runCommand("git", ["init", "-q"], { cwd: repoRoot });
+    await writeFile(join(repoRoot, "README.md"), "# docs\n");
+    const finished = await runFinishCommand({
+      repoRoot,
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-28T12:07:00.000Z")
+    });
+    expect(finished.exitCode).toBe(0);
+
+    // Delete only Markdown passport
+    await rm(finished.passportMarkdownPath);
+    const missingMdGuard = await runGuardCommand({
+      repoRoot,
+      once: true,
+      format: "json",
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-28T12:08:00.000Z")
+    });
+    expect(missingMdGuard.exitCode).toBe(1);
+    expect(JSON.parse(missingMdGuard.output).signals).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          severity: "blocking",
+          category: "passport-integrity"
+        })
+      ])
+    );
+
+    // Delete JSON passport as well
+    await rm(finished.passportPath);
+    const missingBothGuard = await runGuardCommand({
+      repoRoot,
+      once: true,
+      format: "json",
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-28T12:08:10.000Z")
+    });
+    expect(missingBothGuard.exitCode).toBe(1);
+    expect(JSON.parse(missingBothGuard.output).signals).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          severity: "blocking",
+          category: "passport-integrity"
+        })
+      ])
+    );
+  });
+
+  it("blocks when unresolvedFailed is mutated or another docs file changes after finish", async () => {
+    const repoRoot = await createStartedRepo("Detect passport count and diff tampering");
+    await runCommand("git", ["init", "-q"], { cwd: repoRoot });
+    await writeFile(join(repoRoot, "README.md"), "# docs\n");
+    const finished = await runFinishCommand({
+      repoRoot,
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-28T12:07:00.000Z")
+    });
+    expect(finished.exitCode).toBe(0);
+
+    // Mutate unresolvedFailed in passport JSON (not covered by integrity hash or markdown)
+    const originalPassport = JSON.parse(await readFile(finished.passportPath, "utf8"));
+    const mutatedPassport = structuredClone(originalPassport);
+    mutatedPassport.verification.unresolvedFailed = 1;
+    await writeFile(finished.passportPath, `${JSON.stringify(mutatedPassport, null, 2)}\n`);
+
+    const countTamperedGuard = await runGuardCommand({
+      repoRoot,
+      once: true,
+      format: "json",
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-28T12:08:00.000Z")
+    });
+    expect(countTamperedGuard.exitCode).toBe(1);
+    expect(JSON.parse(countTamperedGuard.output).signals).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          severity: "blocking",
+          category: "passport-integrity"
+        })
+      ])
+    );
+
+    // Restore passport JSON, then add a second docs-only file
+    await writeFile(finished.passportPath, `${JSON.stringify(originalPassport, null, 2)}\n`);
+    await mkdir(join(repoRoot, "docs"), { recursive: true });
+    await writeFile(join(repoRoot, "docs", "guide.md"), "# extra docs\n");
+    const staleDiffGuard = await runGuardCommand({
+      repoRoot,
+      once: true,
+      format: "json",
+      changedFiles: ["README.md", "docs/guide.md"],
+      now: new Date("2026-06-28T12:08:10.000Z")
+    });
+    expect(staleDiffGuard.exitCode).toBe(1);
+    expect(JSON.parse(staleDiffGuard.output).signals).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          severity: "blocking",
+          category: "passport-integrity"
+        })
+      ])
+    );
+  });
+
+  it("emits blocking Baseframe proofGap signal on docs-only diff when all gates pass but ProjScan blocks", async () => {
+    const repoRoot = await createTempRepo();
+    await runInitCommand({
+      repoRoot,
+      now: new Date("2026-06-28T12:00:00.000Z"),
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+    const taskFixture = JSON.parse(
+      await readFile("tests/fixtures/baseframe/agentloopkit-task.json", "utf8")
+    );
+    taskFixture.scope.allowedPaths = ["docs/**"];
+    taskFixture.acceptanceCriteria = [];
+    taskFixture.verificationGates = [
+      {
+        id: "typecheck",
+        command: "npm run typecheck",
+        reason: "TypeScript must compile.",
+        required: true,
+        status: "pending"
+      }
+    ];
+    taskFixture.sourceAssessment.verdict = "block";
+    const assessmentFixture = JSON.parse(
+      await readFile("tests/fixtures/baseframe/projscan-assessment.json", "utf8")
+    );
+    assessmentFixture.verdict = "block";
+    assessmentFixture.summary = "Blocked by policy.";
+    const evidenceDir = join(repoRoot, ".baseframe", "evidence", taskId);
+    await mkdir(evidenceDir, { recursive: true });
+    await writeFile(
+      join(evidenceDir, "agentloopkit-task.json"),
+      `${JSON.stringify(taskFixture, null, 2)}\n`
+    );
+    await writeFile(
+      join(evidenceDir, "projscan-assessment.json"),
+      `${JSON.stringify(assessmentFixture, null, 2)}\n`
+    );
+    await mkdir(join(repoRoot, "docs"), { recursive: true });
+    await writeFile(join(repoRoot, "docs", "password-reset.md"), "docs update\n");
+    await initializeGitRepo(repoRoot);
+    await runStartCommand({
+      repoRoot,
+      fromTask: `.baseframe/evidence/${taskId}/agentloopkit-task.json`,
+      now: new Date("2026-06-28T12:05:00.000Z"),
+      packageManager: "npm",
+      tools: {
+        projscan: { available: true, version: "4.5.0", warnings: [] },
+        agentloopkit: { available: true, version: "0.44.0", warnings: [] }
+      }
+    });
+    await runVerifyCommand({
+      repoRoot,
+      commandArgs: ["npm", "run", "typecheck"],
+      now: clock("2026-06-28T12:06:00.000Z"),
+      commandRunner: async () => ({ stdout: "ok\n", stderr: "", exitCode: 0 })
+    });
+
+    const guard = await runGuardCommand({
+      repoRoot,
+      once: true,
+      format: "json",
+      changedFiles: ["docs/password-reset.md"],
+      now: new Date("2026-06-28T12:07:00.000Z")
+    });
+    const parsed = JSON.parse(guard.output);
+    expect(guard.exitCode).toBe(1);
+    expect(parsed.baseframe.scopeDriftCount).toBe(0);
+    expect(parsed.baseframe.gateCounts.passed).toBe(1);
+    expect(parsed.signals.some((signal: { id: string }) => signal.id === "ready-for-review")).toBe(
+      false
+    );
+    expect(parsed.signals).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          source: "baseframe",
+          category: "proof-gap",
+          severity: "blocking",
+          message: expect.stringContaining("ProjScan blocked this task:")
+        })
+      ])
+    );
+  });
+
+  it("exits 0 with warning signal for needs_changes review receipt on docs-only diff", async () => {
+    const repoRoot = await createStartedRepo("Docs polish");
+    const session = await readCurrentSession(repoRoot);
+    await appendReviewReceipt(repoRoot, session, {
+      decision: "needs_changes",
+      recordedAt: new Date("2026-06-28T12:15:00.000Z"),
+      summary: "Reviewer requested minor copy edits.",
+      snapshot: {
+        branch: "main",
+        gitCommit: "abc123",
+        changedFiles: ["README.md"],
+        readinessState: "ready_for_review",
+        verificationPassed: 0,
+        verificationFailed: 0
+      }
+    });
+
+    const guard = await runGuardCommand({
+      repoRoot,
+      once: true,
+      format: "json",
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-28T12:20:00.000Z")
+    });
+    const parsed = JSON.parse(guard.output);
+    expect(guard.exitCode).toBe(0);
+    expect(parsed.signals).toContainEqual(
+      expect.objectContaining({
+        category: "review-receipt",
+        severity: "warning"
+      })
+    );
   });
 
   it("does not flag Baseframe evidence artifacts under .baseframe/evidence/<task-id>/ as scope drift", async () => {

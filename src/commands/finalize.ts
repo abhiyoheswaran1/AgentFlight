@@ -3,8 +3,12 @@ import {
   formatAgentLoopKitReconciliationCommand,
   updateBaseframeWorkflowManifest
 } from "../core/baseframe.js";
+import { filterChangedFiles } from "../core/changed-files.js";
+import { loadConfig } from "../core/config.js";
+import { listChangedFiles } from "../core/git.js";
 import { formatRepoRelativePath } from "../core/paths.js";
 import { appendSessionEvent } from "../core/session.js";
+import type { AgentFlightSession } from "../types/index.js";
 import { refreshBaseframeResultIfPresent } from "./baseframe-result.js";
 import { runReplayCommand } from "./replay.js";
 import { runReportCommand } from "./report.js";
@@ -49,6 +53,18 @@ export async function runFinalizeCommand(
 
   const now = options.now ?? new Date();
   const effectiveBaseRef = options.baseRef ?? initialSession.baseRef;
+  const config = await loadConfig(options.repoRoot);
+  const rawChangedFiles =
+    options.changedFiles ??
+    (options.existingArtifacts
+      ? await readChangedFilesWithFallback(options.repoRoot, initialSession, effectiveBaseRef)
+      : await listChangedFiles(
+          options.repoRoot,
+          effectiveBaseRef ? { baseRef: effectiveBaseRef } : undefined
+        ));
+  const changedFiles = filterChangedFiles(rawChangedFiles, {
+    ignore: config?.changedFileFilters?.ignore
+  });
   let reportPath: string;
   let replayPath: string;
   let sessionResumePath: string;
@@ -59,19 +75,19 @@ export async function runFinalizeCommand(
   } else {
     const report = await runReportCommand({
       repoRoot: options.repoRoot,
-      changedFiles: options.changedFiles,
+      changedFiles,
       baseRef: effectiveBaseRef,
       now
     });
     const replay = await runReplayCommand({
       repoRoot: options.repoRoot,
-      changedFiles: options.changedFiles,
+      changedFiles,
       baseRef: effectiveBaseRef,
       now
     });
     const resume = await runResumeCommand({
       repoRoot: options.repoRoot,
-      changedFiles: options.changedFiles,
+      changedFiles,
       baseRef: effectiveBaseRef,
       now
     });
@@ -84,7 +100,7 @@ export async function runFinalizeCommand(
   const result = await refreshBaseframeResultIfPresent({
     repoRoot: options.repoRoot,
     session,
-    changedFiles: options.changedFiles,
+    changedFiles,
     baseRef: effectiveBaseRef,
     now,
     artifacts: [
@@ -125,4 +141,16 @@ ${formatAgentLoopKitReconciliationCommand(context.taskId, relativeResultPath)}
 `,
     resultPath: `${options.repoRoot}/${relativeResultPath}`
   };
+}
+
+async function readChangedFilesWithFallback(
+  repoRoot: string,
+  session: AgentFlightSession,
+  baseRef: string | undefined
+): Promise<string[]> {
+  try {
+    return await listChangedFiles(repoRoot, baseRef ? { baseRef } : undefined);
+  } catch {
+    return session.git.changedFiles;
+  }
 }

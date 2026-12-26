@@ -2146,6 +2146,236 @@ describe("review intelligence", () => {
     expect(classifyVerificationProofKind("eslint .")).toBe("lint");
     expect(classifyVerificationProofKind("npm ci")).toBe("install");
     expect(classifyVerificationProofKind("node scripts/custom-check.js")).toBe("unknown");
+
+    expect(classifyVerificationProofKind("eslint tests/auth.test.ts")).toBe("lint");
+    expect(classifyVerificationProofKind("eslint src/build.ts")).toBe("lint");
+    expect(classifyVerificationProofKind("tsc -p tsconfig.test.json")).toBe("typecheck");
+    expect(classifyVerificationProofKind("npm --prefix packages/test-utils run lint")).toBe("lint");
+    expect(classifyVerificationProofKind("npm --prefix apps/web ci")).toBe("install");
+    expect(classifyVerificationProofKind("pnpm --filter web install")).toBe("install");
+    expect(classifyVerificationProofKind("pnpm -F web install")).toBe("install");
+    expect(classifyVerificationProofKind("npm -f ci")).toBe("install");
+    expect(classifyVerificationProofKind("npx --yes eslint tests/auth.test.ts")).toBe("lint");
+    expect(classifyVerificationProofKind("npx -p typescript tsc -p tsconfig.test.json")).toBe(
+      "typecheck"
+    );
+    expect(classifyVerificationProofKind("pnpm exec vitest run")).toBe("test");
+    expect(classifyVerificationProofKind("yarn workspace @app/test build")).toBe("build");
+  });
+
+  it("emits suggest-projscan-memory-filter and attaches stale proof gaps for ./-prefixed paths", () => {
+    const projscanChanged = ["./.projscan-memory/memory.json", "README.md"];
+    const projscanReview = buildReviewIntelligence({
+      changedFiles: projscanChanged,
+      risk: analyzeRisk(projscanChanged),
+      session: testSession({
+        verificationCommands: [],
+        verificationRuns: []
+      })
+    });
+
+    expect(projscanReview.proofGaps).toContainEqual(
+      expect.objectContaining({
+        id: "suggest-projscan-memory-filter",
+        severity: "info",
+        relatedFiles: [".projscan-memory/memory.json"]
+      })
+    );
+    expect(
+      projscanReview.focus.find((item) => item.file === "./.projscan-memory/memory.json")
+    ).toMatchObject({
+      proofStatus: "not_required",
+      relatedProofGapIds: ["suggest-projscan-memory-filter"]
+    });
+
+    const staleChanged = ["./src/core/review-intelligence.ts"];
+    const staleReview = buildReviewIntelligence({
+      changedFiles: staleChanged,
+      risk: analyzeRisk(staleChanged),
+      currentProofSnapshot: proofSnapshot({ "src/core/review-intelligence.ts": "new" }),
+      session: testSession({
+        verificationCommands: ["npm test"],
+        verificationRuns: [
+          verificationRun("npm test", "passed", {
+            proofSnapshot: proofSnapshot({ "src/core/review-intelligence.ts": "old" })
+          })
+        ]
+      })
+    });
+
+    expect(staleReview.proofFreshness).toMatchObject({
+      state: "stale",
+      staleFiles: ["src/core/review-intelligence.ts"]
+    });
+    expect(staleReview.proofGaps).toContainEqual(
+      expect.objectContaining({
+        id: "stale-verification-proof",
+        relatedFiles: ["src/core/review-intelligence.ts"]
+      })
+    );
+    expect(staleReview.focus[0]).toMatchObject({
+      file: "./src/core/review-intelligence.ts",
+      category: "source",
+      proofStatus: "stale",
+      relatedProofGapIds: ["stale-verification-proof"]
+    });
+  });
+
+  it("derives stale proofRequired status from enabled projectReviewContract rules for docs", () => {
+    const changedFiles = ["README.md"];
+    const review = buildReviewIntelligence({
+      changedFiles,
+      risk: analyzeRisk(changedFiles),
+      currentProofSnapshot: proofSnapshot({ "README.md": "new-docs" }),
+      projectReviewContract: {
+        enabled: true,
+        rules: [
+          {
+            id: "docs-proof-contract",
+            label: "Docs proof contract",
+            categories: ["docs"],
+            requiredProof: ["test"],
+            severity: "warning"
+          }
+        ]
+      },
+      session: testSession({
+        verificationCommands: ["npm test"],
+        verificationRuns: [
+          verificationRun("npm test", "passed", {
+            proofSnapshot: proofSnapshot({ "README.md": "old-docs" })
+          })
+        ]
+      })
+    });
+
+    expect(review.proofFreshness).toMatchObject({
+      state: "stale",
+      staleFiles: ["README.md"],
+      staleCategories: [
+        {
+          category: "docs",
+          files: ["README.md"],
+          proofRequired: true
+        }
+      ]
+    });
+    expect(review.proofGaps).toContainEqual(
+      expect.objectContaining({
+        id: "stale-verification-proof",
+        relatedFiles: ["README.md"]
+      })
+    );
+    expect(
+      review.trustDelta?.items.some(
+        (item) =>
+          item.kind === "manual_review" &&
+          item.message === "Manual-review files changed after proof was captured."
+      )
+    ).toBe(false);
+  });
+
+  it("does not emit stale-verification-proof for source files omitted by an enabled projectReviewContract", () => {
+    const changedFiles = ["src/core/review-intelligence.ts"];
+    const review = buildReviewIntelligence({
+      changedFiles,
+      risk: analyzeRisk(changedFiles),
+      currentProofSnapshot: proofSnapshot({ "src/core/review-intelligence.ts": "new-source" }),
+      projectReviewContract: {
+        enabled: true,
+        rules: [
+          {
+            id: "auth-only-contract",
+            label: "Auth only contract",
+            categories: ["auth"],
+            requiredProof: ["test"],
+            severity: "blocking"
+          }
+        ]
+      },
+      session: testSession({
+        verificationCommands: ["npm test"],
+        verificationRuns: [
+          verificationRun("npm test", "passed", {
+            proofSnapshot: proofSnapshot({ "src/core/review-intelligence.ts": "old-source" })
+          })
+        ]
+      })
+    });
+
+    expect(review.proofFreshness?.staleCategories).toEqual([
+      {
+        category: "source",
+        files: ["src/core/review-intelligence.ts"],
+        proofRequired: false
+      }
+    ]);
+    expect(review.proofGaps.map((gap) => gap.id)).not.toContain("stale-verification-proof");
+    expect(review.readiness.state).toBe("ready_for_review");
+  });
+
+  it("keeps generated helper files ranked below README.md during failed verification", () => {
+    const changedFiles = [".projscan-memory/memory.json", ".agentflight/.gitignore", "README.md"];
+    const review = buildReviewIntelligence({
+      changedFiles,
+      risk: analyzeRisk(changedFiles),
+      session: testSession({
+        verificationCommands: ["npm test"],
+        verificationRuns: [verificationRun("npm test", "failed")]
+      })
+    });
+
+    expect(review.focus.map((item) => item.file)).toEqual([
+      "README.md",
+      ".agentflight/.gitignore",
+      ".projscan-memory/memory.json"
+    ]);
+    expect(review.focus.map((item) => item.score)).toEqual([40, 5, 5]);
+  });
+
+  it("does not report stale proof on a clean worktree with an earlier passing snapshot", () => {
+    const review = buildReviewIntelligence({
+      changedFiles: [],
+      risk: analyzeRisk([]),
+      currentProofSnapshot: proofSnapshot({}),
+      session: testSession({
+        verificationCommands: ["npm test"],
+        verificationRuns: [
+          verificationRun("npm test", "passed", {
+            proofSnapshot: proofSnapshot({ "src/core/review-intelligence.ts": "old" })
+          })
+        ]
+      })
+    });
+
+    expect(review.readiness.state).toBe("clean_worktree");
+    expect(review.proofGaps).toEqual([]);
+    expect(review.proofFreshness).toMatchObject({
+      state: "current",
+      staleFiles: [],
+      staleCategories: []
+    });
+  });
+
+  it("clamps ProjScan hint riskScore boundaries and ignores non-finite values", () => {
+    const changedFiles = ["README.md"];
+    const baseScore = 10; // docs base score with no gaps or failed verification
+
+    const scoreFor = (riskScore: number): number | undefined =>
+      buildReviewIntelligence({
+        changedFiles,
+        risk: analyzeRisk(changedFiles),
+        session: testSession({
+          verificationCommands: [],
+          verificationRuns: []
+        }),
+        projscanHints: [{ file: "README.md", riskScore, reason: "boundary test" }]
+      }).focus[0]?.score;
+
+    expect(scoreFor(999)).toBe(baseScore + 60);
+    expect(scoreFor(-50)).toBe(baseScore);
+    expect(scoreFor(Infinity)).toBe(baseScore);
+    expect(scoreFor(-Infinity)).toBe(baseScore);
   });
 });
 

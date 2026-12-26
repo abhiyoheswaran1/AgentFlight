@@ -2,12 +2,14 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createTempRepo } from "../helpers/temp.js";
+import { runHistoryCommand } from "../../src/commands/history.js";
 import { initAgentFlight } from "../../src/core/config.js";
 import {
   addSessionEvent,
   addReviewReceipt,
   appendReviewReceipt,
   appendSessionEvent,
+  appendVerificationRun,
   buildSessionRecord,
   getLatestReviewReceipt,
   getReviewReceipts,
@@ -640,5 +642,192 @@ describe("session records", () => {
         path: expect.stringContaining("af-20260613-missing-started-at.json")
       })
     ]);
+  });
+
+  it("recovers and repairs corrupt or non-object session files while rejecting unsafe ids", async () => {
+    const repoRoot = await createTempRepo();
+    await initAgentFlight({ repoRoot, now: new Date("2026-06-13T12:00:00.000Z") });
+    const started = await startSession({
+      repoRoot,
+      task: "Recover corrupt session",
+      now: new Date("2026-06-13T12:34:56.000Z"),
+      git: { branch: "main", commit: "abc123", dirty: false, changedFiles: [] },
+      packageManager: "npm",
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+
+    for (const payload of ["{", "null", "[]", JSON.stringify({ id: started.session.id })]) {
+      await writeFile(started.sessionPath, payload, "utf8");
+      const updated = await appendSessionEvent(repoRoot, started.session, {
+        type: "snapshot_created",
+        timestamp: "2026-06-13T12:35:00.000Z",
+        title: `Recovered from ${payload}`
+      });
+      const persisted = JSON.parse(await readFile(started.sessionPath, "utf8")) as {
+        id: string;
+        events: Array<{ title: string }>;
+      };
+      expect(persisted.id).toBe(started.session.id);
+      expect(updated.events?.at(-1)?.title).toBe(`Recovered from ${payload}`);
+      expect(persisted.events.at(-1)?.title).toBe(`Recovered from ${payload}`);
+    }
+
+    await writeFile(started.sessionPath, JSON.stringify({ id: "../evil" }), "utf8");
+    await expect(
+      appendSessionEvent(repoRoot, started.session, {
+        type: "snapshot_created",
+        timestamp: "2026-06-13T12:36:00.000Z",
+        title: "Should reject unsafe id"
+      })
+    ).rejects.toThrow("Unsafe AgentFlight session id in local session metadata.");
+  });
+
+  it("skips malformed session shapes and unsafe ids in listSessionSummaries and history filtering", async () => {
+    const repoRoot = await createTempRepo();
+    await initAgentFlight({ repoRoot, now: new Date("2026-06-13T12:00:00.000Z") });
+    const valid = await startSession({
+      repoRoot,
+      task: "Auth valid session",
+      now: new Date("2026-06-13T12:00:00.000Z"),
+      git: { branch: "main", commit: "abc123", dirty: false, changedFiles: [] },
+      packageManager: "npm",
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+    const sessionsDir = join(repoRoot, ".agentflight", "sessions");
+    await writeFile(
+      join(sessionsDir, "missing-task-title.json"),
+      JSON.stringify({
+        id: "af-20260613-missing-title",
+        startedAt: "2026-06-13T12:00:00.000Z",
+        task: {},
+        git: {}
+      }),
+      "utf8"
+    );
+    await writeFile(
+      join(sessionsDir, "bad-events.json"),
+      JSON.stringify({
+        id: "af-20260613-bad-events",
+        startedAt: "2026-06-13T12:00:00.000Z",
+        task: { title: "Bad events" },
+        git: {},
+        events: "bad"
+      }),
+      "utf8"
+    );
+    await writeFile(
+      join(sessionsDir, "unsafe-id.json"),
+      JSON.stringify({
+        id: "../evil",
+        startedAt: "2026-06-13T12:00:00.000Z",
+        task: { title: "Unsafe id" },
+        git: {}
+      }),
+      "utf8"
+    );
+
+    const summaries = await listSessionSummaries(repoRoot);
+    expect(summaries.sessions.map((session) => session.id)).toEqual([valid.session.id]);
+    expect(summaries.skipped.map((item) => item.path)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("missing-task-title.json"),
+        expect.stringContaining("bad-events.json"),
+        expect.stringContaining("unsafe-id.json")
+      ])
+    );
+
+    const history = await runHistoryCommand({ repoRoot, task: "auth" });
+    expect(history.output).toContain(valid.session.id);
+  });
+
+  it("repairs corrupt current/session.json with unsafe or empty id on saveSession", async () => {
+    const repoRoot = await createTempRepo();
+    await initAgentFlight({ repoRoot, now: new Date("2026-06-13T12:00:00.000Z") });
+    const started = await startSession({
+      repoRoot,
+      task: "Repair current pointer",
+      now: new Date("2026-06-13T12:34:56.000Z"),
+      git: { branch: "main", commit: "abc123", dirty: false, changedFiles: [] },
+      packageManager: "npm",
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+
+    for (const corrupt of ['{"id":"../evil"}', '{"id":""}']) {
+      await writeFile(started.currentSessionPath, corrupt, "utf8");
+      await saveSession(repoRoot, started.session);
+      const current = JSON.parse(await readFile(started.currentSessionPath, "utf8")) as {
+        id: string;
+      };
+      expect(current.id).toBe(started.session.id);
+    }
+  });
+
+  it("rejects saving a session with an unsafe id", async () => {
+    const repoRoot = await createTempRepo();
+    await initAgentFlight({ repoRoot, now: new Date("2026-06-13T12:00:00.000Z") });
+    const session = {
+      ...buildSessionRecord({
+        repoRoot,
+        task: "Unsafe save",
+        now: new Date("2026-06-13T12:34:56.000Z"),
+        git: { branch: "main", commit: "abc123", dirty: false, changedFiles: [] },
+        packageManager: "npm"
+      }),
+      id: "../escape"
+    };
+
+    await expect(saveSession(repoRoot, session)).rejects.toThrow(
+      "Unsafe AgentFlight session id in local session metadata."
+    );
+  });
+
+  it("persists baseRef across appendSessionEvent and appendVerificationRun", async () => {
+    const repoRoot = await createTempRepo();
+    await initAgentFlight({ repoRoot, now: new Date("2026-06-13T12:00:00.000Z") });
+    const started = await startSession({
+      repoRoot,
+      task: "Persist baseRef",
+      baseRef: "origin/main",
+      now: new Date("2026-06-13T12:34:56.000Z"),
+      git: { branch: "feature/test", commit: "abc123", dirty: false, changedFiles: [] },
+      packageManager: "npm",
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+
+    const afterEvent = await appendSessionEvent(repoRoot, started.session, {
+      type: "snapshot_created",
+      timestamp: "2026-06-13T12:35:00.000Z",
+      title: "Snapshot"
+    });
+    expect(afterEvent.baseRef).toBe("origin/main");
+
+    const afterRun = await appendVerificationRun(repoRoot, afterEvent, {
+      command: "npm test",
+      startedAt: "2026-06-13T12:36:00.000Z",
+      finishedAt: "2026-06-13T12:36:01.000Z",
+      durationMs: 1000,
+      exitCode: 0,
+      status: "passed",
+      stdoutPath: ".agentflight/evidence/v1.stdout.txt",
+      stderrPath: ".agentflight/evidence/v1.stderr.txt"
+    });
+    expect(afterRun.baseRef).toBe("origin/main");
+
+    const persisted = JSON.parse(await readFile(started.sessionPath, "utf8")) as {
+      baseRef?: string;
+    };
+    expect(persisted.baseRef).toBe("origin/main");
   });
 });

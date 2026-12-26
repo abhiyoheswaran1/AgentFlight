@@ -49,6 +49,17 @@ export function compareProofSnapshotToCurrent(
   proof: ProofSnapshot,
   current: ProofSnapshot
 ): ProofSnapshotComparison {
+  if (!proof || typeof proof !== "object" || !Array.isArray(proof.files)) {
+    const staleFiles = Array.isArray(current?.files)
+      ? current.files.map((file) => file.path).sort((left, right) => left.localeCompare(right))
+      : [];
+    return {
+      current: false,
+      staleFiles,
+      reason: "Proof snapshot is malformed or missing recorded file fingerprints."
+    };
+  }
+
   const proofFiles = new Map(proof.files.map((file) => [file.path, file]));
   const currentFiles = new Map(current.files.map((file) => [file.path, file]));
   const allPaths = new Set([...proofFiles.keys(), ...currentFiles.keys()]);
@@ -101,7 +112,10 @@ function normalizeChangedFiles(files: string[]): string[] {
 }
 
 function normalizeFilePath(file: string): string {
-  return file.replaceAll("\\", "/").replace(/^\.\//, "").trim();
+  return file
+    .trim()
+    .replaceAll("\\", "/")
+    .replace(/^(?:\.\/)+/, "");
 }
 
 async function resolveRealRepoRoot(repoRoot: string): Promise<string> {
@@ -113,6 +127,10 @@ async function resolveRealRepoRoot(repoRoot: string): Promise<string> {
   }
 }
 
+function hasParentTraversalPrefix(rel: string): boolean {
+  return rel === ".." || rel.startsWith("../") || rel.startsWith("..\\");
+}
+
 function isUnsafeRelativePath(repoRoot: string, file: string): boolean {
   if (file.includes("\0")) return true;
   if (isAbsolute(file) || /^[A-Za-z]:\//.test(file)) return true;
@@ -120,12 +138,12 @@ function isUnsafeRelativePath(repoRoot: string, file: string): boolean {
   const repo = resolve(repoRoot);
   const absolutePath = resolve(repo, file);
   const rel = relative(repo, absolutePath);
-  return rel.startsWith("..") || isAbsolute(rel);
+  return hasParentTraversalPrefix(rel) || isAbsolute(rel);
 }
 
 function isInsideRealRepo(realRepo: string, targetPath: string): boolean {
   const rel = relative(realRepo, targetPath);
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+  return rel === "" || (!hasParentTraversalPrefix(rel) && !isAbsolute(rel));
 }
 
 async function fingerprintChangedFile(

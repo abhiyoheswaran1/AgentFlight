@@ -741,9 +741,53 @@ describe("history command", () => {
     const repoRoot = await createTempRepo();
     await initAgentFlight({ repoRoot, now: new Date("2026-06-13T09:00:00.000Z") });
 
-    await expect(runHistoryCommand({ repoRoot, state: "shipped" })).rejects.toThrow(
-      "History state filter must be one of: ready, blocked, needs_verification, unknown, current."
+    for (const state of ["shipped", "", "   "]) {
+      await expect(runHistoryCommand({ repoRoot, state })).rejects.toThrow(
+        "History state filter must be one of: ready, blocked, needs_verification, unknown, current."
+      );
+    }
+  });
+
+  it("skips schema-corrupted session files without crashing", async () => {
+    const repoRoot = await createTempRepo();
+    await initAgentFlight({ repoRoot, now: new Date("2026-06-13T09:00:00.000Z") });
+
+    await writeFile(
+      join(repoRoot, ".agentflight", "sessions", "missing-task-title.json"),
+      JSON.stringify({
+        id: "af-20260613-100000-missing-title",
+        startedAt: "2026-06-13T10:00:00.000Z",
+        task: {},
+        git: {}
+      }),
+      "utf8"
     );
+    await writeFile(
+      join(repoRoot, ".agentflight", "sessions", "missing-receipt-snapshot.json"),
+      JSON.stringify({
+        id: "af-20260613-100500-bad-receipt",
+        startedAt: "2026-06-13T10:05:00.000Z",
+        task: { title: "Auth callback fix" },
+        git: { branch: "main", commit: "abc", dirty: false, changedFiles: [] },
+        reviewReceipts: [
+          {
+            id: "receipt-1",
+            decision: "accepted",
+            recordedAt: "2026-06-13T10:06:00.000Z",
+            summary: "Looks good"
+          }
+        ]
+      }),
+      "utf8"
+    );
+
+    const history = await runHistoryCommand({ repoRoot, task: "auth" });
+
+    expect(history.output).toContain("No AgentFlight sessions matched the history filters.");
+    expect(history.output).toContain("Skipped malformed sessions:");
+    expect(history.output).toContain("- .agentflight/sessions/missing-receipt-snapshot.json");
+    expect(history.output).toContain("- .agentflight/sessions/missing-task-title.json");
+    expect(history.output).not.toContain(repoRoot);
   });
 
   it("summarizes malformed session files without crashing", async () => {

@@ -121,7 +121,11 @@ ${renderProofFreshnessSection(input.proofFreshness)}
 ${renderRepoCalibration(input.calibration)}
 
 ## Review Contract
-${renderReviewContract(input.reviewContract, Boolean(input.openFirstArtifact))}
+${renderReviewContract(
+  input.reviewContract,
+  Boolean(input.openFirstArtifact),
+  input.readiness?.suggestedCommand
+)}
 
 ## Proof Gaps
 ${renderProofGaps(input)}
@@ -130,7 +134,11 @@ ${renderProofGaps(input)}
 ${renderReadiness(input.readiness, input.openFirstArtifact)}
 
 ## Next Recommended Action
-${renderNextRecommendedAction(input.nextAction, input.openFirstArtifact)}
+${renderNextRecommendedAction(
+  input.nextAction,
+  input.openFirstArtifact,
+  input.readiness?.suggestedCommand
+)}
 
 ## Constraints
 ${renderConstraints(input.readiness)}
@@ -275,13 +283,17 @@ function renderReviewReceipt(receipt: ReviewReceiptEvaluation | undefined): stri
 
 function renderReviewContract(
   contract: ReviewContract | undefined,
-  suppressReviewPathNextAction = false
+  suppressReviewPathNextAction = false,
+  suggestedCommand?: string
 ): string {
   if (!contract || contract.claims.length === 0) return "No review contract claims recorded.";
   const reviewPath = md(
-    formatReviewContractReviewPathForDisplay(contract, {
-      includeNextAction: !suppressReviewPathNextAction
-    })
+    compactReviewContractReviewPath(
+      formatReviewContractReviewPathForDisplay(contract, {
+        includeNextAction: !suppressReviewPathNextAction
+      }),
+      suggestedCommand
+    )
   );
   const claims = contract.claims
     .map((claim) => {
@@ -331,12 +343,14 @@ ${openFirst}- Next action: ${md(compactCommandInText(nextAction, command))}`;
 
 function renderNextRecommendedAction(
   nextAction: string,
-  openFirstArtifact: string | undefined
+  openFirstArtifact: string | undefined,
+  suggestedCommand?: string
 ): string {
-  if (!openFirstArtifact) return md(nextAction);
+  const formattedNextAction = md(compactCommandInText(nextAction, suggestedCommand));
+  if (!openFirstArtifact) return formattedNextAction;
   if (nextAction === readyHandoffNextAction) return `Open first: ${md(openFirstArtifact)}`;
   return `Open first: ${md(openFirstArtifact)}
-${md(nextAction)}`;
+${formattedNextAction}`;
 }
 
 function formatResumeNextAction(
@@ -373,6 +387,19 @@ function renderConstraints(readiness: ReviewReadinessDecision | undefined): stri
     "- Run relevant verification before declaring success.",
     "- Keep changes scoped."
   ].join("\n");
+}
+
+function compactReviewContractReviewPath(
+  reviewPath: string,
+  suggestedCommand: string | undefined
+): string {
+  if (!reviewPath || !suggestedCommand) return reviewPath;
+  return reviewPath
+    .split("\n")
+    .map((line) =>
+      line.startsWith("Next action: ") ? compactCommandInText(line, suggestedCommand) : line
+    )
+    .join("\n");
 }
 
 function md(value: string): string {

@@ -20,6 +20,13 @@ export function resolveAgentFlightPaths(repoRoot: string): AgentFlightPaths {
 export function formatRepoRelativePath(repoRoot: string, targetPath: string): string {
   const relativePath = relative(repoRoot, targetPath);
   if (relativePath === "") return ".";
-  if (relativePath.startsWith("..") || isAbsolute(relativePath)) return targetPath;
+  if (
+    relativePath === ".." ||
+    relativePath.startsWith(`..${sep}`) ||
+    relativePath.startsWith("../") ||
+    isAbsolute(relativePath)
+  ) {
+    return targetPath;
+  }
   return relativePath.split(sep).join("/");
 }

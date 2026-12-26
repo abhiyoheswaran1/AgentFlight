@@ -1017,8 +1017,10 @@ function securityReviewCategories(): RiskCategory[] {
 }
 
 function proofGapsForFiles(gaps: ProofGap[], files: string[]): ProofGap[] {
-  const fileSet = new Set(files);
-  return gaps.filter((gap) => gap.relatedFiles.some((file) => fileSet.has(file)));
+  const fileSet = new Set(files.map(normalizeFilePath));
+  return gaps.filter((gap) =>
+    gap.relatedFiles.some((file) => fileSet.has(normalizeFilePath(file)))
+  );
 }
 
 function isDocsDxReviewFile(file: string): boolean {
@@ -1197,6 +1199,16 @@ function summarizeProofFreshness(
     };
   }
 
+  if (context.filesByCategory.size === 0) {
+    return {
+      state: "current",
+      run: latestPassedRun,
+      staleFiles: [],
+      staleCategories: [],
+      reason: "No changed files are currently detected."
+    };
+  }
+
   const requiredStale = collectStaleRequiredProofFiles(
     passedRuns,
     currentProofSnapshot,
@@ -1210,7 +1222,10 @@ function summarizeProofFreshness(
             .staleFiles
         : [];
     const staleFiles = uniqueSorted([...requiredStale.staleFiles, ...latestStale]);
-    const staleCategories = buildProofFreshnessCategories(staleFiles);
+    const staleCategories = buildProofFreshnessCategories(
+      staleFiles,
+      context.projectReviewContract
+    );
     return {
       state: "stale",
       run: requiredStale.run ?? latestPassedRun,
@@ -1243,7 +1258,10 @@ function summarizeProofFreshness(
   }
 
   const comparison = compareProofSnapshotToCurrent(proofSnapshot, currentProofSnapshot);
-  const staleCategories = buildProofFreshnessCategories(comparison.staleFiles);
+  const staleCategories = buildProofFreshnessCategories(
+    comparison.staleFiles,
+    context.projectReviewContract
+  );
   return {
     state: comparison.current ? "current" : "stale",
     run: latestPassedRun,
@@ -1295,8 +1313,8 @@ function collectStaleRequiredProofFiles(
     const hasFreshOrLegacyRun = matchingRuns.some((run) => {
       if (!run.proofSnapshot || run.proofSnapshot.source !== "git_status") return true;
       const comparison = compareProofSnapshotToCurrent(run.proofSnapshot, currentProofSnapshot);
-      const staleSet = new Set(comparison.staleFiles);
-      return !relatedFiles.some((file) => staleSet.has(file));
+      const staleSet = new Set(comparison.staleFiles.map(normalizeFilePath));
+      return !relatedFiles.some((file) => staleSet.has(normalizeFilePath(file)));
     });
     if (hasFreshOrLegacyRun) continue;
 
@@ -1305,9 +1323,10 @@ function collectStaleRequiredProofFiles(
       latestMatchingRun.proofSnapshot!,
       currentProofSnapshot
     );
-    const staleSet = new Set(comparison.staleFiles);
+    const staleSet = new Set(comparison.staleFiles.map(normalizeFilePath));
     for (const file of relatedFiles) {
-      if (staleSet.has(file)) staleFiles.add(file);
+      const normalized = normalizeFilePath(file);
+      if (staleSet.has(normalized)) staleFiles.add(normalized);
     }
     staleRun ??= latestMatchingRun;
   }
@@ -1357,9 +1376,8 @@ function buildProofGaps(input: {
     for (const rule of categoryProofGapRules) {
       addCategoryGap(gaps, input, input.filesByCategory, rule);
     }
+    addStaleProofGap(gaps, input);
   }
-
-  addStaleProofGap(gaps, input);
 
   addGeneratedFileGuidance(gaps, input.changedFiles);
 
@@ -1432,21 +1450,24 @@ function addStaleProofGap(
 }
 
 function buildProofFreshnessCategories(
-  staleFiles: string[]
+  staleFiles: string[],
+  projectReviewContract?: ProjectReviewContractConfig | undefined
 ): ProofFreshnessAttribution["staleCategories"] {
+  const requiredCategories = proofRequiredCategories(projectReviewContract);
   const byCategory = new Map<
     RiskCategory,
     { category: RiskCategory; files: string[]; proofRequired: boolean }
   >();
   for (const file of staleFiles) {
     const category = categorizeFile(file);
+    const proofRequired = isProofRequiredStaleFile(file, category, requiredCategories);
     const current = byCategory.get(category) ?? {
       category,
       files: [],
-      proofRequired: isProofRequiredStaleFile(file, category)
+      proofRequired
     };
     current.files.push(file);
-    current.proofRequired ||= isProofRequiredStaleFile(file, category);
+    current.proofRequired ||= proofRequired;
     byCategory.set(category, current);
   }
   return [...byCategory.values()]
@@ -1463,13 +1484,23 @@ function buildProofFreshnessCategories(
 
 function isProofRequiredStaleFile(
   file: string,
-  category: RiskCategory = categorizeFile(file)
+  category: RiskCategory = categorizeFile(file),
+  requiredCategories: Set<RiskCategory> = proofRequiredCategories()
 ): boolean {
   if (isGeneratedGuidanceFile(file)) return false;
-  return proofRequiredCategories().has(category);
+  return requiredCategories.has(category);
 }
 
-function proofRequiredCategories(): Set<RiskCategory> {
+function proofRequiredCategories(
+  projectReviewContract?: ProjectReviewContractConfig | undefined
+): Set<RiskCategory> {
+  if (projectReviewContract?.enabled) {
+    return new Set(
+      (Array.isArray(projectReviewContract.rules) ? projectReviewContract.rules : [])
+        .filter((rule) => Array.isArray(rule.requiredProof) && rule.requiredProof.length > 0)
+        .flatMap((rule) => (Array.isArray(rule.categories) ? rule.categories : []))
+    );
+  }
   return new Set(categoryProofGapRules.flatMap((rule) => rule.categories));
 }
 
@@ -1523,7 +1554,7 @@ function buildReviewFocus(input: {
   const proofGapsByFile = indexProofGapsByFile(input.proofGaps);
   const items = input.changedFiles.map((file) => {
     const category = categorizeFile(file);
-    const relatedGaps = proofGapsByFile.get(file) ?? [];
+    const relatedGaps = proofGapsByFile.get(normalizeFilePath(file)) ?? [];
     const projscanHint = projscanHints.get(normalizeFilePath(file));
     const generatedGuidanceFile = getGeneratedGuidanceFile(file);
     const proofStatus = determineProofStatus({
@@ -1570,11 +1601,12 @@ function indexProofGapsByFile(gaps: ProofGap[]): Map<string, ProofGap[]> {
   const indexed = new Map<string, ProofGap[]>();
   for (const gap of gaps) {
     for (const file of gap.relatedFiles) {
-      const existing = indexed.get(file);
+      const normalized = normalizeFilePath(file);
+      const existing = indexed.get(normalized);
       if (existing) {
         existing.push(gap);
       } else {
-        indexed.set(file, [gap]);
+        indexed.set(normalized, [gap]);
       }
     }
   }
@@ -1722,7 +1754,7 @@ function scoreFocusItem(
   return (
     baseFocusScore(category, generatedGuidanceFile) +
     proofStatusScore(proofStatus) +
-    failedVerificationScore(category, hasFailedVerification) +
+    failedVerificationScore(category, hasFailedVerification, generatedGuidanceFile) +
     categoryGapScore(category, relatedGaps, generatedGuidanceFile)
   );
 }
@@ -1750,7 +1782,12 @@ function proofStatusScore(proofStatus: ReviewProofStatus): number {
   return 0;
 }
 
-function failedVerificationScore(category: RiskCategory, hasFailedVerification: boolean): number {
+function failedVerificationScore(
+  category: RiskCategory,
+  hasFailedVerification: boolean,
+  generatedGuidanceFile: boolean
+): number {
+  if (generatedGuidanceFile) return 0;
   return hasFailedVerification && category !== "docs" ? 40 : 0;
 }
 
@@ -2006,7 +2043,9 @@ function hasIndexedCompletionAtOrAfter(
 }
 
 function addGeneratedFileGuidance(gaps: ProofGap[], changedFiles: string[]): void {
-  if (!changedFiles.includes(".projscan-memory/memory.json")) return;
+  if (!changedFiles.some((file) => normalizeFilePath(file) === ".projscan-memory/memory.json")) {
+    return;
+  }
 
   gaps.push({
     id: "suggest-projscan-memory-filter",

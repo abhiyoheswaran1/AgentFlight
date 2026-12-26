@@ -224,6 +224,17 @@ describe("work hint CLI integration", () => {
     expect(missingSession.stdout).not.toContain(WORK_HINT_LINE);
     expect(missingSession.stderr).not.toContain(WORK_HINT_LINE);
 
+    // guard --once --format json before session exists: pure JSON error, hidden hint, exit 1
+    const guardMissingSessionJson = await runCliProcess(["guard", "--once", "--format", "json"], {
+      cwd: repoRoot,
+      env: cleanLocalEnv()
+    });
+    expect(guardMissingSessionJson.exitCode).toBe(1);
+    expect(guardMissingSessionJson.stdout).not.toContain(WORK_HINT_LINE);
+    expect(JSON.parse(guardMissingSessionJson.stdout)).toMatchObject({
+      kind: "agentflight-guard-error"
+    });
+
     // Local successful human-readable run (init) with CI unset: appears once
     const initRun = await runCliProcess(["init"], {
       cwd: repoRoot,
@@ -295,6 +306,52 @@ describe("work hint CLI integration", () => {
     expect(jsonRun.exitCode).toBe(0);
     expect(jsonRun.stdout).not.toContain(WORK_HINT_LINE);
     expect(() => JSON.parse(jsonRun.stdout)).not.toThrow();
+
+    // guard --once --format json on clean session: pure JSON summary, hidden hint, exit 0
+    const guardJsonRun = await runCliProcess(["guard", "--once", "--format", "json"], {
+      cwd: repoRoot,
+      env: cleanLocalEnv()
+    });
+    expect(guardJsonRun.exitCode).toBe(0);
+    expect(guardJsonRun.stdout).not.toContain(WORK_HINT_LINE);
+    expect(() => JSON.parse(guardJsonRun.stdout)).not.toThrow();
+
+    // --no-work-hint and --json after -- are forwarded to the wrapped command and do not hide hint
+    const forwardedNoWorkHintRun = await runCliProcess(
+      [
+        "verify",
+        "--",
+        process.execPath,
+        "-e",
+        "process.exit(process.argv.slice(1).includes('--no-work-hint') ? 0 : 2)",
+        "--",
+        "--no-work-hint"
+      ],
+      {
+        cwd: repoRoot,
+        env: cleanLocalEnv()
+      }
+    );
+    expect(forwardedNoWorkHintRun.exitCode).toBe(0);
+    expect(forwardedNoWorkHintRun.stdout.split(WORK_HINT_LINE)).toHaveLength(2);
+
+    const forwardedJsonRun = await runCliProcess(
+      [
+        "verify",
+        "--",
+        process.execPath,
+        "-e",
+        "process.exit(process.argv.slice(1).includes('--json') ? 0 : 2)",
+        "--",
+        "--json"
+      ],
+      {
+        cwd: repoRoot,
+        env: cleanLocalEnv()
+      }
+    );
+    expect(forwardedJsonRun.exitCode).toBe(0);
+    expect(forwardedJsonRun.stdout.split(WORK_HINT_LINE)).toHaveLength(2);
 
     // report and resume: hidden
     const reportRun = await runCliProcess(["report"], {

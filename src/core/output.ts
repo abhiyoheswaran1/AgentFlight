@@ -151,7 +151,7 @@ export function escapeMarkdownTextForDisplay(value: string): string {
     .replaceAll("!", "\\!")
     .replaceAll("[", "\\[")
     .replaceAll("]", "\\]")
-    .replace(/^([#>*+-])(?=\s)/, "\\$1")
+    .replace(/^(#{1,6}|[>*+-])(?=\s)/, "\\$1")
     .replace(/^(\d+)\.(?=\s)/, "$1\\.");
 }
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { sep } from "node:path";
 import {
   filterAgentFlightRuntimePaths,
   filterBuiltInRuntimePaths,
@@ -7,6 +8,7 @@ import {
   isAgentLoopKitEvidencePath,
   isAgentFlightRuntimePath
 } from "../../src/core/changed-files.js";
+import { formatRepoRelativePath } from "../../src/core/paths.js";
 
 describe("changed-file filtering", () => {
   it("keeps AgentFlight runtime filters always on while leaving config visible", () => {
@@ -137,5 +139,32 @@ describe("changed-file filtering", () => {
         ignore: ".projscan-memory/**" as unknown as string[]
       })
     ).toEqual([".projscan-memory/memory.json", "src/auth/session.ts"]);
+  });
+
+  it("ignores non-string entries inside options.ignore without throwing", () => {
+    expect(
+      filterChangedFiles(["debug.log", "src/auth/session.ts"], {
+        ignore: [null, 123, undefined, "*.log"] as unknown as string[]
+      })
+    ).toEqual(["src/auth/session.ts"]);
+  });
+
+  it("does not collapse **/ when preceded by a non-slash character", () => {
+    expect(
+      filterChangedFiles(["ab", "a/b", "ax/y/b", "src/keep.ts"], {
+        ignore: ["a**/b"]
+      })
+    ).toEqual(["ab", "src/keep.ts"]);
+  });
+});
+
+describe("formatRepoRelativePath", () => {
+  it("formats in-repo paths whose first segment starts with .. and preserves outside paths", () => {
+    expect(formatRepoRelativePath("/repo", "/repo/..hidden/file.ts")).toBe("..hidden/file.ts");
+    expect(formatRepoRelativePath("/repo", "/repo/..env")).toBe("..env");
+    expect(formatRepoRelativePath("/repo", "/outside/file.ts")).toBe("/outside/file.ts");
+    expect(formatRepoRelativePath("/repo", "/repo/..")).toBe("/repo/..");
+    expect(formatRepoRelativePath("/repo", "/repo")).toBe(".");
+    expect(formatRepoRelativePath("/repo", `/repo${sep}src${sep}file.ts`)).toBe("src/file.ts");
   });
 });

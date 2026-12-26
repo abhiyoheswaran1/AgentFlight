@@ -10,7 +10,7 @@ import {
 } from "./fs-safe.js";
 import { escapeMarkdownTextForDisplay } from "./output.js";
 import { resolveAgentFlightPaths } from "./paths.js";
-import { assertSafeSessionId } from "./session-id.js";
+import { assertSafeSessionId, isSafeSessionId } from "./session-id.js";
 import { getUnresolvedFailedRuns } from "./verification-runs.js";
 import type {
   AgentFlightSession,
@@ -297,12 +297,19 @@ async function readSessionDir(sessionsPath: string): Promise<SessionDirEntry[]> 
 
 async function loadSessionSummary(sessionPath: string): Promise<LoadedSessionSummary> {
   try {
-    const session = JSON.parse(await readFile(sessionPath, "utf8")) as AgentFlightSession;
-    assertSafeSessionId(session.id);
-    if (typeof session.startedAt !== "string") {
+    const parsed = JSON.parse(await readFile(sessionPath, "utf8")) as unknown;
+    const record = readObject(parsed);
+    if (!record) {
+      throw new Error("Invalid AgentFlight session file shape.");
+    }
+    assertSafeSessionId(record.id);
+    if (typeof record.startedAt !== "string") {
       throw new Error("Session startedAt must be a string.");
     }
-    return { summary: summarizeSession(session, sessionPath) };
+    if (!isValidSessionShape(record)) {
+      throw new Error("Invalid AgentFlight session file shape.");
+    }
+    return { summary: summarizeSession(record, sessionPath) };
   } catch (error) {
     return {
       skipped: {
@@ -311,6 +318,60 @@ async function loadSessionSummary(sessionPath: string): Promise<LoadedSessionSum
       }
     };
   }
+}
+
+function isValidArrayOf(value: unknown, predicate: (entry: unknown) => boolean): boolean {
+  return Array.isArray(value) && value.every(predicate);
+}
+
+function isValidEventEntry(entry: unknown): boolean {
+  const record = readObject(entry);
+  return record !== null && typeof record.type === "string";
+}
+
+function isValidVerificationRunEntry(entry: unknown): boolean {
+  const record = readObject(entry);
+  return record !== null && typeof record.command === "string" && typeof record.status === "string";
+}
+
+function isValidReviewReceiptEntry(entry: unknown): boolean {
+  const record = readObject(entry);
+  if (!record) return false;
+  if (typeof record.decision !== "string") return false;
+  if (typeof record.recordedAt !== "string") return false;
+  if (typeof record.summary !== "string") return false;
+  const snapshot = readObject(record.snapshot);
+  if (!snapshot) return false;
+  return (
+    Array.isArray(snapshot.changedFiles) &&
+    snapshot.changedFiles.every((file) => typeof file === "string")
+  );
+}
+
+export function isValidSessionShape(value: unknown): value is AgentFlightSession {
+  const record = readObject(value);
+  if (!record) return false;
+  if (typeof record.id !== "string") return false;
+  if (typeof record.startedAt !== "string") return false;
+  const task = readObject(record.task);
+  if (!task || typeof task.title !== "string") return false;
+  if (!readObject(record.git)) return false;
+  if (record.events !== undefined && !isValidArrayOf(record.events, isValidEventEntry)) {
+    return false;
+  }
+  if (
+    record.verificationRuns !== undefined &&
+    !isValidArrayOf(record.verificationRuns, isValidVerificationRunEntry)
+  ) {
+    return false;
+  }
+  if (
+    record.reviewReceipts !== undefined &&
+    !isValidArrayOf(record.reviewReceipts, isValidReviewReceiptEntry)
+  ) {
+    return false;
+  }
+  return true;
 }
 
 function summarizeSession(session: AgentFlightSession, sessionPath: string): SessionSummary {
@@ -596,14 +657,9 @@ async function writeCurrentSessionPointer(
   await withFileLock(currentLockPath, async () => {
     if (!options.force && (await pathExists(paths.currentSession))) {
       try {
-        const current = await readJsonFile<unknown>(paths.currentSession);
-        if (
-          typeof current === "object" &&
-          current !== null &&
-          !Array.isArray(current) &&
-          typeof (current as { id?: unknown }).id === "string" &&
-          (current as { id: string }).id !== session.id
-        ) {
+        const current = readObject(await readJsonFile<unknown>(paths.currentSession));
+        const currentId = current?.id;
+        if (isSafeSessionId(currentId) && currentId !== session.id) {
           return;
         }
       } catch {
@@ -670,14 +726,29 @@ async function readPersistedSession(
   assertSafeSessionId(fallback.id);
   const sessionPath = `${paths.sessions}/${fallback.id}.json`;
 
+  let raw: string;
   try {
-    const session = JSON.parse(await readFile(sessionPath, "utf8")) as AgentFlightSession;
-    assertSafeSessionId(session.id);
-    return session.id === fallback.id ? session : fallback;
+    raw = await readFile(sessionPath, "utf8");
   } catch (error) {
     if (isNodeError(error) && error.code === "ENOENT") return fallback;
     throw error;
   }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    if (error instanceof SyntaxError) return fallback;
+    throw error;
+  }
+
+  const record = readObject(parsed);
+  if (!record) return fallback;
+  if (typeof record.id === "string") {
+    assertSafeSessionId(record.id);
+  }
+  if (!isValidSessionShape(record)) return fallback;
+  return record.id === fallback.id ? record : fallback;
 }
 
 export function createSessionId(now: Date, task: string): string {

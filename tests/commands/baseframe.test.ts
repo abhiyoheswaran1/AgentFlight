@@ -1,7 +1,25 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createTempRepo } from "../helpers/temp.js";
+import * as gitModule from "../../src/core/git.js";
+import * as proofSnapshotModule from "../../src/core/proof-snapshot.js";
+
+vi.mock("../../src/core/git.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/core/git.js")>();
+  return {
+    ...actual,
+    listChangedFiles: vi.fn(actual.listChangedFiles)
+  };
+});
+vi.mock("../../src/core/proof-snapshot.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/core/proof-snapshot.js")>();
+  return {
+    ...actual,
+    buildProofSnapshot: vi.fn(actual.buildProofSnapshot)
+  };
+});
+import { refreshBaseframeResultIfPresent } from "../../src/commands/baseframe-result.js";
 import { runFinalizeCommand } from "../../src/commands/finalize.js";
 import { runHandoffCommand } from "../../src/commands/handoff.js";
 import { runInitCommand } from "../../src/commands/init.js";
@@ -11,6 +29,7 @@ import { runResumeCommand } from "../../src/commands/resume.js";
 import { runStartCommand } from "../../src/commands/start.js";
 import { runStatusCommand } from "../../src/commands/status.js";
 import { runVerifyCommand } from "../../src/commands/verify.js";
+import { runCommand } from "../../src/core/process.js";
 import type {
   AgentFlightSession,
   AgentLoopKitTaskContractV1,
@@ -175,6 +194,11 @@ describe("Baseframe command workflow", () => {
       now: new Date("2026-06-26T10:15:00.000Z")
     });
     expect(handoff.exitCode).toBe(1);
+    expect(handoff.output).toContain("Fix before sharing:");
+    expect(handoff.output).toContain("Open first: report .agentflight/reports/");
+    expect(handoff.output).not.toContain("Open first: handoff");
+    expect(handoff.output).not.toContain("Share the local handoff packet for scoped review");
+    expect(handoff.output).toContain("needs_verification");
   });
 
   it("refuses to record an accepted review receipt via handoff --accept when Baseframe readiness is not ready_for_review (AF-06)", async () => {
@@ -314,6 +338,273 @@ describe("Baseframe command workflow", () => {
           sources: ["projscan", "agentloopkit", "agentflight"]
         })
       ])
+    );
+  });
+
+  it("stabilizes changedFiles once across report, replay, resume, and agentflight-result.json in finalize (including baseRef)", async () => {
+    const repoRoot = await createTempRepo();
+    await mkdir(join(repoRoot, "src", "auth"), { recursive: true });
+    await writeFile(join(repoRoot, "src", "auth", "reset.ts"), "export const v = 1;\n");
+    await writeFile(join(repoRoot, "ignored.log"), "initial\n");
+    await runInitCommand({
+      repoRoot,
+      now: new Date("2026-06-26T09:55:00.000Z"),
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+    const configPath = join(repoRoot, ".agentflight", "config.json");
+    const existingConfig = JSON.parse(await readFile(configPath, "utf8")) as Record<
+      string,
+      unknown
+    >;
+    await writeFile(
+      configPath,
+      `${JSON.stringify({ ...existingConfig, changedFileFilters: { ignore: ["*.log"] } }, null, 2)}\n`
+    );
+    await writeBaseframeFixtures(repoRoot);
+    await writeWorkflowManifest(repoRoot);
+    await runCommand("git", ["init", "-b", "main"], { cwd: repoRoot, timeoutMs: 30_000 });
+    await runCommand("git", ["config", "user.email", "agentflight@example.invalid"], {
+      cwd: repoRoot,
+      timeoutMs: 30_000
+    });
+    await runCommand("git", ["config", "user.name", "AgentFlight Test"], {
+      cwd: repoRoot,
+      timeoutMs: 30_000
+    });
+    await runCommand("git", ["add", "."], { cwd: repoRoot, timeoutMs: 30_000 });
+    await runCommand("git", ["commit", "-m", "Base commit"], {
+      cwd: repoRoot,
+      timeoutMs: 30_000
+    });
+    await runCommand("git", ["checkout", "-b", "feature/finalize-base"], {
+      cwd: repoRoot,
+      timeoutMs: 30_000
+    });
+    await writeFile(join(repoRoot, "src", "auth", "reset.ts"), "export const v = 2;\n");
+    await writeFile(join(repoRoot, "ignored.log"), "updated\n");
+    await runCommand("git", ["add", "."], { cwd: repoRoot, timeoutMs: 30_000 });
+    await runCommand("git", ["commit", "-m", "Feature commit"], {
+      cwd: repoRoot,
+      timeoutMs: 30_000
+    });
+    await runStartCommand({
+      repoRoot,
+      fromTask: `.baseframe/evidence/${taskId}/agentloopkit-task.json`,
+      now: new Date("2026-06-26T10:00:00.000Z"),
+      packageManager: "npm",
+      tools: {
+        projscan: { available: true, version: "4.5.0", warnings: [] },
+        agentloopkit: { available: true, version: "0.35.2", warnings: [] }
+      }
+    });
+
+    const listChangedFilesSpy = vi.mocked(gitModule.listChangedFiles);
+    listChangedFilesSpy.mockClear();
+
+    const finalize = await runFinalizeCommand({
+      repoRoot,
+      baseRef: "main",
+      now: new Date("2026-06-26T10:40:00.000Z")
+    });
+
+    expect(listChangedFilesSpy).toHaveBeenCalledTimes(1);
+    expect(listChangedFilesSpy).toHaveBeenCalledWith(repoRoot, { baseRef: "main" });
+
+    const session = JSON.parse(
+      await readFile(join(repoRoot, ".agentflight", "current", "session.json"), "utf8")
+    ) as {
+      id: string;
+      events: Array<{
+        type: string;
+        metadata?: { readiness?: { changedFiles?: number } };
+      }>;
+    };
+    const result = JSON.parse(await readFile(finalize.resultPath, "utf8"));
+    expect(result.changedFiles).toEqual(["src/auth/reset.ts"]);
+
+    const reportPath = join(repoRoot, ".agentflight", "reports", `${session.id}-proof.md`);
+    const replayPath = join(repoRoot, ".agentflight", "reports", `${session.id}-replay.html`);
+    const resumePath = join(repoRoot, ".agentflight", "reports", `${session.id}-resume.md`);
+
+    const report = await readFile(reportPath, "utf8");
+    const replay = await readFile(replayPath, "utf8");
+    const resume = await readFile(resumePath, "utf8");
+
+    expect(report).toContain("src/auth/reset.ts");
+    expect(report).not.toContain("ignored.log");
+    expect(replay).toContain("src/auth/reset.ts");
+    expect(replay).not.toContain("ignored.log");
+    expect(resume).toContain("src/auth/reset.ts");
+    expect(resume).not.toContain("ignored.log");
+
+    for (const eventType of ["report_generated", "replay_generated"]) {
+      const event = session.events.find((item) => item.type === eventType);
+      expect(event?.metadata?.readiness?.changedFiles).toBe(1);
+    }
+  }, 30_000);
+
+  it("filters Baseframe suite evidence files out of changedFiles, reviewFocus, and proof snapshot during refresh", async () => {
+    const repoRoot = await createStartedBaseframeRepo();
+    await mkdir(join(repoRoot, "src", "auth"), { recursive: true });
+    await writeFile(join(repoRoot, "src", "auth", "reset.ts"), "export const v = 1;\n");
+    const session = JSON.parse(
+      await readFile(join(repoRoot, ".agentflight", "current", "session.json"), "utf8")
+    ) as AgentFlightSession;
+
+    const buildProofSnapshotSpy = vi.mocked(proofSnapshotModule.buildProofSnapshot);
+    buildProofSnapshotSpy.mockClear();
+
+    const result = await refreshBaseframeResultIfPresent({
+      repoRoot,
+      session,
+      changedFiles: [
+        "src/auth/reset.ts",
+        `.baseframe/evidence/${taskId}/projscan-report.md`,
+        `.baseframe/evidence/${taskId}/projscan-assessment.json`,
+        `.baseframe/evidence/${taskId}/agentloopkit-task.json`
+      ],
+      now: new Date("2026-06-26T10:30:00.000Z"),
+      write: false
+    });
+
+    expect(result).not.toBeNull();
+    expect(result?.changedFiles).toEqual(["src/auth/reset.ts"]);
+    expect(result?.scopeDrift).toEqual([]);
+    expect(result?.reviewFocus.map((item) => item.path)).toEqual(["src/auth/reset.ts"]);
+    expect(buildProofSnapshotSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        changedFiles: ["src/auth/reset.ts"],
+        source: "git_status"
+      })
+    );
+  });
+
+  it("marks fallback proof snapshots as session_git or unavailable instead of git_status when git is missing or fails", async () => {
+    const repoRoot = await createBaseframeCommandRepo();
+    const taskPath = `.baseframe/evidence/${taskId}/agentloopkit-task.json`;
+    const taskJson = JSON.parse(
+      await readFile(join(repoRoot, taskPath), "utf8")
+    ) as AgentLoopKitTaskContractV1;
+    taskJson.acceptanceCriteria = [{ id: "ac-1", text: "Reset works.", status: "satisfied" }];
+    taskJson.verificationGates = [
+      {
+        id: "typecheck",
+        command: "npm run typecheck",
+        reason: "TypeScript must compile.",
+        required: true,
+        status: "pending"
+      }
+    ];
+    await writeFile(join(repoRoot, taskPath), `${JSON.stringify(taskJson, null, 2)}\n`);
+    await mkdir(join(repoRoot, "src", "auth"), { recursive: true });
+    await writeFile(join(repoRoot, "src", "auth", "reset.ts"), "export const v = 2;\n");
+
+    await runStartCommand({
+      repoRoot,
+      fromTask: taskPath,
+      now: new Date("2026-06-26T10:00:00.000Z"),
+      git: { branch: "main", commit: "abc123", dirty: true, changedFiles: ["src/auth/reset.ts"] },
+      packageManager: "npm",
+      tools: {
+        projscan: { available: true, version: "4.5.0", warnings: [] },
+        agentloopkit: { available: true, version: "0.35.2", warnings: [] }
+      }
+    });
+
+    const liveProofSnapshot = {
+      schemaVersion: 1 as const,
+      capturedAt: "2026-06-26T10:01:01.000Z",
+      gitCommit: "abc123",
+      source: "git_status" as const,
+      changedFiles: ["src/auth/reset.ts"],
+      hashAlgorithm: "sha256" as const,
+      files: [
+        { path: "src/auth/reset.ts", state: "present" as const, size: 10, sha256: "old-hash" }
+      ],
+      fingerprintHash: "old-fp"
+    };
+    const baseSession = JSON.parse(
+      await readFile(join(repoRoot, ".agentflight", "current", "session.json"), "utf8")
+    ) as AgentFlightSession;
+    const sessionWithPassedGate: AgentFlightSession = {
+      ...baseSession,
+      verificationRuns: [
+        {
+          id: "run-1",
+          command: "npm run typecheck",
+          startedAt: "2026-06-26T10:01:00.000Z",
+          finishedAt: "2026-06-26T10:01:01.000Z",
+          durationMs: 1000,
+          exitCode: 0,
+          status: "passed",
+          stdoutPath: ".agentflight/evidence/af-test/verification-1.stdout.txt",
+          stderrPath: ".agentflight/evidence/af-test/verification-1.stderr.txt",
+          proofSnapshot: liveProofSnapshot
+        }
+      ]
+    };
+
+    const buildProofSnapshotSpy = vi.mocked(proofSnapshotModule.buildProofSnapshot);
+    const listChangedFilesSpy = vi.mocked(gitModule.listChangedFiles);
+
+    // Case 1: .git is missing with non-empty session.git.changedFiles -> source: "session_git"
+    buildProofSnapshotSpy.mockClear();
+    listChangedFilesSpy.mockClear();
+    const missingGitResult = await refreshBaseframeResultIfPresent({
+      repoRoot,
+      session: sessionWithPassedGate,
+      now: new Date("2026-06-26T10:30:00.000Z"),
+      write: false
+    });
+    expect(missingGitResult?.readiness).toBe("ready_for_review");
+    expect(missingGitResult?.proofGaps.some((gap) => gap.message.includes("stale"))).toBe(false);
+    expect(listChangedFilesSpy).not.toHaveBeenCalled();
+    expect(buildProofSnapshotSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source: "session_git",
+        unavailableReason: expect.stringContaining("Git metadata was not found")
+      })
+    );
+
+    // Case 2: .git is missing with empty session.git.changedFiles -> source: "unavailable"
+    buildProofSnapshotSpy.mockClear();
+    const unavailableResult = await refreshBaseframeResultIfPresent({
+      repoRoot,
+      session: {
+        ...sessionWithPassedGate,
+        git: { ...sessionWithPassedGate.git, changedFiles: [] }
+      },
+      now: new Date("2026-06-26T10:31:00.000Z"),
+      write: false
+    });
+    expect(unavailableResult?.readiness).toBe("ready_for_review");
+    expect(buildProofSnapshotSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source: "unavailable",
+        unavailableReason: expect.stringContaining("Git metadata was not found")
+      })
+    );
+
+    // Case 3: .git exists but listChangedFiles throws -> source: "session_git"
+    await mkdir(join(repoRoot, ".git"), { recursive: true });
+    buildProofSnapshotSpy.mockClear();
+    listChangedFilesSpy.mockRejectedValueOnce(new Error("git status failed"));
+    const failedGitResult = await refreshBaseframeResultIfPresent({
+      repoRoot,
+      session: sessionWithPassedGate,
+      now: new Date("2026-06-26T10:32:00.000Z"),
+      write: false
+    });
+    expect(failedGitResult?.readiness).toBe("ready_for_review");
+    expect(failedGitResult?.proofGaps.some((gap) => gap.message.includes("stale"))).toBe(false);
+    expect(buildProofSnapshotSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source: "session_git",
+        unavailableReason: expect.stringContaining("git status failed")
+      })
     );
   });
 });

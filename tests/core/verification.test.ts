@@ -224,6 +224,87 @@ describe("buildVerificationSummary", () => {
       "A verification command failed and must be fixed or rerun successfully."
     );
   });
+  it("blocks readiness when an uncompleted verification_started event has no prior runs", () => {
+    const session = testSession("/repo", {
+      verificationCommands: ["npm test"],
+      verificationRuns: [],
+      events: [
+        {
+          id: "evt-started",
+          type: "verification_started",
+          timestamp: "2026-06-13T12:05:00.000Z",
+          title: "Verification started",
+          metadata: { command: "npm test" }
+        }
+      ]
+    });
+
+    const summary = buildVerificationSummary(session, {
+      changedFilesCount: 0,
+      riskLevel: "low"
+    });
+
+    expect(summary.readiness).toBe("Blocked");
+    expect(summary.gaps).toContain(
+      "Verification is still running or did not record a completed result: npm test"
+    );
+    expect(summary.nextAction).toContain("npm test");
+  });
+
+  it("blocks readiness when an uncompleted verification_started event follows an earlier pass", () => {
+    const session = testSession("/repo", {
+      verificationCommands: ["npm test"],
+      verificationRuns: [verificationRun("npm test", "passed", "2026-06-13T12:00:00.000Z")],
+      events: [
+        {
+          id: "evt-started-2",
+          type: "verification_started",
+          timestamp: "2026-06-13T12:05:00.000Z",
+          title: "Verification started",
+          metadata: { command: "npm   test" }
+        }
+      ]
+    });
+
+    const summary = buildVerificationSummary(session, {
+      changedFilesCount: 1,
+      riskLevel: "medium"
+    });
+
+    expect(summary.readiness).toBe("Blocked");
+    expect(summary.gaps).toContain(
+      "Verification is still running or did not record a completed result: npm   test"
+    );
+    expect(summary.gaps).not.toContain("No configured verification gaps.");
+    expect(summary.nextAction).toContain("rerun agentflight verify -- npm   test");
+  });
+
+  it("clears the incomplete verification gap once a matching completion is recorded", () => {
+    const session = testSession("/repo", {
+      verificationCommands: ["npm test"],
+      verificationRuns: [
+        verificationRun("npm test", "passed", "2026-06-13T12:00:00.000Z"),
+        verificationRun("npm test", "passed", "2026-06-13T12:06:00.000Z")
+      ],
+      events: [
+        {
+          id: "evt-started-2",
+          type: "verification_started",
+          timestamp: "2026-06-13T12:05:00.000Z",
+          title: "Verification started",
+          metadata: { command: "npm test" }
+        }
+      ]
+    });
+
+    const summary = buildVerificationSummary(session, {
+      changedFilesCount: 1,
+      riskLevel: "medium"
+    });
+
+    expect(summary.readiness).toBe("Ready for review");
+    expect(summary.gaps).toEqual(["No configured verification gaps."]);
+  });
 });
 
 describe("buildOutputExcerpt", () => {
@@ -235,9 +316,33 @@ describe("buildOutputExcerpt", () => {
     expect(buildOutputExcerpt("2 failed | 39 passed", "  \n ")).toBe("2 failed | 39 passed");
   });
 
+  it("falls back to stdout when stderr contains only ANSI escape sequences", () => {
+    expect(buildOutputExcerpt("STDOUT_FAILURE", "\u001b[0m\n\u001b[2K")).toBe("STDOUT_FAILURE");
+  });
+
+  it("returns undefined when stderr is ANSI-only and stdout is empty", () => {
+    expect(buildOutputExcerpt("", "\u001b[0m\n\u001b[2K")).toBeUndefined();
+    expect(buildOutputExcerpt("   \n", "\u001b[31m\u001b[0m")).toBeUndefined();
+  });
+
   it("returns undefined when there is no output", () => {
     expect(buildOutputExcerpt("", "")).toBeUndefined();
     expect(buildOutputExcerpt("   \n\n", "")).toBeUndefined();
+  });
+
+  it("normalizes CRLF and resolves bare carriage returns without leaving \\r", () => {
+    const excerpt = buildOutputExcerpt("first line\r\nloading 50%\rloading 100%\r\ntrailing\r", "");
+    expect(excerpt).toBe("first line\nloading 100%\ntrailing");
+    expect(excerpt).not.toContain("\r");
+  });
+
+  it("returns the bounded tail from large multi-megabyte output", () => {
+    const chunk = `${"x".repeat(120)}\n`;
+    const repeatCount = Math.ceil((3 * 1024 * 1024) / chunk.length);
+    const largeStdout = `${chunk.repeat(repeatCount)}TAIL_LINE_1\nTAIL_LINE_2\n`;
+
+    const excerpt = buildOutputExcerpt(largeStdout, "", { maxLines: 2, maxChars: 1400 });
+    expect(excerpt).toBe("TAIL_LINE_1\nTAIL_LINE_2");
   });
 
   it("keeps only the last N lines", () => {
@@ -263,6 +368,7 @@ function testSession(
   options: {
     verificationCommands?: string[] | undefined;
     verificationRuns?: VerificationRun[] | undefined;
+    events?: AgentFlightSession["events"] | undefined;
   } = {}
 ): AgentFlightSession {
   return {
@@ -274,6 +380,7 @@ function testSession(
     packageManager: "npm",
     verificationCommands: options.verificationCommands ?? ["npm test"],
     verificationRuns: options.verificationRuns ?? [],
+    ...(options.events ? { events: options.events } : {}),
     tools: {
       projscan: { available: false, warnings: [] },
       agentloopkit: { available: false, warnings: [] }

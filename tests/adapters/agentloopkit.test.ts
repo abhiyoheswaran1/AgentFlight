@@ -76,6 +76,36 @@ describe("AgentLoopKit adapter", () => {
     expect(commands).not.toContain("agentloopkit");
   });
 
+  it("reuses the resolved repo-local binary when doctor exits non-zero", async () => {
+    const commands: string[] = [];
+    const run: CommandRunner = async (command, args) => {
+      commands.push(`${command} ${args.join(" ")}`);
+      if (command.includes("node_modules/.bin/agentloopkit")) {
+        if (args.includes("--version")) return { exitCode: 0, stdout: "0.28.7\n", stderr: "" };
+        if (args.includes("doctor")) {
+          return {
+            exitCode: 1,
+            stdout: "Overall status: `fail`\n",
+            stderr: "missing hook"
+          };
+        }
+      }
+      return { exitCode: 0, stdout: "unexpected fallback", stderr: "" };
+    };
+
+    const result = await inspectAgentLoopKit({ cwd: "/repo", run });
+    expect(result).toEqual({
+      available: true,
+      version: "0.28.7",
+      summary: "Overall status: `fail`",
+      warnings: ["AgentLoopKit doctor reported issues: missing hook"]
+    });
+    expect(commands).toEqual([
+      "/repo/node_modules/.bin/agentloopkit --version",
+      "/repo/node_modules/.bin/agentloopkit doctor"
+    ]);
+  });
+
   it("uses a PATH binary without calling npx when the repo-local binary is unavailable", async () => {
     const commands: string[] = [];
     const run: CommandRunner = async (command, args) => {
@@ -162,7 +192,27 @@ describe("AgentLoopKit adapter", () => {
     await expect(linkAgentLoopTask(repoRoot)).resolves.toMatchObject({
       available: true,
       taskLinked: false,
-      summary: expect.stringContaining("No active AgentLoopKit task linked")
+      summary: expect.stringContaining("No active AgentLoopKit task linked"),
+      warnings: []
+    });
+  });
+
+  it("trims whitespace around activeTaskPath when linking a task", async () => {
+    const repoRoot = await createTempRepo("agentflight-agentloop-trim-state-");
+    await mkdir(join(repoRoot, ".agentloop"), { recursive: true });
+    await writeFile(
+      join(repoRoot, ".agentloop", "state.json"),
+      JSON.stringify({
+        version: 1,
+        activeTaskPath: "  .agentloop/tasks/trimmed.md  "
+      })
+    );
+
+    await expect(linkAgentLoopTask(repoRoot)).resolves.toMatchObject({
+      available: true,
+      taskLinked: true,
+      summary: "Using active AgentLoopKit task. Active task: .agentloop/tasks/trimmed.md",
+      warnings: []
     });
   });
 
@@ -192,7 +242,21 @@ describe("AgentLoopKit adapter", () => {
     await expect(linkAgentLoopTask(repoRoot)).resolves.toMatchObject({
       available: true,
       taskLinked: false,
-      summary: expect.stringContaining("No active AgentLoopKit task linked")
+      summary: expect.stringContaining("No active AgentLoopKit task linked"),
+      warnings: [expect.stringContaining("AgentLoopKit task link check failed:")]
+    });
+  });
+
+  it("warns when the active task state JSON is not an object", async () => {
+    const repoRoot = await createTempRepo("agentflight-agentloop-null-state-");
+    await mkdir(join(repoRoot, ".agentloop"), { recursive: true });
+    await writeFile(join(repoRoot, ".agentloop", "state.json"), "null");
+
+    await expect(linkAgentLoopTask(repoRoot)).resolves.toMatchObject({
+      available: true,
+      taskLinked: false,
+      summary: expect.stringContaining("No active AgentLoopKit task linked"),
+      warnings: [expect.stringContaining("AgentLoopKit task link check failed:")]
     });
   });
 });

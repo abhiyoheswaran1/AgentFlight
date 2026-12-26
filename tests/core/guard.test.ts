@@ -241,7 +241,7 @@ describe("AgentFlight Guard core", () => {
     ]);
   });
 
-  it("emits guard signals for blocked and needs_changes review receipts", () => {
+  it("emits guard signals for blocked, needs_changes, and stale_receipt review receipts", () => {
     const blockedSummary = createAgentFlightGuardSummary({
       generatedAt: new Date("2026-06-28T12:00:00.000Z"),
       task: { title: "Docs polish" },
@@ -280,6 +280,187 @@ describe("AgentFlight Guard core", () => {
         message: "Local review recorded a blocker."
       })
     );
+
+    const needsChangesSummary = createAgentFlightGuardSummary({
+      generatedAt: new Date("2026-06-28T12:00:00.000Z"),
+      task: { title: "Docs polish" },
+      changedFiles: ["README.md"],
+      verification: {
+        passed: 1,
+        failed: 0,
+        unresolvedFailed: 0,
+        resolvedFailed: 0
+      },
+      review: {
+        ...readyReview(),
+        trustDelta: {
+          summary: "Trust changed because review requested changes.",
+          items: [
+            {
+              kind: "review_receipt",
+              severity: "warning",
+              message: "Local review requested changes.",
+              relatedFiles: ["README.md"],
+              relatedProofGapIds: []
+            }
+          ]
+        }
+      },
+      baseframe: null,
+      nextAction: "Address requested review changes."
+    });
+
+    expect(needsChangesSummary.signals).toContainEqual(
+      expect.objectContaining({
+        id: "review-receipt-review_receipt",
+        severity: "warning",
+        source: "agentflight",
+        category: "review-receipt",
+        message: "Local review requested changes."
+      })
+    );
+
+    const staleReceiptSummary = createAgentFlightGuardSummary({
+      generatedAt: new Date("2026-06-28T12:00:00.000Z"),
+      task: { title: "Docs polish" },
+      changedFiles: ["README.md"],
+      verification: {
+        passed: 1,
+        failed: 0,
+        unresolvedFailed: 0,
+        resolvedFailed: 0
+      },
+      review: {
+        ...readyReview(),
+        trustDelta: {
+          summary: "Trust changed because review receipt is stale.",
+          items: [
+            {
+              kind: "stale_receipt",
+              severity: "warning",
+              message: "Previous accepted review receipt is stale.",
+              relatedFiles: ["README.md"],
+              relatedProofGapIds: []
+            }
+          ]
+        }
+      },
+      baseframe: null,
+      nextAction: "Re-review the changed files and record a fresh receipt."
+    });
+
+    expect(staleReceiptSummary.signals).toContainEqual(
+      expect.objectContaining({
+        id: "review-receipt-stale_receipt",
+        severity: "warning",
+        source: "agentflight",
+        category: "review-receipt",
+        message: "Previous accepted review receipt is stale."
+      })
+    );
+  });
+
+  it("emits Baseframe proofGap signals for stale passed gates and ProjScan blocks without duplicating scope/gate signals", () => {
+    const baseframe = baseframeResult({
+      readiness: "needs_verification",
+      changedFiles: ["docs/guide.md"],
+      scopeDrift: [{ path: "package.json", reason: "inside-excluded-scope" }],
+      gates: [
+        { gateId: "typecheck", command: "npm run typecheck", status: "passed" },
+        { gateId: "build", command: "npm run build", status: "missing" }
+      ],
+      proofGaps: [
+        {
+          severity: "blocking",
+          message: "Excluded path changed: package.json",
+          relatedFiles: ["package.json"]
+        },
+        {
+          severity: "blocking",
+          message: "Required verification gate is missing: npm run build",
+          suggestedCommand: "npm run build"
+        },
+        {
+          severity: "blocking",
+          message: "Required verification gate proof is stale: npm run typecheck",
+          suggestedCommand: "npm run typecheck",
+          relatedFiles: ["docs/guide.md"]
+        },
+        {
+          severity: "blocking",
+          message: "ProjScan blocked this task: High-risk change."
+        }
+      ]
+    });
+
+    const summary = createAgentFlightGuardSummary({
+      generatedAt: new Date("2026-06-28T12:00:00.000Z"),
+      task: { title: "Docs polish" },
+      changedFiles: ["docs/guide.md"],
+      verification: { passed: 1, failed: 0, unresolvedFailed: 0, resolvedFailed: 0 },
+      review: readyReview(),
+      baseframe,
+      nextAction: "Resolve blocking Baseframe findings."
+    });
+
+    expect(summary.signals.some((signal) => signal.id === "ready-for-review")).toBe(false);
+    expect(summary.signals).toContainEqual(
+      expect.objectContaining({
+        source: "baseframe",
+        category: "proof-gap",
+        severity: "blocking",
+        message: "Required verification gate proof is stale: npm run typecheck",
+        suggestedCommand: "npm run typecheck",
+        relatedFiles: ["docs/guide.md"]
+      })
+    );
+    expect(summary.signals).toContainEqual(
+      expect.objectContaining({
+        source: "baseframe",
+        category: "proof-gap",
+        severity: "blocking",
+        message: "ProjScan blocked this task: High-risk change."
+      })
+    );
+    expect(
+      summary.signals.filter((signal) => signal.message.includes("Excluded path changed:"))
+    ).toHaveLength(0);
+    expect(
+      summary.signals.filter((signal) =>
+        signal.message.includes("Required verification gate is missing:")
+      )
+    ).toHaveLength(0);
+
+    // Also verify when all gates are passed and scopeDrift is empty on a docs-only diff
+    const docsOnlyBaseframe = baseframeResult({
+      readiness: "not_ready_for_review",
+      changedFiles: ["docs/guide.md"],
+      scopeDrift: [],
+      gates: [{ gateId: "typecheck", command: "npm run typecheck", status: "passed" }],
+      proofGaps: [
+        {
+          severity: "blocking",
+          message: "ProjScan blocked this task: Policy violation."
+        }
+      ]
+    });
+    const docsOnlySummary = createAgentFlightGuardSummary({
+      generatedAt: new Date("2026-06-28T12:00:00.000Z"),
+      task: { title: "Docs polish" },
+      changedFiles: ["docs/guide.md"],
+      verification: { passed: 1, failed: 0, unresolvedFailed: 0, resolvedFailed: 0 },
+      review: readyReview(),
+      baseframe: docsOnlyBaseframe,
+      nextAction: "Resolve blocking Baseframe findings."
+    });
+    expect(docsOnlySummary.signals).toEqual([
+      expect.objectContaining({
+        source: "baseframe",
+        category: "proof-gap",
+        severity: "blocking",
+        message: "ProjScan blocked this task: Policy violation."
+      })
+    ]);
   });
 });
 

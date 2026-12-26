@@ -1,3 +1,4 @@
+import { basename } from "node:path";
 import { inspectAgentLoopKit } from "../adapters/agentloopkit.js";
 import { inspectProjScan } from "../adapters/projscan.js";
 import { initAgentFlight } from "../core/config.js";
@@ -26,8 +27,14 @@ export interface InitCommandResult {
 export async function runInitCommand(options: InitCommandOptions): Promise<InitCommandResult> {
   const result = await initAgentFlight(options);
   const tools = options.tools ?? (await inspectInitTools(options.repoRoot));
+  const projectName =
+    typeof result.config.projectName === "string" && result.config.projectName.trim().length > 0
+      ? result.config.projectName
+      : basename(options.repoRoot);
   const verificationCommands = Array.isArray(result.config.verification?.commands)
-    ? result.config.verification.commands
+    ? result.config.verification.commands.filter(
+        (command): command is string => typeof command === "string" && command.trim().length > 0
+      )
     : [];
   const verificationStep =
     verificationCommands.length > 0
@@ -38,7 +45,7 @@ export async function runInitCommand(options: InitCommandOptions): Promise<InitC
     output: `AgentFlight initialized
 
 Project:
-${result.config.projectName}
+${projectName}
 
 Created files:
 ${formatAgentFlightGeneratedFileList(options.repoRoot, result.created)}

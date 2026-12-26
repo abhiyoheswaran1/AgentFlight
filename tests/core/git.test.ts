@@ -14,6 +14,28 @@ describe("git status parsing", () => {
     ]);
   });
 
+  it("handles arrows in non-rename paths, preserves trailing spaces, and unquotes C-escaped porcelain paths", () => {
+    const output = [
+      " M docs/a -> b.md",
+      " M src/trailing space.ts ",
+      " M src/ leading space.ts",
+      ' M "src/caf\\303\\251.ts"',
+      'R  "old -> name.ts" -> "new caf\\303\\251.ts"',
+      'C  src/orig.ts -> "src/with \\"quotes\\" and \\\\slash.ts"',
+      " M docs/crlf.md\r"
+    ].join("\n");
+
+    expect(parseGitStatusFiles(output)).toEqual([
+      "docs/a -> b.md",
+      "src/trailing space.ts ",
+      "src/ leading space.ts",
+      "src/café.ts",
+      "new café.ts",
+      'src/with "quotes" and \\slash.ts',
+      "docs/crlf.md"
+    ]);
+  });
+
   it("filters AgentFlight runtime paths from changed files while keeping config and user files", async () => {
     const run: CommandRunner = async () => ({
       exitCode: 0,
@@ -161,6 +183,20 @@ describe("git status parsing", () => {
 
     await expect(listChangedFiles(repoRoot, { baseRef: "--exec=evil" })).rejects.toThrow(
       "Invalid git base ref"
+    );
+
+    // Ensure a tracked file named like the revision range does not cause git diff ambiguity.
+    await writeFile(join(repoRoot, "main...HEAD"), "ambiguous filename\n");
+    await git(["add", "main...HEAD"]);
+    await git(["commit", "-m", "Add file matching baseRef...HEAD"]);
+
+    await expect(listChangedFiles(repoRoot, { baseRef: "main" })).resolves.toEqual(
+      expect.arrayContaining([
+        "committed feature.ts",
+        "main...HEAD",
+        "new café.txt",
+        "untracked space file.txt"
+      ])
     );
   });
 });

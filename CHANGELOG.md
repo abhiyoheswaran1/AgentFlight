@@ -4,6 +4,27 @@ All notable AgentFlight changes are documented here.
 
 ## Unreleased
 
+## [0.16.6] - 2026-12-26
+
+Completed 18 feature-by-feature hardening and bug-fix passes (Passes 19–36; 73 fixes applied, `39/39` test files, `626/626` tests):
+
+### Security & Integrity
+
+- Strict `proofSnapshot` shape/algorithm/hash validation in `guard`, symmetric missing Review Passport checks (JSON-without-Markdown and deleted-after-generation), `unresolvedFailed`/`resolvedFailed` verification, and `hasValidReviewPassportSchema()` validation before hashing or rendering.
+- Multi-hash ATX heading escaping (`##`–`######`) in `escapeMarkdownTextForDisplay()`.
+- Content-Security-Policy `<meta>` header and render-time truncation bounds in standalone HTML replay (`renderHtmlReplay`), plus `readCurrentSessionForReplay` resilience on malformed session JSON.
+- Eliminated dangling-symlink infinite loops and TOCTOU overwrite races in `withFileLock()`, `releaseOwnedLock()`, and `writeTextFileSafe()` (`src/core/fs-safe.ts`); upgraded `runCommand()` (`src/core/process.ts`) to detached process-group `SIGTERM`→`SIGKILL` escalation with Windows `taskkill /pid /t /f` fallback.
+- Safe `..`-prefixed in-repo filename handling and symlinked-directory escape rejection in `proof-snapshot.ts` and `git.ts`.
+
+### Fixed
+
+- Full `validateAgentFlightConfig()` schema validation and unknown-key warnings; hardened `loadConfig`, `init`, `doctor` (distinguishing missing/invalid JSON/unreadable/invalid schema, checking `repoRoot` writability before init, propagating tool versions/warnings), and `readPackageJson` / `bun.lock` / `packageManager` detection.
+- Corrupt-JSON session recovery, `isValidSessionShape()` tightening across `session.ts`/`history.ts`/`status.ts`, safe ID repair in `writeCurrentSessionPointer`, pre-init input validation in `start`, and `NaN` duration guard.
+- Rewrote `classifyVerificationProofKind()` to tokenize properly; fixed `buildOutputExcerpt()` ANSI/CRLF/tail handling; surfaced dangling `verification_started` runs as incomplete blocking gaps; hardened `verify` config/profile command resolution.
+- Locked and staged paired JSON+Markdown Review Passport writes in `writeReviewPassportArtifacts`; stabilized `changedFiles` once across `finalize` sub-steps.
+- Hardened `project-review-contract` validation, disambiguated colliding claim IDs, normalized paths in `risk.ts`/`review-intelligence.ts`, handled empty diffs, excluded non-JSON Baseframe evidence artifacts from scope drift, fixed wildcard trailing-slash globs, and stopped adapter fallback cascading on executed tool timeouts/non-zero exits.
+- Added 30 direct unit tests for `verifyReviewPassportArtifacts` plus regression coverage across CLI, config, project, ids, session, verify, proof-snapshot, guard, finish, review-contract, risk, handoff, replay, status/history, doctor, baseframe, adapters, git, changed-files, fs-safe, and process.
+
 ## [0.16.5] - 2026-12-25
 
 ### Security

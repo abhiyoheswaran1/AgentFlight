@@ -1034,6 +1034,59 @@ npm test`);
     });
 
     expect(handoff.exitCode).toBe(1);
+    expect(handoff.output).toContain("Fix before sharing:");
+    expect(handoff.output).toContain("Open first: report .agentflight/reports/");
+    expect(handoff.output).not.toContain("Open first: handoff");
+    expect(handoff.output).not.toContain("Share the local handoff packet for scoped review");
+  });
+
+  it("writes Open first: handoff on the first handoff run for a ready_for_review session", async () => {
+    const repoRoot = await createTempRepo();
+    await runInitCommand({
+      repoRoot,
+      now: new Date("2026-06-13T12:00:00.000Z"),
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+    const start = await runStartCommand({
+      repoRoot,
+      task: "Docs ready on first handoff",
+      now: new Date("2026-06-13T12:05:00.000Z"),
+      git: { branch: "main", commit: "abc123", dirty: true, changedFiles: ["README.md"] },
+      packageManager: "npm",
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+
+    const expectedOpenFirst = `Open first: handoff .agentflight/reports/${start.sessionId}-handoff.md`;
+    const first = await runHandoffCommand({
+      repoRoot,
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-13T12:10:00.000Z")
+    });
+    const firstResume = await readFile(first.resumePath, "utf8");
+    const firstSessionResume = await readFile(first.sessionResumePath, "utf8");
+    const firstHandoff = await readFile(first.handoffPath, "utf8");
+
+    expect(first.exitCode).toBe(0);
+    expect(first.output).toContain(expectedOpenFirst);
+    expect(firstHandoff).toContain(expectedOpenFirst);
+    expect(firstResume).toContain(expectedOpenFirst);
+    expect(firstSessionResume).toContain(expectedOpenFirst);
+    expect(firstResume).not.toContain("Open first: replay");
+
+    const second = await runHandoffCommand({
+      repoRoot,
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-13T12:11:00.000Z")
+    });
+    expect(second.output).toContain(expectedOpenFirst);
+    await expect(readFile(second.resumePath, "utf8")).resolves.toContain(expectedOpenFirst);
+    await expect(readFile(second.sessionResumePath, "utf8")).resolves.toContain(expectedOpenFirst);
   });
 
   it("returns exitCode 1 from doctor on error and rejects non-object or wrong-version config.json (AF-10)", async () => {
@@ -1077,6 +1130,91 @@ npm test`);
           name: "config validity",
           status: "error"
         })
+      );
+    }
+  });
+
+  it("reports unknown duration for invalid startedAt in current session", async () => {
+    const repoRoot = await createTempRepo();
+    await runInitCommand({
+      repoRoot,
+      now: new Date("2026-06-13T12:00:00.000Z"),
+      tools: {
+        projscan: { available: true, version: "4.3.1", warnings: [] },
+        agentloopkit: { available: true, version: "0.28.7", warnings: [] }
+      }
+    });
+    const currentSessionPath = join(repoRoot, ".agentflight", "current", "session.json");
+    await mkdir(join(repoRoot, ".agentflight", "current"), { recursive: true });
+    await writeFile(
+      currentSessionPath,
+      JSON.stringify({
+        id: "af-20260613-120000-invalid-date",
+        startedAt: "not-a-timestamp",
+        task: { title: "Check invalid startedAt" },
+        repoRoot,
+        git: { branch: "main", commit: "abc", dirty: false, changedFiles: [] },
+        packageManager: "npm",
+        verificationCommands: [],
+        verificationRuns: [],
+        events: [],
+        tools: {
+          projscan: { available: true, warnings: [] },
+          agentloopkit: { available: true, warnings: [] }
+        }
+      }),
+      "utf8"
+    );
+
+    const textStatus = await runStatusCommand({
+      repoRoot,
+      changedFiles: [],
+      now: new Date("2026-06-13T12:15:00.000Z")
+    });
+    expect(textStatus.output).toContain("Session duration:\nunknown");
+    expect(textStatus.output).not.toContain("NaN minutes");
+
+    const jsonStatus = await runStatusCommand({
+      repoRoot,
+      changedFiles: [],
+      format: "json",
+      now: new Date("2026-06-13T12:15:00.000Z")
+    });
+    expect(JSON.parse(jsonStatus.output).session.duration).toBe("unknown");
+  });
+
+  it("rejects malformed current session.json files with a clear error", async () => {
+    const repoRoot = await createTempRepo();
+    await runInitCommand({
+      repoRoot,
+      now: new Date("2026-06-13T12:00:00.000Z"),
+      tools: {
+        projscan: { available: true, version: "4.3.1", warnings: [] },
+        agentloopkit: { available: true, version: "0.28.7", warnings: [] }
+      }
+    });
+    const currentSessionPath = join(repoRoot, ".agentflight", "current", "session.json");
+    await mkdir(join(repoRoot, ".agentflight", "current"), { recursive: true });
+
+    const malformedPayloads = [
+      "null",
+      JSON.stringify("just-a-string"),
+      JSON.stringify({
+        id: "af-20260613-120000-no-task",
+        startedAt: "2026-06-13T12:00:00.000Z",
+        git: {}
+      }),
+      JSON.stringify({
+        id: "af-20260613-120000-no-git",
+        startedAt: "2026-06-13T12:00:00.000Z",
+        task: { title: "Missing git" }
+      })
+    ];
+
+    for (const payload of malformedPayloads) {
+      await writeFile(currentSessionPath, payload, "utf8");
+      await expect(runStatusCommand({ repoRoot, changedFiles: [] })).rejects.toThrow(
+        "Invalid AgentFlight current session file (.agentflight/current/session.json)."
       );
     }
   });

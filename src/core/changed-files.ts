@@ -79,7 +79,8 @@ function normalizeChangedFilePath(file: string): string {
   return file.replaceAll("\\", "/").replace(/^\.\//, "");
 }
 
-function normalizeIgnorePattern(pattern: string): string | null {
+function normalizeIgnorePattern(pattern: unknown): string | null {
+  if (typeof pattern !== "string") return null;
   const normalized = normalizeChangedFilePath(pattern.trim());
   if (normalized.length === 0) return null;
   if (normalized.startsWith("../") || normalized === "..") return null;
@@ -110,7 +111,7 @@ function globToRegExp(pattern: string): RegExp {
     if (char === "*") {
       const next = pattern[index + 1];
       if (next === "*") {
-        if (pattern[index + 2] === "/") {
+        if (pattern[index + 2] === "/" && (index === 0 || pattern[index - 1] === "/")) {
           source += "(?:.*/)?";
           index += 2;
         } else {

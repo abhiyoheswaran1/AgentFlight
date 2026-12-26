@@ -1,9 +1,11 @@
-import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { pathExists, writeJsonFileSafe, writeTextFileSafe } from "./fs-safe.js";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
+import { pathExists, withFileLock } from "./fs-safe.js";
 import { escapeMarkdownTextForDisplay } from "./output.js";
 import { formatRepoRelativePath, resolveAgentFlightPaths } from "./paths.js";
 import { assertSafeSessionId } from "./session-id.js";
+import { getUnresolvedFailedRuns } from "./verification-runs.js";
 import type { VerificationSummary } from "./verification.js";
 import type {
   AgentFlightResultV1,
@@ -336,10 +338,26 @@ export async function writeReviewPassportArtifacts(
 ): Promise<ReviewPassportArtifactPaths> {
   assertSafeSessionId(options.passport.session.id);
   const paths = reviewPassportArtifactPaths(options.repoRoot, options.passport.session.id);
-  await writeJsonFileSafe(paths.jsonPath, options.passport, { overwrite: true });
-  await writeTextFileSafe(paths.markdownPath, renderReviewPassportMarkdown(options.passport), {
-    overwrite: true
+  const jsonContent = `${JSON.stringify(options.passport, null, 2)}\n`;
+  const markdownContent = renderReviewPassportMarkdown(options.passport);
+  const directory = dirname(paths.jsonPath);
+
+  await withFileLock(`${paths.jsonPath}.lock`, async () => {
+    await mkdir(directory, { recursive: true });
+    const suffix = `${process.pid}.${randomUUID()}.tmp`;
+    const jsonTempPath = join(directory, `.${basename(paths.jsonPath)}.${suffix}`);
+    const markdownTempPath = join(directory, `.${basename(paths.markdownPath)}.${suffix}`);
+    try {
+      await writeFile(jsonTempPath, jsonContent, "utf8");
+      await writeFile(markdownTempPath, markdownContent, "utf8");
+      await rename(jsonTempPath, paths.jsonPath);
+      await rename(markdownTempPath, paths.markdownPath);
+    } catch (error) {
+      await Promise.all([rm(jsonTempPath, { force: true }), rm(markdownTempPath, { force: true })]);
+      throw error;
+    }
   });
+
   return paths;
 }
 
@@ -510,6 +528,7 @@ export interface VerifyReviewPassportOptions {
   repoRoot: string;
   session: AgentFlightSession;
   riskLevel?: string | undefined;
+  changedFiles?: string[] | undefined;
 }
 
 export interface ReviewPassportVerificationResult {
@@ -529,6 +548,19 @@ export async function verifyReviewPassportArtifacts(
   ]);
 
   if (!hasJson && !hasMarkdown) {
+    const passportPreviouslyGenerated = options.session.events?.some(
+      (event) => event.type === "review_passport_generated"
+    );
+    if (passportPreviouslyGenerated) {
+      return {
+        ok: false,
+        checked: true,
+        findings: [
+          `Review Passport artifacts are missing for the active session (${paths.jsonRelativePath}, ${paths.markdownRelativePath}).`
+        ],
+        relatedFiles: [paths.jsonRelativePath, paths.markdownRelativePath]
+      };
+    }
     return { ok: true, checked: false, findings: [], relatedFiles: [] };
   }
 
@@ -555,16 +587,7 @@ export async function verifyReviewPassportArtifacts(
     return { ok: false, checked: true, findings, relatedFiles };
   }
 
-  if (
-    !passport ||
-    typeof passport !== "object" ||
-    passport.schemaVersion !== "1.0" ||
-    passport.kind !== "agentflight-review-passport" ||
-    !passport.integrity ||
-    passport.integrity.hashAlgorithm !== "sha256" ||
-    !Array.isArray(passport.integrity.inputs) ||
-    typeof passport.integrity.fingerprintHash !== "string"
-  ) {
+  if (!hasValidReviewPassportSchema(passport)) {
     findings.push("Review Passport JSON has invalid schema or missing integrity metadata.");
     return { ok: false, checked: true, findings, relatedFiles };
   }
@@ -599,12 +622,18 @@ export async function verifyReviewPassportArtifacts(
   const runs = Array.isArray(passport.verification?.runs) ? passport.verification.runs : [];
   const actualPassed = runs.filter((run) => run.status === "passed").length;
   const actualFailed = runs.filter((run) => run.status === "failed").length;
+  const actualUnresolvedFailed = getUnresolvedFailedRuns(
+    runs.map((run) => ({ ...run, stdoutPath: "", stderrPath: "" }))
+  ).length;
+  const actualResolvedFailed = actualFailed - actualUnresolvedFailed;
   if (
     passport.verification?.passed !== actualPassed ||
-    passport.verification?.failed !== actualFailed
+    passport.verification?.failed !== actualFailed ||
+    passport.verification?.unresolvedFailed !== actualUnresolvedFailed ||
+    passport.verification?.resolvedFailed !== actualResolvedFailed
   ) {
     findings.push(
-      `Review Passport JSON verification counts (${passport.verification?.passed} passed, ${passport.verification?.failed} failed) do not match recorded runs (${actualPassed} passed, ${actualFailed} failed).`
+      `Review Passport JSON verification counts (${passport.verification?.passed} passed, ${passport.verification?.failed} failed, ${passport.verification?.unresolvedFailed} unresolved, ${passport.verification?.resolvedFailed} resolved) do not match recorded runs (${actualPassed} passed, ${actualFailed} failed, ${actualUnresolvedFailed} unresolved, ${actualResolvedFailed} resolved).`
     );
   }
 
@@ -612,6 +641,19 @@ export async function verifyReviewPassportArtifacts(
     findings.push(
       `Review Passport JSON risk level (${passport.risk?.level}) does not match current session risk (${options.riskLevel}).`
     );
+  }
+
+  if (options.changedFiles !== undefined) {
+    const expectedChanged = normalizeSortedFileSet(options.changedFiles);
+    const passportChanged = Array.isArray(passport.changedFiles)
+      ? normalizeSortedFileSet(passport.changedFiles)
+      : [];
+    if (
+      expectedChanged.length !== passportChanged.length ||
+      expectedChanged.some((file, index) => file !== passportChanged[index])
+    ) {
+      findings.push("Review Passport JSON changedFiles do not match the current session diff.");
+    }
   }
 
   const expectedSummary = buildPassportSummary({
@@ -673,6 +715,10 @@ export async function verifyReviewPassportArtifacts(
         `Review Passport Markdown is unreadable: ${error instanceof Error ? error.message : String(error)}`
       );
     }
+  } else {
+    findings.push(
+      `Review Passport JSON exists without matching Review Passport Markdown (${paths.markdownRelativePath}).`
+    );
   }
 
   return {
@@ -681,6 +727,130 @@ export async function verifyReviewPassportArtifacts(
     findings,
     relatedFiles
   };
+}
+
+function hasValidReviewPassportSchema(value: unknown): value is ReviewPassportV1 {
+  if (!isRecord(value)) return false;
+  if (value.schemaVersion !== "1.0" || value.kind !== "agentflight-review-passport") return false;
+  if (
+    !isRecord(value.integrity) ||
+    value.integrity.hashAlgorithm !== "sha256" ||
+    !Array.isArray(value.integrity.inputs) ||
+    typeof value.integrity.fingerprintHash !== "string"
+  ) {
+    return false;
+  }
+  if (
+    !isRecord(value.session) ||
+    typeof value.session.id !== "string" ||
+    typeof value.session.task !== "string"
+  ) {
+    return false;
+  }
+  if (
+    !isRecord(value.readiness) ||
+    typeof value.readiness.label !== "string" ||
+    typeof value.readiness.nextAction !== "string"
+  ) {
+    return false;
+  }
+  if (!isStringArray(value.changedFiles)) return false;
+  if (!isRecord(value.risk) || typeof value.risk.level !== "string") return false;
+  if (
+    !isRecord(value.verification) ||
+    typeof value.verification.passed !== "number" ||
+    typeof value.verification.failed !== "number" ||
+    typeof value.verification.unresolvedFailed !== "number" ||
+    typeof value.verification.resolvedFailed !== "number" ||
+    !Array.isArray(value.verification.runs) ||
+    !value.verification.runs.every(
+      (run) =>
+        isRecord(run) &&
+        typeof run.command === "string" &&
+        (run.status === "passed" || run.status === "failed") &&
+        (run.exitCode === null || typeof run.exitCode === "number") &&
+        typeof run.startedAt === "string" &&
+        typeof run.finishedAt === "string"
+    )
+  ) {
+    return false;
+  }
+  if (
+    !Array.isArray(value.proofGaps) ||
+    !value.proofGaps.every(
+      (gap) =>
+        isRecord(gap) &&
+        typeof gap.severity === "string" &&
+        typeof gap.message === "string" &&
+        isOptionalString(gap.suggestedCommand)
+    )
+  ) {
+    return false;
+  }
+  if (
+    !Array.isArray(value.reviewFocus) ||
+    !value.reviewFocus.every(
+      (item) =>
+        isRecord(item) &&
+        typeof item.path === "string" &&
+        isStringArray(item.reasons) &&
+        isOptionalString(item.suggestedCommand)
+    )
+  ) {
+    return false;
+  }
+  if (
+    !Array.isArray(value.artifacts) ||
+    !value.artifacts.every(
+      (artifact) =>
+        isRecord(artifact) && typeof artifact.kind === "string" && typeof artifact.path === "string"
+    )
+  ) {
+    return false;
+  }
+  if (value.baseframe !== undefined) {
+    if (
+      !isRecord(value.baseframe) ||
+      typeof value.baseframe.taskId !== "string" ||
+      typeof value.baseframe.readiness !== "string" ||
+      typeof value.baseframe.resultPath !== "string" ||
+      !Array.isArray(value.baseframe.gates) ||
+      !value.baseframe.gates.every(
+        (gate) =>
+          isRecord(gate) && typeof gate.status === "string" && typeof gate.command === "string"
+      )
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === "string");
+}
+
+function isOptionalString(value: unknown): value is string | undefined {
+  return value === undefined || typeof value === "string";
+}
+
+function normalizeSortedFileSet(files: string[]): string[] {
+  return [
+    ...new Set(
+      files
+        .map((file) =>
+          file
+            .trim()
+            .replaceAll("\\", "/")
+            .replace(/^(?:\.\/)+/, "")
+        )
+        .filter(Boolean)
+    )
+  ].sort((left, right) => left.localeCompare(right));
 }
 
 function md(value: string): string {

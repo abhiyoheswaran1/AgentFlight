@@ -84,6 +84,32 @@ describe("ProjScan adapter", () => {
     expect(commands).not.toContain("projscan");
   });
 
+  it("reuses the resolved repo-local binary when help exits non-zero", async () => {
+    const commands: string[] = [];
+    const run: CommandRunner = async (command, args) => {
+      commands.push(`${command} ${args.join(" ")}`);
+      if (command.includes("node_modules/.bin/projscan")) {
+        if (args.includes("--version")) return { exitCode: 0, stdout: "4.3.1\n", stderr: "" };
+        if (args.includes("--help")) {
+          return { exitCode: 1, stdout: "local help output", stderr: "help flag failed" };
+        }
+      }
+      return { exitCode: 0, stdout: "unexpected fallback", stderr: "" };
+    };
+
+    const result = await inspectProjScan({ cwd: "/repo", run });
+    expect(result).toEqual({
+      available: true,
+      version: "4.3.1",
+      summary: "ProjScan available for repo intelligence and risk analysis.",
+      warnings: ["ProjScan help failed: help flag failed"]
+    });
+    expect(commands).toEqual([
+      "/repo/node_modules/.bin/projscan --version",
+      "/repo/node_modules/.bin/projscan --help"
+    ]);
+  });
+
   it("uses a PATH binary without calling npx when the repo-local binary is unavailable", async () => {
     const commands: string[] = [];
     const run: CommandRunner = async (command, args) => {
@@ -152,5 +178,51 @@ describe("ProjScan adapter", () => {
       warnings: [expect.stringContaining("timed out")]
     });
     expect(observedTimeout).toBeLessThanOrEqual(1_500);
+  });
+
+  it("does not cascade to PATH or npx when repo-local projscan baseline times out", async () => {
+    const commands: string[] = [];
+    const run: CommandRunner = async (command, args) => {
+      commands.push(`${command} ${args.join(" ")}`);
+      if (command.includes("node_modules/.bin/projscan")) {
+        return {
+          exitCode: 1,
+          stdout: "",
+          stderr: "Process terminated (killed/timed out)."
+        };
+      }
+      return { exitCode: 0, stdout: "unexpected fallback", stderr: "" };
+    };
+
+    await expect(runProjScanBaseline("/repo", run)).resolves.toEqual({
+      available: true,
+      warnings: ["ProjScan baseline skipped: Process terminated (killed/timed out)."]
+    });
+    expect(commands).toEqual([
+      "/repo/node_modules/.bin/projscan start --intent Build AgentFlight, a local-first review layer for coding agent sessions"
+    ]);
+  });
+
+  it("does not cascade to PATH or npx when repo-local projscan baseline returns a tool error", async () => {
+    const commands: string[] = [];
+    const run: CommandRunner = async (command, args) => {
+      commands.push(`${command} ${args.join(" ")}`);
+      if (command.includes("node_modules/.bin/projscan")) {
+        return {
+          exitCode: 2,
+          stdout: "partial",
+          stderr: "check failed"
+        };
+      }
+      return { exitCode: 0, stdout: "unexpected fallback", stderr: "" };
+    };
+
+    await expect(runProjScanBaseline("/repo", run)).resolves.toEqual({
+      available: true,
+      warnings: ["ProjScan baseline skipped: check failed"]
+    });
+    expect(commands).toEqual([
+      "/repo/node_modules/.bin/projscan start --intent Build AgentFlight, a local-first review layer for coding agent sessions"
+    ]);
   });
 });
