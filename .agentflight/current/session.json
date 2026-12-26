@@ -1,752 +1,2992 @@
 {
-  "id": "af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5",
+  "id": "af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6",
   "task": {
-    "title": "Fix pilot tamper, scope-drift, and gitignore issues (v0.16.5)"
+    "title": "18-pass hardening and bug fixes (v0.16.6)"
   },
-  "startedAt": "2026-12-25T19:21:44.164Z",
+  "startedAt": "2026-12-26T14:32:45.624Z",
   "repoRoot": "/Users/abhi/Local dev folder/dev tools/AgentFlight",
   "git": {
-    "branch": "fix/pilot-tamper-scope-and-gitignore",
-    "commit": "6237767",
+    "branch": "chore/100-pass-hardening",
+    "commit": "9485f55",
     "dirty": true,
     "changedFiles": [
-      ".agentloop/tasks/2026-12-25-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5.md",
-      ".baseframe/evidence/agentflight-pilot-fixes-01/agentloopkit-task.json",
-      ".baseframe/evidence/agentflight-pilot-fixes-01/projscan-assessment.json"
+      ".agentloop/tasks/2026-12-26-18-pass-hardening-and-bug-fixes-v0-16-6.md",
+      ".baseframe/evidence/agentflight-100pass-01/agentloopkit-task.json",
+      ".baseframe/evidence/agentflight-100pass-01/projscan-assessment.json"
     ]
   },
   "packageManager": "npm",
   "verificationCommands": [
+    "npm run format:check",
     "npm run typecheck",
     "npm run lint",
     "npm test",
-    "npm run build",
-    "npm run format:check"
+    "npm run build"
   ],
   "verificationRuns": [
     {
-      "command": "npm run typecheck",
-      "startedAt": "2026-12-25T19:21:44.293Z",
-      "finishedAt": "2026-12-25T19:21:46.385Z",
-      "durationMs": 2092,
+      "command": "npm run format:check",
+      "startedAt": "2026-12-26T14:32:45.750Z",
+      "finishedAt": "2026-12-26T14:32:49.798Z",
+      "durationMs": 4048,
       "exitCode": 0,
       "status": "passed",
-      "stdoutPath": ".agentflight/evidence/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5/verification-1.stdout.txt",
-      "stderrPath": ".agentflight/evidence/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5/verification-1.stderr.txt",
-      "outputExcerpt": "\n> agentflight@0.16.5 typecheck\n> tsc --noEmit -p tsconfig.json",
+      "stdoutPath": ".agentflight/evidence/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6/verification-1.stdout.txt",
+      "stderrPath": ".agentflight/evidence/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6/verification-1.stderr.txt",
+      "outputExcerpt": "> agentflight@0.16.6 format:check\n> prettier --check .\n\nChecking formatting...\nAll matched files use Prettier code style!",
       "proofSnapshot": {
         "schemaVersion": 1,
-        "capturedAt": "2026-12-25T19:21:46.385Z",
-        "gitCommit": "6237767",
+        "capturedAt": "2026-12-26T14:32:49.798Z",
+        "gitCommit": "9485f55",
         "source": "git_status",
         "changedFiles": [
           "CHANGELOG.md",
           "package-lock.json",
           "package.json",
+          "src/adapters/agentloopkit.ts",
+          "src/adapters/projscan.ts",
+          "src/adapters/tool-runner.ts",
+          "src/commands/baseframe-result.ts",
+          "src/commands/doctor.ts",
+          "src/commands/finalize.ts",
           "src/commands/guard.ts",
+          "src/commands/handoff.ts",
+          "src/commands/history.ts",
+          "src/commands/init.ts",
+          "src/commands/replay.ts",
+          "src/commands/start.ts",
+          "src/commands/status.ts",
+          "src/commands/verify.ts",
           "src/core/baseframe.ts",
+          "src/core/changed-files.ts",
           "src/core/config.ts",
+          "src/core/doctor.ts",
+          "src/core/fs-safe.ts",
+          "src/core/git.ts",
           "src/core/guard.ts",
+          "src/core/output.ts",
+          "src/core/paths.ts",
+          "src/core/process.ts",
+          "src/core/project-review-contract.ts",
+          "src/core/project.ts",
+          "src/core/proof-calibration.ts",
+          "src/core/proof-kind.ts",
           "src/core/proof-snapshot.ts",
+          "src/core/review-contract.ts",
+          "src/core/review-intelligence.ts",
           "src/core/review-passport.ts",
-          "src/types/index.ts",
+          "src/core/risk.ts",
+          "src/core/session.ts",
+          "src/core/verification.ts",
+          "src/renderers/html-replay.ts",
+          "src/renderers/markdown-report.ts",
+          "src/renderers/resume-prompt.ts",
+          "tests/adapters/agentloopkit.test.ts",
+          "tests/adapters/projscan.test.ts",
+          "tests/adapters/tool-runner.test.ts",
+          "tests/commands/baseframe.test.ts",
+          "tests/commands/finish.test.ts",
           "tests/commands/guard.test.ts",
-          "tests/core/config.test.ts"
+          "tests/commands/handoff.test.ts",
+          "tests/commands/history.test.ts",
+          "tests/commands/start.test.ts",
+          "tests/commands/verify.test.ts",
+          "tests/commands/workflow.test.ts",
+          "tests/core/baseframe.test.ts",
+          "tests/core/changed-files.test.ts",
+          "tests/core/config.test.ts",
+          "tests/core/doctor.test.ts",
+          "tests/core/fs-safe.test.ts",
+          "tests/core/git.test.ts",
+          "tests/core/guard.test.ts",
+          "tests/core/ids.test.ts",
+          "tests/core/output.test.ts",
+          "tests/core/process.test.ts",
+          "tests/core/project-review-contract.test.ts",
+          "tests/core/project.test.ts",
+          "tests/core/proof-calibration.test.ts",
+          "tests/core/proof-snapshot.test.ts",
+          "tests/core/review-contract.test.ts",
+          "tests/core/review-intelligence.test.ts",
+          "tests/core/review-passport.test.ts",
+          "tests/core/risk.test.ts",
+          "tests/core/session.test.ts",
+          "tests/core/verification.test.ts",
+          "tests/core/work-hint.test.ts",
+          "tests/renderers/html-replay.test.ts",
+          "tests/renderers/markdown-report.test.ts",
+          "tests/renderers/resume-prompt.test.ts"
         ],
         "hashAlgorithm": "sha256",
         "files": [
           {
             "path": "CHANGELOG.md",
             "state": "present",
-            "size": 56509,
-            "sha256": "71d9133f75c1dd5b993b07730c56a2e1d2e9df8a8e1bfeab8ab8df6238afffe4"
+            "size": 59337,
+            "sha256": "e4907f8452aa3006b2b4ae65f61b8c299f7db843252049c0faf2270d8ea1bc7a"
           },
           {
             "path": "package-lock.json",
             "state": "present",
             "size": 176284,
-            "sha256": "1245134eb95b1f4084697a0b3dc8a38597dcf3a2aa9e6ae0466adaf439ca44f8"
+            "sha256": "2e1db673fcead4ebff2a94b5648b88ca9b2602b9f888fa5281cbd3c7f5e96e55"
           },
           {
             "path": "package.json",
             "state": "present",
             "size": 2942,
-            "sha256": "c4632a5c963242a9e12a14b72365eab222483a5552abdaba0639e668da6b2425"
+            "sha256": "75a4ca78a6ff49e4f85f991e834f347902e5ddfdc0c871794c5e8b6eb77b3425"
+          },
+          {
+            "path": "src/adapters/agentloopkit.ts",
+            "state": "present",
+            "size": 3877,
+            "sha256": "18d670d9ba4237bb2cd59e040a62c08eae16349da6ce021892a58ace5b1ed9d7"
+          },
+          {
+            "path": "src/adapters/projscan.ts",
+            "state": "present",
+            "size": 2257,
+            "sha256": "ab5b1a00edf22cac0609739b23cb89e0c7980bf0ce0c326875175c6c2638dd40"
+          },
+          {
+            "path": "src/adapters/tool-runner.ts",
+            "state": "present",
+            "size": 3710,
+            "sha256": "4247afc8ab92ba81cabc90e1641b8fed7ffc83501fa3dbc65a05d3ea0521d736"
+          },
+          {
+            "path": "src/commands/baseframe-result.ts",
+            "state": "present",
+            "size": 4342,
+            "sha256": "f1584eb5b68e6f8bcfac87fcecb36533635befaa6eced03d1cdeb219ae20ce27"
+          },
+          {
+            "path": "src/commands/doctor.ts",
+            "state": "present",
+            "size": 10999,
+            "sha256": "5601636367692ee89d9554443fce60a919604f8589f75e0ff0dcc04517cacc46"
+          },
+          {
+            "path": "src/commands/finalize.ts",
+            "state": "present",
+            "size": 4974,
+            "sha256": "bb1008f225645f45b3ec845eca3869ff02a0ccb610ba2301525ab4ab142ede7a"
           },
           {
             "path": "src/commands/guard.ts",
             "state": "present",
-            "size": 9968,
-            "sha256": "70b2db5c5c581ec94a56e2c598be7fcae7206252fc562713690b5c2910d89897"
+            "size": 11810,
+            "sha256": "0ea1ec8702c704109971e676f86ea72308de3918d67658565127eafca5a8f14c"
+          },
+          {
+            "path": "src/commands/handoff.ts",
+            "state": "present",
+            "size": 44366,
+            "sha256": "49d7ec06a007a46b29eb9e86807ac9c100b170b680803066cf12b099e7f2c481"
+          },
+          {
+            "path": "src/commands/history.ts",
+            "state": "present",
+            "size": 13967,
+            "sha256": "ec1bd33ef60ce6b737e8a955d9e02cb08b14fd04362ddff5925e96c98f98dabe"
+          },
+          {
+            "path": "src/commands/init.ts",
+            "state": "present",
+            "size": 2515,
+            "sha256": "8d6073de1c79091c9e8dbceed408d08da656f9f7f402d1aabe7f1a2f5179cc80"
+          },
+          {
+            "path": "src/commands/replay.ts",
+            "state": "present",
+            "size": 11310,
+            "sha256": "8d8826e137d862571fe0528c29f7aac4a40c2a0925f46d6b55b763a58bd443e1"
+          },
+          {
+            "path": "src/commands/start.ts",
+            "state": "present",
+            "size": 7158,
+            "sha256": "1771ab49dd5af52c9f86214f53cfa39ed11c43054dde6ee2d3c2026290038f75"
+          },
+          {
+            "path": "src/commands/status.ts",
+            "state": "present",
+            "size": 19210,
+            "sha256": "0d50315def5ca09abc9e00863082fbedfc7a6e88f5fbf8677eebb5a083181687"
+          },
+          {
+            "path": "src/commands/verify.ts",
+            "state": "present",
+            "size": 12335,
+            "sha256": "1038fc2cccf2de174d5d324a4770d52ca53e7aa1e5fbe7d5ef3036e411b8d045"
           },
           {
             "path": "src/core/baseframe.ts",
             "state": "present",
-            "size": 49309,
-            "sha256": "112a50a74fb5ee2b9a64634d8d4514a29d9ae08e7d71eeea587ddafc2ff98324"
+            "size": 51669,
+            "sha256": "7dc6c1beea95bd8c788fe44cdbf94d486d0789c689f4bd80c1e7a9287de3314a"
+          },
+          {
+            "path": "src/core/changed-files.ts",
+            "state": "present",
+            "size": 4076,
+            "sha256": "bd886bde9416ff323ec035bce608265343dea8f09b6d3b7d88c986a55821ce8a"
           },
           {
             "path": "src/core/config.ts",
             "state": "present",
-            "size": 3688,
-            "sha256": "2deb6d0341cd0bf843ca0849cedf89d612cde249cb401d05acf0f2e70a3f1a51"
+            "size": 12875,
+            "sha256": "6a2787042323d804793eb2869ce57692808a896e1c9f1fbd56b177f0397e5ad2"
+          },
+          {
+            "path": "src/core/doctor.ts",
+            "state": "present",
+            "size": 11088,
+            "sha256": "2d93493da3567d7128b82cf4c20e366afbb23eb8ae2e6d849e04cdc9f749a642"
+          },
+          {
+            "path": "src/core/fs-safe.ts",
+            "state": "present",
+            "size": 6700,
+            "sha256": "92774bfad79ae0d62f6824a630db4619f6f9e1cad5d0026ae3361ae5d856f0ee"
+          },
+          {
+            "path": "src/core/git.ts",
+            "state": "present",
+            "size": 7058,
+            "sha256": "e610f6fc07c7ba4526ce1f06b17712f62bd9b5155d3314f896acbbdb2a8b52bb"
           },
           {
             "path": "src/core/guard.ts",
             "state": "present",
-            "size": 8244,
-            "sha256": "a543c0db0c0aa412519fc0868a8e53ae899bd6e75f9b876401e1bc6da56dcd60"
+            "size": 9951,
+            "sha256": "524cd1a63450c266a85f640300f1529442d7491601270befd5bf7d1752591fee"
+          },
+          {
+            "path": "src/core/output.ts",
+            "state": "present",
+            "size": 25223,
+            "sha256": "4e332412405e982b217556010f1ef16d1944452f16b73c617bf519ce6d3ac9e0"
+          },
+          {
+            "path": "src/core/paths.ts",
+            "state": "present",
+            "size": 1052,
+            "sha256": "58de460cacf2421f65fc3e848e2f920232312224cfc4eb67deb9c21110f7e5aa"
+          },
+          {
+            "path": "src/core/process.ts",
+            "state": "present",
+            "size": 10760,
+            "sha256": "4d57782845b7af334c09b5376e99c04af025691bb489ce1afd4782ecb585ef75"
+          },
+          {
+            "path": "src/core/project-review-contract.ts",
+            "state": "present",
+            "size": 25307,
+            "sha256": "2100bdf35193246ffac3ce4ca7f7faa49756ec5085138e3acedec3060928b34e"
+          },
+          {
+            "path": "src/core/project.ts",
+            "state": "present",
+            "size": 2305,
+            "sha256": "c27db3c76c164baefc5efd64b5e5eb617ed73c393b6df0627ddff71c9885a241"
+          },
+          {
+            "path": "src/core/proof-calibration.ts",
+            "state": "present",
+            "size": 17316,
+            "sha256": "0ec89bf648105f76bcabb11766ce26c0bd8e05de42cc4a4cd49f8f075ed812d1"
+          },
+          {
+            "path": "src/core/proof-kind.ts",
+            "state": "present",
+            "size": 6454,
+            "sha256": "f7f90e0a61813258fb6b163a2f8062e8b910fff25645733e8d88029a3811fd09"
           },
           {
             "path": "src/core/proof-snapshot.ts",
             "state": "present",
-            "size": 7490,
-            "sha256": "3a80d747d52fe7175c568b623068dd0f42525e4b2729fb72da86f435ad075a15"
+            "size": 8048,
+            "sha256": "d4fa326e294e3725c28e209ab1fb74b9f2793bdd473900b6ebf001cdf255fd3c"
+          },
+          {
+            "path": "src/core/review-contract.ts",
+            "state": "present",
+            "size": 13826,
+            "sha256": "140273268bd06de10243d406fd1257f32d4c54dacc3972921d049eea74a30ba3"
+          },
+          {
+            "path": "src/core/review-intelligence.ts",
+            "state": "present",
+            "size": 69298,
+            "sha256": "6f8dd60015705eabaaf2728087cee959786c5f5cf0f523496bef9ea92695e76e"
           },
           {
             "path": "src/core/review-passport.ts",
             "state": "present",
-            "size": 23467,
-            "sha256": "eb84502cc7497943369463afc4ebe8fc41107bd5b00155871e315254606c8550"
+            "size": 29411,
+            "sha256": "05facc03ed474870e759c615c888c9d4d713287d5e265eb3962d09d72e7de09f"
           },
           {
-            "path": "src/types/index.ts",
+            "path": "src/core/risk.ts",
             "state": "present",
-            "size": 20897,
-            "sha256": "5290570154e6b697466b6b3c7440a8ff6c95516814e2b1403aba1b9bcd9685da"
+            "size": 4711,
+            "sha256": "ab5ea4983eeeb4655bf8f3c3110a3e978bbc19befc49543282ff46b8213543db"
+          },
+          {
+            "path": "src/core/session.ts",
+            "state": "present",
+            "size": 24658,
+            "sha256": "75c55cfc18efdd8289a740d49cfe208a1a4fa7edfc2ce02e4b8b30c2c58b1234"
+          },
+          {
+            "path": "src/core/verification.ts",
+            "state": "present",
+            "size": 18581,
+            "sha256": "2a8c6e4d7a62b4b9166af0782ca45dfc2f8abe3ce1b5a6e53cefebb5fa6a6079"
+          },
+          {
+            "path": "src/renderers/html-replay.ts",
+            "state": "present",
+            "size": 64021,
+            "sha256": "9924a7f8922b4756ad64c2b3f89414eeabfa56a105f66ef3c7315a21e95967c5"
+          },
+          {
+            "path": "src/renderers/markdown-report.ts",
+            "state": "present",
+            "size": 18250,
+            "sha256": "e5d049a4f2f6a8370d245420c9fecc00cf7c5dc72e62923d1b885471c30a76ff"
+          },
+          {
+            "path": "src/renderers/resume-prompt.ts",
+            "state": "present",
+            "size": 13995,
+            "sha256": "293cf31f74c28af2758bb1b7bc0a256ab7542d453fad40c49c9058bc9a9edaa7"
+          },
+          {
+            "path": "tests/adapters/agentloopkit.test.ts",
+            "state": "present",
+            "size": 10234,
+            "sha256": "34c8676cc17f88d17774dd12cce2c6b8d33b5f4a93c516a0cfb47fb8acbd9e9b"
+          },
+          {
+            "path": "tests/adapters/projscan.test.ts",
+            "state": "present",
+            "size": 8950,
+            "sha256": "9caf7aea6b0dca4d49e4170549d6f2086b6f6891ca748c0a87fa915fdc38781f"
+          },
+          {
+            "path": "tests/adapters/tool-runner.test.ts",
+            "state": "present",
+            "size": 6764,
+            "sha256": "06c646976d9ddac9a2e0c84b6bbc3bc6eb2502546be3fba517dd478c7a06e47c"
+          },
+          {
+            "path": "tests/commands/baseframe.test.ts",
+            "state": "present",
+            "size": 27205,
+            "sha256": "b94e6ead16663ee9fe14029ef83335b94a3a61ebb799511ca9c83a23b56c544f"
+          },
+          {
+            "path": "tests/commands/finish.test.ts",
+            "state": "present",
+            "size": 26424,
+            "sha256": "927b68db55a6dc10bae3c822045794e1819d3140eeb2f2a997f839c7ffa93793"
           },
           {
             "path": "tests/commands/guard.test.ts",
             "state": "present",
-            "size": 24012,
-            "sha256": "a6351313c01b82db9832a1d53be87926fceea7e35393be56b48529c2d5100b7b"
+            "size": 35995,
+            "sha256": "04c35d889b02729f5760fdd3132a0b4837b15667816f7065b5edddd14dafa7f6"
+          },
+          {
+            "path": "tests/commands/handoff.test.ts",
+            "state": "present",
+            "size": 3689,
+            "sha256": "6f592460ac70858aac391c3007bf13cd37a09d99a139182a1985696de73bd0c6"
+          },
+          {
+            "path": "tests/commands/history.test.ts",
+            "state": "present",
+            "size": 35785,
+            "sha256": "fe6cef100d939c5276b58c279209abd6346d5eaccf48488c2682c4f1bce8e90f"
+          },
+          {
+            "path": "tests/commands/start.test.ts",
+            "state": "present",
+            "size": 1418,
+            "sha256": "ea09559336fdfc5e946d9444385aee8f0c0b7b2c15d49b3af76fcf9f97bf344d"
+          },
+          {
+            "path": "tests/commands/verify.test.ts",
+            "state": "present",
+            "size": 19452,
+            "sha256": "ec04beabab83ff2418396cd343d772f2ba3c98bdfed314dfc86c4efc49f807ef"
+          },
+          {
+            "path": "tests/commands/workflow.test.ts",
+            "state": "present",
+            "size": 42038,
+            "sha256": "1c97a95708c28a8e07f0bf7d5178395af6a257c50115d4337c3f21db8bfb2705"
+          },
+          {
+            "path": "tests/core/baseframe.test.ts",
+            "state": "present",
+            "size": 38627,
+            "sha256": "af30c82c8535aa99858cde1d181d8c3727894fca14c5fa5e0c2adce9f74ef0a6"
+          },
+          {
+            "path": "tests/core/changed-files.test.ts",
+            "state": "present",
+            "size": 6105,
+            "sha256": "1456f264ee4be3533c939ec7edf56d707ab937db50959854643042b0c6f3ccfb"
           },
           {
             "path": "tests/core/config.test.ts",
             "state": "present",
-            "size": 5939,
-            "sha256": "209d0e62b18f30e91dfd1097dcc2c3b6a50197b093d2135ae9914b45e3a39dec"
+            "size": 12698,
+            "sha256": "6b87afdca4e47ab6881837687e1b76e0ed0ce5d85da0e6fe6869daeddc2f02fb"
+          },
+          {
+            "path": "tests/core/doctor.test.ts",
+            "state": "present",
+            "size": 27767,
+            "sha256": "b55f276f19928deeba6b21c4ab7c7f6773ee3bcdf900d0f22678b7d0f65685b3"
+          },
+          {
+            "path": "tests/core/fs-safe.test.ts",
+            "state": "present",
+            "size": 10359,
+            "sha256": "84537ccffc91cbfccaf1544e6e9596e975cfccb447caa7cb33b3fe6852d582b8"
+          },
+          {
+            "path": "tests/core/git.test.ts",
+            "state": "present",
+            "size": 7319,
+            "sha256": "a6e5c66a09c74901b3c9acc042b122ab65d5f3ca1ebdb0ea734fee40c2352c5c"
+          },
+          {
+            "path": "tests/core/guard.test.ts",
+            "state": "present",
+            "size": 17503,
+            "sha256": "7614cf62bb24944c68c861f4c20c32e2b3bdd9d52551ad9635034ee38f7a2016"
+          },
+          {
+            "path": "tests/core/ids.test.ts",
+            "state": "present",
+            "size": 1900,
+            "sha256": "25f7f29f5422ffa765b14edf28dfad722548cab88fc945c4d166775411e085a8"
+          },
+          {
+            "path": "tests/core/output.test.ts",
+            "state": "present",
+            "size": 11568,
+            "sha256": "39fdd1dfa6126d3a2c693a14cd324ed044dc1d3e227f81be43d8fd119cc9d67c"
+          },
+          {
+            "path": "tests/core/process.test.ts",
+            "state": "present",
+            "size": 4365,
+            "sha256": "ec9463297cc27553d99824fa505d7bc063981aa4be0711b994017c5a15e7f28e"
+          },
+          {
+            "path": "tests/core/project-review-contract.test.ts",
+            "state": "present",
+            "size": 15291,
+            "sha256": "bd55d430cf2028d40cae05e1634d1ef6edf5d465de851452cd8ce67245f4c0f7"
+          },
+          {
+            "path": "tests/core/project.test.ts",
+            "state": "present",
+            "size": 3377,
+            "sha256": "75c67d2eb6c83ea6aa08a1487ef9853b345cded4b685b0f87aadca94444d2b98"
+          },
+          {
+            "path": "tests/core/proof-calibration.test.ts",
+            "state": "present",
+            "size": 19235,
+            "sha256": "3b4af4ca1277463a5089e60a16ea63c0b06cbff772d1b897b5c3f7cf463ca017"
+          },
+          {
+            "path": "tests/core/proof-snapshot.test.ts",
+            "state": "present",
+            "size": 14094,
+            "sha256": "c8c3b61df6a77526edb9eb565ace0f8c37847d2c103fb1a89fe7aa60db0f5355"
+          },
+          {
+            "path": "tests/core/review-contract.test.ts",
+            "state": "present",
+            "size": 22482,
+            "sha256": "3a4bb3e7ff5b0ce1a22f444f92d871f287acaeb1095df03202a6d170daa02e51"
+          },
+          {
+            "path": "tests/core/review-intelligence.test.ts",
+            "state": "present",
+            "size": 83450,
+            "sha256": "8907d8c7a5f6c69c6c48e5b934e0a2c0c3f643027916b4f5a87f9d2e9f9cd74e"
+          },
+          {
+            "path": "tests/core/review-passport.test.ts",
+            "state": "present",
+            "size": 32029,
+            "sha256": "fcf8c0c6ec831165db4dbfc62ff913314c7dffaecf2c93958e566d693f10c12d"
+          },
+          {
+            "path": "tests/core/risk.test.ts",
+            "state": "present",
+            "size": 3333,
+            "sha256": "649b5fa682613af9b808f88773ffe7010a7f5a99c15bc7a4863e52edebfc7d9b"
+          },
+          {
+            "path": "tests/core/session.test.ts",
+            "state": "present",
+            "size": 29345,
+            "sha256": "0179d51bb9c5ca1f0c25bb14431e5b859331824a912f5efb57d2ad17d5eaa13e"
+          },
+          {
+            "path": "tests/core/verification.test.ts",
+            "state": "present",
+            "size": 14325,
+            "sha256": "922d41555f7be64450f752db12990a982b76414b990dd7ce41573199f964ec73"
+          },
+          {
+            "path": "tests/core/work-hint.test.ts",
+            "state": "present",
+            "size": 13195,
+            "sha256": "5dab5fb78f1e87643d7f91148c1f2b27f2d71cfabd3e453184f085a71ee2be17"
+          },
+          {
+            "path": "tests/renderers/html-replay.test.ts",
+            "state": "present",
+            "size": 58558,
+            "sha256": "95b919929025824487d861fc4c657c49fec937f8a36e5d218a1902019a8b9f3a"
+          },
+          {
+            "path": "tests/renderers/markdown-report.test.ts",
+            "state": "present",
+            "size": 44406,
+            "sha256": "fd86233c4187f210f4a83b47df1fc850971d5d2685e9af8c4834ad797843a6ed"
+          },
+          {
+            "path": "tests/renderers/resume-prompt.test.ts",
+            "state": "present",
+            "size": 19651,
+            "sha256": "3f8f39dac57381633c51412b0a8ce9868fb9a7dc9511473b363d25d4d7242dcf"
           }
         ],
-        "fingerprintHash": "da4ee51dd46d4f19a2165aef2069458c2da0ff29a785d22d4aaa374c86c2c7b9"
+        "fingerprintHash": "b1bda57a3826e59a2cf2d20b2a21fa056633847efdaaba2d420b00f09f76ddd8"
+      }
+    },
+    {
+      "command": "npm run typecheck",
+      "startedAt": "2026-12-26T14:32:50.127Z",
+      "finishedAt": "2026-12-26T14:32:52.426Z",
+      "durationMs": 2299,
+      "exitCode": 0,
+      "status": "passed",
+      "stdoutPath": ".agentflight/evidence/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6/verification-2.stdout.txt",
+      "stderrPath": ".agentflight/evidence/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6/verification-2.stderr.txt",
+      "outputExcerpt": "> agentflight@0.16.6 typecheck\n> tsc --noEmit -p tsconfig.json",
+      "proofSnapshot": {
+        "schemaVersion": 1,
+        "capturedAt": "2026-12-26T14:32:52.426Z",
+        "gitCommit": "9485f55",
+        "source": "git_status",
+        "changedFiles": [
+          "CHANGELOG.md",
+          "package-lock.json",
+          "package.json",
+          "src/adapters/agentloopkit.ts",
+          "src/adapters/projscan.ts",
+          "src/adapters/tool-runner.ts",
+          "src/commands/baseframe-result.ts",
+          "src/commands/doctor.ts",
+          "src/commands/finalize.ts",
+          "src/commands/guard.ts",
+          "src/commands/handoff.ts",
+          "src/commands/history.ts",
+          "src/commands/init.ts",
+          "src/commands/replay.ts",
+          "src/commands/start.ts",
+          "src/commands/status.ts",
+          "src/commands/verify.ts",
+          "src/core/baseframe.ts",
+          "src/core/changed-files.ts",
+          "src/core/config.ts",
+          "src/core/doctor.ts",
+          "src/core/fs-safe.ts",
+          "src/core/git.ts",
+          "src/core/guard.ts",
+          "src/core/output.ts",
+          "src/core/paths.ts",
+          "src/core/process.ts",
+          "src/core/project-review-contract.ts",
+          "src/core/project.ts",
+          "src/core/proof-calibration.ts",
+          "src/core/proof-kind.ts",
+          "src/core/proof-snapshot.ts",
+          "src/core/review-contract.ts",
+          "src/core/review-intelligence.ts",
+          "src/core/review-passport.ts",
+          "src/core/risk.ts",
+          "src/core/session.ts",
+          "src/core/verification.ts",
+          "src/renderers/html-replay.ts",
+          "src/renderers/markdown-report.ts",
+          "src/renderers/resume-prompt.ts",
+          "tests/adapters/agentloopkit.test.ts",
+          "tests/adapters/projscan.test.ts",
+          "tests/adapters/tool-runner.test.ts",
+          "tests/commands/baseframe.test.ts",
+          "tests/commands/finish.test.ts",
+          "tests/commands/guard.test.ts",
+          "tests/commands/handoff.test.ts",
+          "tests/commands/history.test.ts",
+          "tests/commands/start.test.ts",
+          "tests/commands/verify.test.ts",
+          "tests/commands/workflow.test.ts",
+          "tests/core/baseframe.test.ts",
+          "tests/core/changed-files.test.ts",
+          "tests/core/config.test.ts",
+          "tests/core/doctor.test.ts",
+          "tests/core/fs-safe.test.ts",
+          "tests/core/git.test.ts",
+          "tests/core/guard.test.ts",
+          "tests/core/ids.test.ts",
+          "tests/core/output.test.ts",
+          "tests/core/process.test.ts",
+          "tests/core/project-review-contract.test.ts",
+          "tests/core/project.test.ts",
+          "tests/core/proof-calibration.test.ts",
+          "tests/core/proof-snapshot.test.ts",
+          "tests/core/review-contract.test.ts",
+          "tests/core/review-intelligence.test.ts",
+          "tests/core/review-passport.test.ts",
+          "tests/core/risk.test.ts",
+          "tests/core/session.test.ts",
+          "tests/core/verification.test.ts",
+          "tests/core/work-hint.test.ts",
+          "tests/renderers/html-replay.test.ts",
+          "tests/renderers/markdown-report.test.ts",
+          "tests/renderers/resume-prompt.test.ts"
+        ],
+        "hashAlgorithm": "sha256",
+        "files": [
+          {
+            "path": "CHANGELOG.md",
+            "state": "present",
+            "size": 59337,
+            "sha256": "e4907f8452aa3006b2b4ae65f61b8c299f7db843252049c0faf2270d8ea1bc7a"
+          },
+          {
+            "path": "package-lock.json",
+            "state": "present",
+            "size": 176284,
+            "sha256": "2e1db673fcead4ebff2a94b5648b88ca9b2602b9f888fa5281cbd3c7f5e96e55"
+          },
+          {
+            "path": "package.json",
+            "state": "present",
+            "size": 2942,
+            "sha256": "75a4ca78a6ff49e4f85f991e834f347902e5ddfdc0c871794c5e8b6eb77b3425"
+          },
+          {
+            "path": "src/adapters/agentloopkit.ts",
+            "state": "present",
+            "size": 3877,
+            "sha256": "18d670d9ba4237bb2cd59e040a62c08eae16349da6ce021892a58ace5b1ed9d7"
+          },
+          {
+            "path": "src/adapters/projscan.ts",
+            "state": "present",
+            "size": 2257,
+            "sha256": "ab5b1a00edf22cac0609739b23cb89e0c7980bf0ce0c326875175c6c2638dd40"
+          },
+          {
+            "path": "src/adapters/tool-runner.ts",
+            "state": "present",
+            "size": 3710,
+            "sha256": "4247afc8ab92ba81cabc90e1641b8fed7ffc83501fa3dbc65a05d3ea0521d736"
+          },
+          {
+            "path": "src/commands/baseframe-result.ts",
+            "state": "present",
+            "size": 4342,
+            "sha256": "f1584eb5b68e6f8bcfac87fcecb36533635befaa6eced03d1cdeb219ae20ce27"
+          },
+          {
+            "path": "src/commands/doctor.ts",
+            "state": "present",
+            "size": 10999,
+            "sha256": "5601636367692ee89d9554443fce60a919604f8589f75e0ff0dcc04517cacc46"
+          },
+          {
+            "path": "src/commands/finalize.ts",
+            "state": "present",
+            "size": 4974,
+            "sha256": "bb1008f225645f45b3ec845eca3869ff02a0ccb610ba2301525ab4ab142ede7a"
+          },
+          {
+            "path": "src/commands/guard.ts",
+            "state": "present",
+            "size": 11810,
+            "sha256": "0ea1ec8702c704109971e676f86ea72308de3918d67658565127eafca5a8f14c"
+          },
+          {
+            "path": "src/commands/handoff.ts",
+            "state": "present",
+            "size": 44366,
+            "sha256": "49d7ec06a007a46b29eb9e86807ac9c100b170b680803066cf12b099e7f2c481"
+          },
+          {
+            "path": "src/commands/history.ts",
+            "state": "present",
+            "size": 13967,
+            "sha256": "ec1bd33ef60ce6b737e8a955d9e02cb08b14fd04362ddff5925e96c98f98dabe"
+          },
+          {
+            "path": "src/commands/init.ts",
+            "state": "present",
+            "size": 2515,
+            "sha256": "8d6073de1c79091c9e8dbceed408d08da656f9f7f402d1aabe7f1a2f5179cc80"
+          },
+          {
+            "path": "src/commands/replay.ts",
+            "state": "present",
+            "size": 11310,
+            "sha256": "8d8826e137d862571fe0528c29f7aac4a40c2a0925f46d6b55b763a58bd443e1"
+          },
+          {
+            "path": "src/commands/start.ts",
+            "state": "present",
+            "size": 7158,
+            "sha256": "1771ab49dd5af52c9f86214f53cfa39ed11c43054dde6ee2d3c2026290038f75"
+          },
+          {
+            "path": "src/commands/status.ts",
+            "state": "present",
+            "size": 19210,
+            "sha256": "0d50315def5ca09abc9e00863082fbedfc7a6e88f5fbf8677eebb5a083181687"
+          },
+          {
+            "path": "src/commands/verify.ts",
+            "state": "present",
+            "size": 12335,
+            "sha256": "1038fc2cccf2de174d5d324a4770d52ca53e7aa1e5fbe7d5ef3036e411b8d045"
+          },
+          {
+            "path": "src/core/baseframe.ts",
+            "state": "present",
+            "size": 51669,
+            "sha256": "7dc6c1beea95bd8c788fe44cdbf94d486d0789c689f4bd80c1e7a9287de3314a"
+          },
+          {
+            "path": "src/core/changed-files.ts",
+            "state": "present",
+            "size": 4076,
+            "sha256": "bd886bde9416ff323ec035bce608265343dea8f09b6d3b7d88c986a55821ce8a"
+          },
+          {
+            "path": "src/core/config.ts",
+            "state": "present",
+            "size": 12875,
+            "sha256": "6a2787042323d804793eb2869ce57692808a896e1c9f1fbd56b177f0397e5ad2"
+          },
+          {
+            "path": "src/core/doctor.ts",
+            "state": "present",
+            "size": 11088,
+            "sha256": "2d93493da3567d7128b82cf4c20e366afbb23eb8ae2e6d849e04cdc9f749a642"
+          },
+          {
+            "path": "src/core/fs-safe.ts",
+            "state": "present",
+            "size": 6700,
+            "sha256": "92774bfad79ae0d62f6824a630db4619f6f9e1cad5d0026ae3361ae5d856f0ee"
+          },
+          {
+            "path": "src/core/git.ts",
+            "state": "present",
+            "size": 7058,
+            "sha256": "e610f6fc07c7ba4526ce1f06b17712f62bd9b5155d3314f896acbbdb2a8b52bb"
+          },
+          {
+            "path": "src/core/guard.ts",
+            "state": "present",
+            "size": 9951,
+            "sha256": "524cd1a63450c266a85f640300f1529442d7491601270befd5bf7d1752591fee"
+          },
+          {
+            "path": "src/core/output.ts",
+            "state": "present",
+            "size": 25223,
+            "sha256": "4e332412405e982b217556010f1ef16d1944452f16b73c617bf519ce6d3ac9e0"
+          },
+          {
+            "path": "src/core/paths.ts",
+            "state": "present",
+            "size": 1052,
+            "sha256": "58de460cacf2421f65fc3e848e2f920232312224cfc4eb67deb9c21110f7e5aa"
+          },
+          {
+            "path": "src/core/process.ts",
+            "state": "present",
+            "size": 10760,
+            "sha256": "4d57782845b7af334c09b5376e99c04af025691bb489ce1afd4782ecb585ef75"
+          },
+          {
+            "path": "src/core/project-review-contract.ts",
+            "state": "present",
+            "size": 25307,
+            "sha256": "2100bdf35193246ffac3ce4ca7f7faa49756ec5085138e3acedec3060928b34e"
+          },
+          {
+            "path": "src/core/project.ts",
+            "state": "present",
+            "size": 2305,
+            "sha256": "c27db3c76c164baefc5efd64b5e5eb617ed73c393b6df0627ddff71c9885a241"
+          },
+          {
+            "path": "src/core/proof-calibration.ts",
+            "state": "present",
+            "size": 17316,
+            "sha256": "0ec89bf648105f76bcabb11766ce26c0bd8e05de42cc4a4cd49f8f075ed812d1"
+          },
+          {
+            "path": "src/core/proof-kind.ts",
+            "state": "present",
+            "size": 6454,
+            "sha256": "f7f90e0a61813258fb6b163a2f8062e8b910fff25645733e8d88029a3811fd09"
+          },
+          {
+            "path": "src/core/proof-snapshot.ts",
+            "state": "present",
+            "size": 8048,
+            "sha256": "d4fa326e294e3725c28e209ab1fb74b9f2793bdd473900b6ebf001cdf255fd3c"
+          },
+          {
+            "path": "src/core/review-contract.ts",
+            "state": "present",
+            "size": 13826,
+            "sha256": "140273268bd06de10243d406fd1257f32d4c54dacc3972921d049eea74a30ba3"
+          },
+          {
+            "path": "src/core/review-intelligence.ts",
+            "state": "present",
+            "size": 69298,
+            "sha256": "6f8dd60015705eabaaf2728087cee959786c5f5cf0f523496bef9ea92695e76e"
+          },
+          {
+            "path": "src/core/review-passport.ts",
+            "state": "present",
+            "size": 29411,
+            "sha256": "05facc03ed474870e759c615c888c9d4d713287d5e265eb3962d09d72e7de09f"
+          },
+          {
+            "path": "src/core/risk.ts",
+            "state": "present",
+            "size": 4711,
+            "sha256": "ab5ea4983eeeb4655bf8f3c3110a3e978bbc19befc49543282ff46b8213543db"
+          },
+          {
+            "path": "src/core/session.ts",
+            "state": "present",
+            "size": 24658,
+            "sha256": "75c55cfc18efdd8289a740d49cfe208a1a4fa7edfc2ce02e4b8b30c2c58b1234"
+          },
+          {
+            "path": "src/core/verification.ts",
+            "state": "present",
+            "size": 18581,
+            "sha256": "2a8c6e4d7a62b4b9166af0782ca45dfc2f8abe3ce1b5a6e53cefebb5fa6a6079"
+          },
+          {
+            "path": "src/renderers/html-replay.ts",
+            "state": "present",
+            "size": 64021,
+            "sha256": "9924a7f8922b4756ad64c2b3f89414eeabfa56a105f66ef3c7315a21e95967c5"
+          },
+          {
+            "path": "src/renderers/markdown-report.ts",
+            "state": "present",
+            "size": 18250,
+            "sha256": "e5d049a4f2f6a8370d245420c9fecc00cf7c5dc72e62923d1b885471c30a76ff"
+          },
+          {
+            "path": "src/renderers/resume-prompt.ts",
+            "state": "present",
+            "size": 13995,
+            "sha256": "293cf31f74c28af2758bb1b7bc0a256ab7542d453fad40c49c9058bc9a9edaa7"
+          },
+          {
+            "path": "tests/adapters/agentloopkit.test.ts",
+            "state": "present",
+            "size": 10234,
+            "sha256": "34c8676cc17f88d17774dd12cce2c6b8d33b5f4a93c516a0cfb47fb8acbd9e9b"
+          },
+          {
+            "path": "tests/adapters/projscan.test.ts",
+            "state": "present",
+            "size": 8950,
+            "sha256": "9caf7aea6b0dca4d49e4170549d6f2086b6f6891ca748c0a87fa915fdc38781f"
+          },
+          {
+            "path": "tests/adapters/tool-runner.test.ts",
+            "state": "present",
+            "size": 6764,
+            "sha256": "06c646976d9ddac9a2e0c84b6bbc3bc6eb2502546be3fba517dd478c7a06e47c"
+          },
+          {
+            "path": "tests/commands/baseframe.test.ts",
+            "state": "present",
+            "size": 27205,
+            "sha256": "b94e6ead16663ee9fe14029ef83335b94a3a61ebb799511ca9c83a23b56c544f"
+          },
+          {
+            "path": "tests/commands/finish.test.ts",
+            "state": "present",
+            "size": 26424,
+            "sha256": "927b68db55a6dc10bae3c822045794e1819d3140eeb2f2a997f839c7ffa93793"
+          },
+          {
+            "path": "tests/commands/guard.test.ts",
+            "state": "present",
+            "size": 35995,
+            "sha256": "04c35d889b02729f5760fdd3132a0b4837b15667816f7065b5edddd14dafa7f6"
+          },
+          {
+            "path": "tests/commands/handoff.test.ts",
+            "state": "present",
+            "size": 3689,
+            "sha256": "6f592460ac70858aac391c3007bf13cd37a09d99a139182a1985696de73bd0c6"
+          },
+          {
+            "path": "tests/commands/history.test.ts",
+            "state": "present",
+            "size": 35785,
+            "sha256": "fe6cef100d939c5276b58c279209abd6346d5eaccf48488c2682c4f1bce8e90f"
+          },
+          {
+            "path": "tests/commands/start.test.ts",
+            "state": "present",
+            "size": 1418,
+            "sha256": "ea09559336fdfc5e946d9444385aee8f0c0b7b2c15d49b3af76fcf9f97bf344d"
+          },
+          {
+            "path": "tests/commands/verify.test.ts",
+            "state": "present",
+            "size": 19452,
+            "sha256": "ec04beabab83ff2418396cd343d772f2ba3c98bdfed314dfc86c4efc49f807ef"
+          },
+          {
+            "path": "tests/commands/workflow.test.ts",
+            "state": "present",
+            "size": 42038,
+            "sha256": "1c97a95708c28a8e07f0bf7d5178395af6a257c50115d4337c3f21db8bfb2705"
+          },
+          {
+            "path": "tests/core/baseframe.test.ts",
+            "state": "present",
+            "size": 38627,
+            "sha256": "af30c82c8535aa99858cde1d181d8c3727894fca14c5fa5e0c2adce9f74ef0a6"
+          },
+          {
+            "path": "tests/core/changed-files.test.ts",
+            "state": "present",
+            "size": 6105,
+            "sha256": "1456f264ee4be3533c939ec7edf56d707ab937db50959854643042b0c6f3ccfb"
+          },
+          {
+            "path": "tests/core/config.test.ts",
+            "state": "present",
+            "size": 12698,
+            "sha256": "6b87afdca4e47ab6881837687e1b76e0ed0ce5d85da0e6fe6869daeddc2f02fb"
+          },
+          {
+            "path": "tests/core/doctor.test.ts",
+            "state": "present",
+            "size": 27767,
+            "sha256": "b55f276f19928deeba6b21c4ab7c7f6773ee3bcdf900d0f22678b7d0f65685b3"
+          },
+          {
+            "path": "tests/core/fs-safe.test.ts",
+            "state": "present",
+            "size": 10359,
+            "sha256": "84537ccffc91cbfccaf1544e6e9596e975cfccb447caa7cb33b3fe6852d582b8"
+          },
+          {
+            "path": "tests/core/git.test.ts",
+            "state": "present",
+            "size": 7319,
+            "sha256": "a6e5c66a09c74901b3c9acc042b122ab65d5f3ca1ebdb0ea734fee40c2352c5c"
+          },
+          {
+            "path": "tests/core/guard.test.ts",
+            "state": "present",
+            "size": 17503,
+            "sha256": "7614cf62bb24944c68c861f4c20c32e2b3bdd9d52551ad9635034ee38f7a2016"
+          },
+          {
+            "path": "tests/core/ids.test.ts",
+            "state": "present",
+            "size": 1900,
+            "sha256": "25f7f29f5422ffa765b14edf28dfad722548cab88fc945c4d166775411e085a8"
+          },
+          {
+            "path": "tests/core/output.test.ts",
+            "state": "present",
+            "size": 11568,
+            "sha256": "39fdd1dfa6126d3a2c693a14cd324ed044dc1d3e227f81be43d8fd119cc9d67c"
+          },
+          {
+            "path": "tests/core/process.test.ts",
+            "state": "present",
+            "size": 4365,
+            "sha256": "ec9463297cc27553d99824fa505d7bc063981aa4be0711b994017c5a15e7f28e"
+          },
+          {
+            "path": "tests/core/project-review-contract.test.ts",
+            "state": "present",
+            "size": 15291,
+            "sha256": "bd55d430cf2028d40cae05e1634d1ef6edf5d465de851452cd8ce67245f4c0f7"
+          },
+          {
+            "path": "tests/core/project.test.ts",
+            "state": "present",
+            "size": 3377,
+            "sha256": "75c67d2eb6c83ea6aa08a1487ef9853b345cded4b685b0f87aadca94444d2b98"
+          },
+          {
+            "path": "tests/core/proof-calibration.test.ts",
+            "state": "present",
+            "size": 19235,
+            "sha256": "3b4af4ca1277463a5089e60a16ea63c0b06cbff772d1b897b5c3f7cf463ca017"
+          },
+          {
+            "path": "tests/core/proof-snapshot.test.ts",
+            "state": "present",
+            "size": 14094,
+            "sha256": "c8c3b61df6a77526edb9eb565ace0f8c37847d2c103fb1a89fe7aa60db0f5355"
+          },
+          {
+            "path": "tests/core/review-contract.test.ts",
+            "state": "present",
+            "size": 22482,
+            "sha256": "3a4bb3e7ff5b0ce1a22f444f92d871f287acaeb1095df03202a6d170daa02e51"
+          },
+          {
+            "path": "tests/core/review-intelligence.test.ts",
+            "state": "present",
+            "size": 83450,
+            "sha256": "8907d8c7a5f6c69c6c48e5b934e0a2c0c3f643027916b4f5a87f9d2e9f9cd74e"
+          },
+          {
+            "path": "tests/core/review-passport.test.ts",
+            "state": "present",
+            "size": 32029,
+            "sha256": "fcf8c0c6ec831165db4dbfc62ff913314c7dffaecf2c93958e566d693f10c12d"
+          },
+          {
+            "path": "tests/core/risk.test.ts",
+            "state": "present",
+            "size": 3333,
+            "sha256": "649b5fa682613af9b808f88773ffe7010a7f5a99c15bc7a4863e52edebfc7d9b"
+          },
+          {
+            "path": "tests/core/session.test.ts",
+            "state": "present",
+            "size": 29345,
+            "sha256": "0179d51bb9c5ca1f0c25bb14431e5b859331824a912f5efb57d2ad17d5eaa13e"
+          },
+          {
+            "path": "tests/core/verification.test.ts",
+            "state": "present",
+            "size": 14325,
+            "sha256": "922d41555f7be64450f752db12990a982b76414b990dd7ce41573199f964ec73"
+          },
+          {
+            "path": "tests/core/work-hint.test.ts",
+            "state": "present",
+            "size": 13195,
+            "sha256": "5dab5fb78f1e87643d7f91148c1f2b27f2d71cfabd3e453184f085a71ee2be17"
+          },
+          {
+            "path": "tests/renderers/html-replay.test.ts",
+            "state": "present",
+            "size": 58558,
+            "sha256": "95b919929025824487d861fc4c657c49fec937f8a36e5d218a1902019a8b9f3a"
+          },
+          {
+            "path": "tests/renderers/markdown-report.test.ts",
+            "state": "present",
+            "size": 44406,
+            "sha256": "fd86233c4187f210f4a83b47df1fc850971d5d2685e9af8c4834ad797843a6ed"
+          },
+          {
+            "path": "tests/renderers/resume-prompt.test.ts",
+            "state": "present",
+            "size": 19651,
+            "sha256": "3f8f39dac57381633c51412b0a8ce9868fb9a7dc9511473b363d25d4d7242dcf"
+          }
+        ],
+        "fingerprintHash": "b1bda57a3826e59a2cf2d20b2a21fa056633847efdaaba2d420b00f09f76ddd8"
       }
     },
     {
       "command": "npm run lint",
-      "startedAt": "2026-12-25T19:21:46.690Z",
-      "finishedAt": "2026-12-25T19:21:48.896Z",
-      "durationMs": 2206,
+      "startedAt": "2026-12-26T14:32:52.757Z",
+      "finishedAt": "2026-12-26T14:32:55.833Z",
+      "durationMs": 3076,
       "exitCode": 0,
       "status": "passed",
-      "stdoutPath": ".agentflight/evidence/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5/verification-2.stdout.txt",
-      "stderrPath": ".agentflight/evidence/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5/verification-2.stderr.txt",
-      "outputExcerpt": "\n> agentflight@0.16.5 lint\n> eslint .",
+      "stdoutPath": ".agentflight/evidence/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6/verification-3.stdout.txt",
+      "stderrPath": ".agentflight/evidence/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6/verification-3.stderr.txt",
+      "outputExcerpt": "> agentflight@0.16.6 lint\n> eslint .",
       "proofSnapshot": {
         "schemaVersion": 1,
-        "capturedAt": "2026-12-25T19:21:48.896Z",
-        "gitCommit": "6237767",
+        "capturedAt": "2026-12-26T14:32:55.833Z",
+        "gitCommit": "9485f55",
         "source": "git_status",
         "changedFiles": [
           "CHANGELOG.md",
           "package-lock.json",
           "package.json",
+          "src/adapters/agentloopkit.ts",
+          "src/adapters/projscan.ts",
+          "src/adapters/tool-runner.ts",
+          "src/commands/baseframe-result.ts",
+          "src/commands/doctor.ts",
+          "src/commands/finalize.ts",
           "src/commands/guard.ts",
+          "src/commands/handoff.ts",
+          "src/commands/history.ts",
+          "src/commands/init.ts",
+          "src/commands/replay.ts",
+          "src/commands/start.ts",
+          "src/commands/status.ts",
+          "src/commands/verify.ts",
           "src/core/baseframe.ts",
+          "src/core/changed-files.ts",
           "src/core/config.ts",
+          "src/core/doctor.ts",
+          "src/core/fs-safe.ts",
+          "src/core/git.ts",
           "src/core/guard.ts",
+          "src/core/output.ts",
+          "src/core/paths.ts",
+          "src/core/process.ts",
+          "src/core/project-review-contract.ts",
+          "src/core/project.ts",
+          "src/core/proof-calibration.ts",
+          "src/core/proof-kind.ts",
           "src/core/proof-snapshot.ts",
+          "src/core/review-contract.ts",
+          "src/core/review-intelligence.ts",
           "src/core/review-passport.ts",
-          "src/types/index.ts",
+          "src/core/risk.ts",
+          "src/core/session.ts",
+          "src/core/verification.ts",
+          "src/renderers/html-replay.ts",
+          "src/renderers/markdown-report.ts",
+          "src/renderers/resume-prompt.ts",
+          "tests/adapters/agentloopkit.test.ts",
+          "tests/adapters/projscan.test.ts",
+          "tests/adapters/tool-runner.test.ts",
+          "tests/commands/baseframe.test.ts",
+          "tests/commands/finish.test.ts",
           "tests/commands/guard.test.ts",
-          "tests/core/config.test.ts"
+          "tests/commands/handoff.test.ts",
+          "tests/commands/history.test.ts",
+          "tests/commands/start.test.ts",
+          "tests/commands/verify.test.ts",
+          "tests/commands/workflow.test.ts",
+          "tests/core/baseframe.test.ts",
+          "tests/core/changed-files.test.ts",
+          "tests/core/config.test.ts",
+          "tests/core/doctor.test.ts",
+          "tests/core/fs-safe.test.ts",
+          "tests/core/git.test.ts",
+          "tests/core/guard.test.ts",
+          "tests/core/ids.test.ts",
+          "tests/core/output.test.ts",
+          "tests/core/process.test.ts",
+          "tests/core/project-review-contract.test.ts",
+          "tests/core/project.test.ts",
+          "tests/core/proof-calibration.test.ts",
+          "tests/core/proof-snapshot.test.ts",
+          "tests/core/review-contract.test.ts",
+          "tests/core/review-intelligence.test.ts",
+          "tests/core/review-passport.test.ts",
+          "tests/core/risk.test.ts",
+          "tests/core/session.test.ts",
+          "tests/core/verification.test.ts",
+          "tests/core/work-hint.test.ts",
+          "tests/renderers/html-replay.test.ts",
+          "tests/renderers/markdown-report.test.ts",
+          "tests/renderers/resume-prompt.test.ts"
         ],
         "hashAlgorithm": "sha256",
         "files": [
           {
             "path": "CHANGELOG.md",
             "state": "present",
-            "size": 56509,
-            "sha256": "71d9133f75c1dd5b993b07730c56a2e1d2e9df8a8e1bfeab8ab8df6238afffe4"
+            "size": 59337,
+            "sha256": "e4907f8452aa3006b2b4ae65f61b8c299f7db843252049c0faf2270d8ea1bc7a"
           },
           {
             "path": "package-lock.json",
             "state": "present",
             "size": 176284,
-            "sha256": "1245134eb95b1f4084697a0b3dc8a38597dcf3a2aa9e6ae0466adaf439ca44f8"
+            "sha256": "2e1db673fcead4ebff2a94b5648b88ca9b2602b9f888fa5281cbd3c7f5e96e55"
           },
           {
             "path": "package.json",
             "state": "present",
             "size": 2942,
-            "sha256": "c4632a5c963242a9e12a14b72365eab222483a5552abdaba0639e668da6b2425"
+            "sha256": "75a4ca78a6ff49e4f85f991e834f347902e5ddfdc0c871794c5e8b6eb77b3425"
+          },
+          {
+            "path": "src/adapters/agentloopkit.ts",
+            "state": "present",
+            "size": 3877,
+            "sha256": "18d670d9ba4237bb2cd59e040a62c08eae16349da6ce021892a58ace5b1ed9d7"
+          },
+          {
+            "path": "src/adapters/projscan.ts",
+            "state": "present",
+            "size": 2257,
+            "sha256": "ab5b1a00edf22cac0609739b23cb89e0c7980bf0ce0c326875175c6c2638dd40"
+          },
+          {
+            "path": "src/adapters/tool-runner.ts",
+            "state": "present",
+            "size": 3710,
+            "sha256": "4247afc8ab92ba81cabc90e1641b8fed7ffc83501fa3dbc65a05d3ea0521d736"
+          },
+          {
+            "path": "src/commands/baseframe-result.ts",
+            "state": "present",
+            "size": 4342,
+            "sha256": "f1584eb5b68e6f8bcfac87fcecb36533635befaa6eced03d1cdeb219ae20ce27"
+          },
+          {
+            "path": "src/commands/doctor.ts",
+            "state": "present",
+            "size": 10999,
+            "sha256": "5601636367692ee89d9554443fce60a919604f8589f75e0ff0dcc04517cacc46"
+          },
+          {
+            "path": "src/commands/finalize.ts",
+            "state": "present",
+            "size": 4974,
+            "sha256": "bb1008f225645f45b3ec845eca3869ff02a0ccb610ba2301525ab4ab142ede7a"
           },
           {
             "path": "src/commands/guard.ts",
             "state": "present",
-            "size": 9968,
-            "sha256": "70b2db5c5c581ec94a56e2c598be7fcae7206252fc562713690b5c2910d89897"
+            "size": 11810,
+            "sha256": "0ea1ec8702c704109971e676f86ea72308de3918d67658565127eafca5a8f14c"
+          },
+          {
+            "path": "src/commands/handoff.ts",
+            "state": "present",
+            "size": 44366,
+            "sha256": "49d7ec06a007a46b29eb9e86807ac9c100b170b680803066cf12b099e7f2c481"
+          },
+          {
+            "path": "src/commands/history.ts",
+            "state": "present",
+            "size": 13967,
+            "sha256": "ec1bd33ef60ce6b737e8a955d9e02cb08b14fd04362ddff5925e96c98f98dabe"
+          },
+          {
+            "path": "src/commands/init.ts",
+            "state": "present",
+            "size": 2515,
+            "sha256": "8d6073de1c79091c9e8dbceed408d08da656f9f7f402d1aabe7f1a2f5179cc80"
+          },
+          {
+            "path": "src/commands/replay.ts",
+            "state": "present",
+            "size": 11310,
+            "sha256": "8d8826e137d862571fe0528c29f7aac4a40c2a0925f46d6b55b763a58bd443e1"
+          },
+          {
+            "path": "src/commands/start.ts",
+            "state": "present",
+            "size": 7158,
+            "sha256": "1771ab49dd5af52c9f86214f53cfa39ed11c43054dde6ee2d3c2026290038f75"
+          },
+          {
+            "path": "src/commands/status.ts",
+            "state": "present",
+            "size": 19210,
+            "sha256": "0d50315def5ca09abc9e00863082fbedfc7a6e88f5fbf8677eebb5a083181687"
+          },
+          {
+            "path": "src/commands/verify.ts",
+            "state": "present",
+            "size": 12335,
+            "sha256": "1038fc2cccf2de174d5d324a4770d52ca53e7aa1e5fbe7d5ef3036e411b8d045"
           },
           {
             "path": "src/core/baseframe.ts",
             "state": "present",
-            "size": 49309,
-            "sha256": "112a50a74fb5ee2b9a64634d8d4514a29d9ae08e7d71eeea587ddafc2ff98324"
+            "size": 51669,
+            "sha256": "7dc6c1beea95bd8c788fe44cdbf94d486d0789c689f4bd80c1e7a9287de3314a"
+          },
+          {
+            "path": "src/core/changed-files.ts",
+            "state": "present",
+            "size": 4076,
+            "sha256": "bd886bde9416ff323ec035bce608265343dea8f09b6d3b7d88c986a55821ce8a"
           },
           {
             "path": "src/core/config.ts",
             "state": "present",
-            "size": 3688,
-            "sha256": "2deb6d0341cd0bf843ca0849cedf89d612cde249cb401d05acf0f2e70a3f1a51"
+            "size": 12875,
+            "sha256": "6a2787042323d804793eb2869ce57692808a896e1c9f1fbd56b177f0397e5ad2"
+          },
+          {
+            "path": "src/core/doctor.ts",
+            "state": "present",
+            "size": 11088,
+            "sha256": "2d93493da3567d7128b82cf4c20e366afbb23eb8ae2e6d849e04cdc9f749a642"
+          },
+          {
+            "path": "src/core/fs-safe.ts",
+            "state": "present",
+            "size": 6700,
+            "sha256": "92774bfad79ae0d62f6824a630db4619f6f9e1cad5d0026ae3361ae5d856f0ee"
+          },
+          {
+            "path": "src/core/git.ts",
+            "state": "present",
+            "size": 7058,
+            "sha256": "e610f6fc07c7ba4526ce1f06b17712f62bd9b5155d3314f896acbbdb2a8b52bb"
           },
           {
             "path": "src/core/guard.ts",
             "state": "present",
-            "size": 8244,
-            "sha256": "a543c0db0c0aa412519fc0868a8e53ae899bd6e75f9b876401e1bc6da56dcd60"
+            "size": 9951,
+            "sha256": "524cd1a63450c266a85f640300f1529442d7491601270befd5bf7d1752591fee"
+          },
+          {
+            "path": "src/core/output.ts",
+            "state": "present",
+            "size": 25223,
+            "sha256": "4e332412405e982b217556010f1ef16d1944452f16b73c617bf519ce6d3ac9e0"
+          },
+          {
+            "path": "src/core/paths.ts",
+            "state": "present",
+            "size": 1052,
+            "sha256": "58de460cacf2421f65fc3e848e2f920232312224cfc4eb67deb9c21110f7e5aa"
+          },
+          {
+            "path": "src/core/process.ts",
+            "state": "present",
+            "size": 10760,
+            "sha256": "4d57782845b7af334c09b5376e99c04af025691bb489ce1afd4782ecb585ef75"
+          },
+          {
+            "path": "src/core/project-review-contract.ts",
+            "state": "present",
+            "size": 25307,
+            "sha256": "2100bdf35193246ffac3ce4ca7f7faa49756ec5085138e3acedec3060928b34e"
+          },
+          {
+            "path": "src/core/project.ts",
+            "state": "present",
+            "size": 2305,
+            "sha256": "c27db3c76c164baefc5efd64b5e5eb617ed73c393b6df0627ddff71c9885a241"
+          },
+          {
+            "path": "src/core/proof-calibration.ts",
+            "state": "present",
+            "size": 17316,
+            "sha256": "0ec89bf648105f76bcabb11766ce26c0bd8e05de42cc4a4cd49f8f075ed812d1"
+          },
+          {
+            "path": "src/core/proof-kind.ts",
+            "state": "present",
+            "size": 6454,
+            "sha256": "f7f90e0a61813258fb6b163a2f8062e8b910fff25645733e8d88029a3811fd09"
           },
           {
             "path": "src/core/proof-snapshot.ts",
             "state": "present",
-            "size": 7490,
-            "sha256": "3a80d747d52fe7175c568b623068dd0f42525e4b2729fb72da86f435ad075a15"
+            "size": 8048,
+            "sha256": "d4fa326e294e3725c28e209ab1fb74b9f2793bdd473900b6ebf001cdf255fd3c"
+          },
+          {
+            "path": "src/core/review-contract.ts",
+            "state": "present",
+            "size": 13826,
+            "sha256": "140273268bd06de10243d406fd1257f32d4c54dacc3972921d049eea74a30ba3"
+          },
+          {
+            "path": "src/core/review-intelligence.ts",
+            "state": "present",
+            "size": 69298,
+            "sha256": "6f8dd60015705eabaaf2728087cee959786c5f5cf0f523496bef9ea92695e76e"
           },
           {
             "path": "src/core/review-passport.ts",
             "state": "present",
-            "size": 23467,
-            "sha256": "eb84502cc7497943369463afc4ebe8fc41107bd5b00155871e315254606c8550"
+            "size": 29411,
+            "sha256": "05facc03ed474870e759c615c888c9d4d713287d5e265eb3962d09d72e7de09f"
           },
           {
-            "path": "src/types/index.ts",
+            "path": "src/core/risk.ts",
             "state": "present",
-            "size": 20897,
-            "sha256": "5290570154e6b697466b6b3c7440a8ff6c95516814e2b1403aba1b9bcd9685da"
+            "size": 4711,
+            "sha256": "ab5ea4983eeeb4655bf8f3c3110a3e978bbc19befc49543282ff46b8213543db"
+          },
+          {
+            "path": "src/core/session.ts",
+            "state": "present",
+            "size": 24658,
+            "sha256": "75c55cfc18efdd8289a740d49cfe208a1a4fa7edfc2ce02e4b8b30c2c58b1234"
+          },
+          {
+            "path": "src/core/verification.ts",
+            "state": "present",
+            "size": 18581,
+            "sha256": "2a8c6e4d7a62b4b9166af0782ca45dfc2f8abe3ce1b5a6e53cefebb5fa6a6079"
+          },
+          {
+            "path": "src/renderers/html-replay.ts",
+            "state": "present",
+            "size": 64021,
+            "sha256": "9924a7f8922b4756ad64c2b3f89414eeabfa56a105f66ef3c7315a21e95967c5"
+          },
+          {
+            "path": "src/renderers/markdown-report.ts",
+            "state": "present",
+            "size": 18250,
+            "sha256": "e5d049a4f2f6a8370d245420c9fecc00cf7c5dc72e62923d1b885471c30a76ff"
+          },
+          {
+            "path": "src/renderers/resume-prompt.ts",
+            "state": "present",
+            "size": 13995,
+            "sha256": "293cf31f74c28af2758bb1b7bc0a256ab7542d453fad40c49c9058bc9a9edaa7"
+          },
+          {
+            "path": "tests/adapters/agentloopkit.test.ts",
+            "state": "present",
+            "size": 10234,
+            "sha256": "34c8676cc17f88d17774dd12cce2c6b8d33b5f4a93c516a0cfb47fb8acbd9e9b"
+          },
+          {
+            "path": "tests/adapters/projscan.test.ts",
+            "state": "present",
+            "size": 8950,
+            "sha256": "9caf7aea6b0dca4d49e4170549d6f2086b6f6891ca748c0a87fa915fdc38781f"
+          },
+          {
+            "path": "tests/adapters/tool-runner.test.ts",
+            "state": "present",
+            "size": 6764,
+            "sha256": "06c646976d9ddac9a2e0c84b6bbc3bc6eb2502546be3fba517dd478c7a06e47c"
+          },
+          {
+            "path": "tests/commands/baseframe.test.ts",
+            "state": "present",
+            "size": 27205,
+            "sha256": "b94e6ead16663ee9fe14029ef83335b94a3a61ebb799511ca9c83a23b56c544f"
+          },
+          {
+            "path": "tests/commands/finish.test.ts",
+            "state": "present",
+            "size": 26424,
+            "sha256": "927b68db55a6dc10bae3c822045794e1819d3140eeb2f2a997f839c7ffa93793"
           },
           {
             "path": "tests/commands/guard.test.ts",
             "state": "present",
-            "size": 24012,
-            "sha256": "a6351313c01b82db9832a1d53be87926fceea7e35393be56b48529c2d5100b7b"
+            "size": 35995,
+            "sha256": "04c35d889b02729f5760fdd3132a0b4837b15667816f7065b5edddd14dafa7f6"
+          },
+          {
+            "path": "tests/commands/handoff.test.ts",
+            "state": "present",
+            "size": 3689,
+            "sha256": "6f592460ac70858aac391c3007bf13cd37a09d99a139182a1985696de73bd0c6"
+          },
+          {
+            "path": "tests/commands/history.test.ts",
+            "state": "present",
+            "size": 35785,
+            "sha256": "fe6cef100d939c5276b58c279209abd6346d5eaccf48488c2682c4f1bce8e90f"
+          },
+          {
+            "path": "tests/commands/start.test.ts",
+            "state": "present",
+            "size": 1418,
+            "sha256": "ea09559336fdfc5e946d9444385aee8f0c0b7b2c15d49b3af76fcf9f97bf344d"
+          },
+          {
+            "path": "tests/commands/verify.test.ts",
+            "state": "present",
+            "size": 19452,
+            "sha256": "ec04beabab83ff2418396cd343d772f2ba3c98bdfed314dfc86c4efc49f807ef"
+          },
+          {
+            "path": "tests/commands/workflow.test.ts",
+            "state": "present",
+            "size": 42038,
+            "sha256": "1c97a95708c28a8e07f0bf7d5178395af6a257c50115d4337c3f21db8bfb2705"
+          },
+          {
+            "path": "tests/core/baseframe.test.ts",
+            "state": "present",
+            "size": 38627,
+            "sha256": "af30c82c8535aa99858cde1d181d8c3727894fca14c5fa5e0c2adce9f74ef0a6"
+          },
+          {
+            "path": "tests/core/changed-files.test.ts",
+            "state": "present",
+            "size": 6105,
+            "sha256": "1456f264ee4be3533c939ec7edf56d707ab937db50959854643042b0c6f3ccfb"
           },
           {
             "path": "tests/core/config.test.ts",
             "state": "present",
-            "size": 5939,
-            "sha256": "209d0e62b18f30e91dfd1097dcc2c3b6a50197b093d2135ae9914b45e3a39dec"
+            "size": 12698,
+            "sha256": "6b87afdca4e47ab6881837687e1b76e0ed0ce5d85da0e6fe6869daeddc2f02fb"
+          },
+          {
+            "path": "tests/core/doctor.test.ts",
+            "state": "present",
+            "size": 27767,
+            "sha256": "b55f276f19928deeba6b21c4ab7c7f6773ee3bcdf900d0f22678b7d0f65685b3"
+          },
+          {
+            "path": "tests/core/fs-safe.test.ts",
+            "state": "present",
+            "size": 10359,
+            "sha256": "84537ccffc91cbfccaf1544e6e9596e975cfccb447caa7cb33b3fe6852d582b8"
+          },
+          {
+            "path": "tests/core/git.test.ts",
+            "state": "present",
+            "size": 7319,
+            "sha256": "a6e5c66a09c74901b3c9acc042b122ab65d5f3ca1ebdb0ea734fee40c2352c5c"
+          },
+          {
+            "path": "tests/core/guard.test.ts",
+            "state": "present",
+            "size": 17503,
+            "sha256": "7614cf62bb24944c68c861f4c20c32e2b3bdd9d52551ad9635034ee38f7a2016"
+          },
+          {
+            "path": "tests/core/ids.test.ts",
+            "state": "present",
+            "size": 1900,
+            "sha256": "25f7f29f5422ffa765b14edf28dfad722548cab88fc945c4d166775411e085a8"
+          },
+          {
+            "path": "tests/core/output.test.ts",
+            "state": "present",
+            "size": 11568,
+            "sha256": "39fdd1dfa6126d3a2c693a14cd324ed044dc1d3e227f81be43d8fd119cc9d67c"
+          },
+          {
+            "path": "tests/core/process.test.ts",
+            "state": "present",
+            "size": 4365,
+            "sha256": "ec9463297cc27553d99824fa505d7bc063981aa4be0711b994017c5a15e7f28e"
+          },
+          {
+            "path": "tests/core/project-review-contract.test.ts",
+            "state": "present",
+            "size": 15291,
+            "sha256": "bd55d430cf2028d40cae05e1634d1ef6edf5d465de851452cd8ce67245f4c0f7"
+          },
+          {
+            "path": "tests/core/project.test.ts",
+            "state": "present",
+            "size": 3377,
+            "sha256": "75c67d2eb6c83ea6aa08a1487ef9853b345cded4b685b0f87aadca94444d2b98"
+          },
+          {
+            "path": "tests/core/proof-calibration.test.ts",
+            "state": "present",
+            "size": 19235,
+            "sha256": "3b4af4ca1277463a5089e60a16ea63c0b06cbff772d1b897b5c3f7cf463ca017"
+          },
+          {
+            "path": "tests/core/proof-snapshot.test.ts",
+            "state": "present",
+            "size": 14094,
+            "sha256": "c8c3b61df6a77526edb9eb565ace0f8c37847d2c103fb1a89fe7aa60db0f5355"
+          },
+          {
+            "path": "tests/core/review-contract.test.ts",
+            "state": "present",
+            "size": 22482,
+            "sha256": "3a4bb3e7ff5b0ce1a22f444f92d871f287acaeb1095df03202a6d170daa02e51"
+          },
+          {
+            "path": "tests/core/review-intelligence.test.ts",
+            "state": "present",
+            "size": 83450,
+            "sha256": "8907d8c7a5f6c69c6c48e5b934e0a2c0c3f643027916b4f5a87f9d2e9f9cd74e"
+          },
+          {
+            "path": "tests/core/review-passport.test.ts",
+            "state": "present",
+            "size": 32029,
+            "sha256": "fcf8c0c6ec831165db4dbfc62ff913314c7dffaecf2c93958e566d693f10c12d"
+          },
+          {
+            "path": "tests/core/risk.test.ts",
+            "state": "present",
+            "size": 3333,
+            "sha256": "649b5fa682613af9b808f88773ffe7010a7f5a99c15bc7a4863e52edebfc7d9b"
+          },
+          {
+            "path": "tests/core/session.test.ts",
+            "state": "present",
+            "size": 29345,
+            "sha256": "0179d51bb9c5ca1f0c25bb14431e5b859331824a912f5efb57d2ad17d5eaa13e"
+          },
+          {
+            "path": "tests/core/verification.test.ts",
+            "state": "present",
+            "size": 14325,
+            "sha256": "922d41555f7be64450f752db12990a982b76414b990dd7ce41573199f964ec73"
+          },
+          {
+            "path": "tests/core/work-hint.test.ts",
+            "state": "present",
+            "size": 13195,
+            "sha256": "5dab5fb78f1e87643d7f91148c1f2b27f2d71cfabd3e453184f085a71ee2be17"
+          },
+          {
+            "path": "tests/renderers/html-replay.test.ts",
+            "state": "present",
+            "size": 58558,
+            "sha256": "95b919929025824487d861fc4c657c49fec937f8a36e5d218a1902019a8b9f3a"
+          },
+          {
+            "path": "tests/renderers/markdown-report.test.ts",
+            "state": "present",
+            "size": 44406,
+            "sha256": "fd86233c4187f210f4a83b47df1fc850971d5d2685e9af8c4834ad797843a6ed"
+          },
+          {
+            "path": "tests/renderers/resume-prompt.test.ts",
+            "state": "present",
+            "size": 19651,
+            "sha256": "3f8f39dac57381633c51412b0a8ce9868fb9a7dc9511473b363d25d4d7242dcf"
           }
         ],
-        "fingerprintHash": "da4ee51dd46d4f19a2165aef2069458c2da0ff29a785d22d4aaa374c86c2c7b9"
+        "fingerprintHash": "b1bda57a3826e59a2cf2d20b2a21fa056633847efdaaba2d420b00f09f76ddd8"
       }
     },
     {
       "command": "npm test",
-      "startedAt": "2026-12-25T19:21:49.147Z",
-      "finishedAt": "2026-12-25T19:21:57.614Z",
-      "durationMs": 8467,
+      "startedAt": "2026-12-26T14:32:56.209Z",
+      "finishedAt": "2026-12-26T14:33:14.995Z",
+      "durationMs": 18786,
       "exitCode": 0,
       "status": "passed",
-      "stdoutPath": ".agentflight/evidence/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5/verification-3.stdout.txt",
-      "stderrPath": ".agentflight/evidence/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5/verification-3.stderr.txt",
-      "outputExcerpt": " ✓ tests/core/ids.test.ts (3 tests) 2ms\n ✓ tests/commands/guard.test.ts (16 tests) 3220ms\n     ✓ includes Baseframe scope drift and gate signals  456ms\n     ✓ detects committed branch changes when --base is provided in a clean worktree  547ms\n     ✓ scopes verify proofSnapshot with --base so guard transitions ready then stale on edit (AF-01)  610ms\n     ✓ defaults verify and guard baseRef from start --base when not explicitly provided (AF-01)  420ms\n ✓ tests/commands/evidence-output.test.ts (44 tests) 3772ms\n ✓ tests/core/work-hint.test.ts (23 tests) 7413ms\n     ✓ prints the hint line once locally and hides it in CI, opt-out, json, report, resume, and error runs  7407ms\n\n Test Files  35 passed (35)\n      Tests  453 passed (453)\n   Start at  20:21:49\n   Duration  7.91s (transform 2.90s, setup 0ms, import 5.24s, tests 26.09s, environment 2ms)",
+      "stdoutPath": ".agentflight/evidence/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6/verification-4.stdout.txt",
+      "stderrPath": ".agentflight/evidence/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6/verification-4.stderr.txt",
+      "outputExcerpt": "     ✓ shows verification evidence and readiness in status  480ms\n     ✓ compacts long verification evidence commands in status without changing stored evidence  316ms\n     ✓ emits parseable local JSON status for scripts  369ms\n     ✓ includes verification evidence and recommendation in report and replay  338ms\n     ✓ stores compact review readiness metadata for report and replay artifacts  309ms\n     ✓ keeps resolved failed verification excerpts out of ready local handoffs  497ms\n     ✓ shows only unresolved failed verification excerpts in blocked local handoffs  475ms\n ✓ tests/core/work-hint.test.ts (23 tests) 16106ms\n     ✓ prints the hint line once locally and hides it in CI, opt-out, json, report, resume, and error runs  16093ms\n\n Test Files  39 passed (39)\n      Tests  626 passed (626)\n   Start at  15:32:57\n   Duration  17.46s (transform 10.72s, setup 0ms, import 17.71s, tests 54.93s, environment 6ms)",
       "proofSnapshot": {
         "schemaVersion": 1,
-        "capturedAt": "2026-12-25T19:21:57.614Z",
-        "gitCommit": "6237767",
+        "capturedAt": "2026-12-26T14:33:14.995Z",
+        "gitCommit": "9485f55",
         "source": "git_status",
         "changedFiles": [
           "CHANGELOG.md",
           "package-lock.json",
           "package.json",
+          "src/adapters/agentloopkit.ts",
+          "src/adapters/projscan.ts",
+          "src/adapters/tool-runner.ts",
+          "src/commands/baseframe-result.ts",
+          "src/commands/doctor.ts",
+          "src/commands/finalize.ts",
           "src/commands/guard.ts",
+          "src/commands/handoff.ts",
+          "src/commands/history.ts",
+          "src/commands/init.ts",
+          "src/commands/replay.ts",
+          "src/commands/start.ts",
+          "src/commands/status.ts",
+          "src/commands/verify.ts",
           "src/core/baseframe.ts",
+          "src/core/changed-files.ts",
           "src/core/config.ts",
+          "src/core/doctor.ts",
+          "src/core/fs-safe.ts",
+          "src/core/git.ts",
           "src/core/guard.ts",
+          "src/core/output.ts",
+          "src/core/paths.ts",
+          "src/core/process.ts",
+          "src/core/project-review-contract.ts",
+          "src/core/project.ts",
+          "src/core/proof-calibration.ts",
+          "src/core/proof-kind.ts",
           "src/core/proof-snapshot.ts",
+          "src/core/review-contract.ts",
+          "src/core/review-intelligence.ts",
           "src/core/review-passport.ts",
-          "src/types/index.ts",
+          "src/core/risk.ts",
+          "src/core/session.ts",
+          "src/core/verification.ts",
+          "src/renderers/html-replay.ts",
+          "src/renderers/markdown-report.ts",
+          "src/renderers/resume-prompt.ts",
+          "tests/adapters/agentloopkit.test.ts",
+          "tests/adapters/projscan.test.ts",
+          "tests/adapters/tool-runner.test.ts",
+          "tests/commands/baseframe.test.ts",
+          "tests/commands/finish.test.ts",
           "tests/commands/guard.test.ts",
-          "tests/core/config.test.ts"
+          "tests/commands/handoff.test.ts",
+          "tests/commands/history.test.ts",
+          "tests/commands/start.test.ts",
+          "tests/commands/verify.test.ts",
+          "tests/commands/workflow.test.ts",
+          "tests/core/baseframe.test.ts",
+          "tests/core/changed-files.test.ts",
+          "tests/core/config.test.ts",
+          "tests/core/doctor.test.ts",
+          "tests/core/fs-safe.test.ts",
+          "tests/core/git.test.ts",
+          "tests/core/guard.test.ts",
+          "tests/core/ids.test.ts",
+          "tests/core/output.test.ts",
+          "tests/core/process.test.ts",
+          "tests/core/project-review-contract.test.ts",
+          "tests/core/project.test.ts",
+          "tests/core/proof-calibration.test.ts",
+          "tests/core/proof-snapshot.test.ts",
+          "tests/core/review-contract.test.ts",
+          "tests/core/review-intelligence.test.ts",
+          "tests/core/review-passport.test.ts",
+          "tests/core/risk.test.ts",
+          "tests/core/session.test.ts",
+          "tests/core/verification.test.ts",
+          "tests/core/work-hint.test.ts",
+          "tests/renderers/html-replay.test.ts",
+          "tests/renderers/markdown-report.test.ts",
+          "tests/renderers/resume-prompt.test.ts"
         ],
         "hashAlgorithm": "sha256",
         "files": [
           {
             "path": "CHANGELOG.md",
             "state": "present",
-            "size": 56509,
-            "sha256": "71d9133f75c1dd5b993b07730c56a2e1d2e9df8a8e1bfeab8ab8df6238afffe4"
+            "size": 59337,
+            "sha256": "e4907f8452aa3006b2b4ae65f61b8c299f7db843252049c0faf2270d8ea1bc7a"
           },
           {
             "path": "package-lock.json",
             "state": "present",
             "size": 176284,
-            "sha256": "1245134eb95b1f4084697a0b3dc8a38597dcf3a2aa9e6ae0466adaf439ca44f8"
+            "sha256": "2e1db673fcead4ebff2a94b5648b88ca9b2602b9f888fa5281cbd3c7f5e96e55"
           },
           {
             "path": "package.json",
             "state": "present",
             "size": 2942,
-            "sha256": "c4632a5c963242a9e12a14b72365eab222483a5552abdaba0639e668da6b2425"
+            "sha256": "75a4ca78a6ff49e4f85f991e834f347902e5ddfdc0c871794c5e8b6eb77b3425"
+          },
+          {
+            "path": "src/adapters/agentloopkit.ts",
+            "state": "present",
+            "size": 3877,
+            "sha256": "18d670d9ba4237bb2cd59e040a62c08eae16349da6ce021892a58ace5b1ed9d7"
+          },
+          {
+            "path": "src/adapters/projscan.ts",
+            "state": "present",
+            "size": 2257,
+            "sha256": "ab5b1a00edf22cac0609739b23cb89e0c7980bf0ce0c326875175c6c2638dd40"
+          },
+          {
+            "path": "src/adapters/tool-runner.ts",
+            "state": "present",
+            "size": 3710,
+            "sha256": "4247afc8ab92ba81cabc90e1641b8fed7ffc83501fa3dbc65a05d3ea0521d736"
+          },
+          {
+            "path": "src/commands/baseframe-result.ts",
+            "state": "present",
+            "size": 4342,
+            "sha256": "f1584eb5b68e6f8bcfac87fcecb36533635befaa6eced03d1cdeb219ae20ce27"
+          },
+          {
+            "path": "src/commands/doctor.ts",
+            "state": "present",
+            "size": 10999,
+            "sha256": "5601636367692ee89d9554443fce60a919604f8589f75e0ff0dcc04517cacc46"
+          },
+          {
+            "path": "src/commands/finalize.ts",
+            "state": "present",
+            "size": 4974,
+            "sha256": "bb1008f225645f45b3ec845eca3869ff02a0ccb610ba2301525ab4ab142ede7a"
           },
           {
             "path": "src/commands/guard.ts",
             "state": "present",
-            "size": 9968,
-            "sha256": "70b2db5c5c581ec94a56e2c598be7fcae7206252fc562713690b5c2910d89897"
+            "size": 11810,
+            "sha256": "0ea1ec8702c704109971e676f86ea72308de3918d67658565127eafca5a8f14c"
+          },
+          {
+            "path": "src/commands/handoff.ts",
+            "state": "present",
+            "size": 44366,
+            "sha256": "49d7ec06a007a46b29eb9e86807ac9c100b170b680803066cf12b099e7f2c481"
+          },
+          {
+            "path": "src/commands/history.ts",
+            "state": "present",
+            "size": 13967,
+            "sha256": "ec1bd33ef60ce6b737e8a955d9e02cb08b14fd04362ddff5925e96c98f98dabe"
+          },
+          {
+            "path": "src/commands/init.ts",
+            "state": "present",
+            "size": 2515,
+            "sha256": "8d6073de1c79091c9e8dbceed408d08da656f9f7f402d1aabe7f1a2f5179cc80"
+          },
+          {
+            "path": "src/commands/replay.ts",
+            "state": "present",
+            "size": 11310,
+            "sha256": "8d8826e137d862571fe0528c29f7aac4a40c2a0925f46d6b55b763a58bd443e1"
+          },
+          {
+            "path": "src/commands/start.ts",
+            "state": "present",
+            "size": 7158,
+            "sha256": "1771ab49dd5af52c9f86214f53cfa39ed11c43054dde6ee2d3c2026290038f75"
+          },
+          {
+            "path": "src/commands/status.ts",
+            "state": "present",
+            "size": 19210,
+            "sha256": "0d50315def5ca09abc9e00863082fbedfc7a6e88f5fbf8677eebb5a083181687"
+          },
+          {
+            "path": "src/commands/verify.ts",
+            "state": "present",
+            "size": 12335,
+            "sha256": "1038fc2cccf2de174d5d324a4770d52ca53e7aa1e5fbe7d5ef3036e411b8d045"
           },
           {
             "path": "src/core/baseframe.ts",
             "state": "present",
-            "size": 49309,
-            "sha256": "112a50a74fb5ee2b9a64634d8d4514a29d9ae08e7d71eeea587ddafc2ff98324"
+            "size": 51669,
+            "sha256": "7dc6c1beea95bd8c788fe44cdbf94d486d0789c689f4bd80c1e7a9287de3314a"
+          },
+          {
+            "path": "src/core/changed-files.ts",
+            "state": "present",
+            "size": 4076,
+            "sha256": "bd886bde9416ff323ec035bce608265343dea8f09b6d3b7d88c986a55821ce8a"
           },
           {
             "path": "src/core/config.ts",
             "state": "present",
-            "size": 3688,
-            "sha256": "2deb6d0341cd0bf843ca0849cedf89d612cde249cb401d05acf0f2e70a3f1a51"
+            "size": 12875,
+            "sha256": "6a2787042323d804793eb2869ce57692808a896e1c9f1fbd56b177f0397e5ad2"
+          },
+          {
+            "path": "src/core/doctor.ts",
+            "state": "present",
+            "size": 11088,
+            "sha256": "2d93493da3567d7128b82cf4c20e366afbb23eb8ae2e6d849e04cdc9f749a642"
+          },
+          {
+            "path": "src/core/fs-safe.ts",
+            "state": "present",
+            "size": 6700,
+            "sha256": "92774bfad79ae0d62f6824a630db4619f6f9e1cad5d0026ae3361ae5d856f0ee"
+          },
+          {
+            "path": "src/core/git.ts",
+            "state": "present",
+            "size": 7058,
+            "sha256": "e610f6fc07c7ba4526ce1f06b17712f62bd9b5155d3314f896acbbdb2a8b52bb"
           },
           {
             "path": "src/core/guard.ts",
             "state": "present",
-            "size": 8244,
-            "sha256": "a543c0db0c0aa412519fc0868a8e53ae899bd6e75f9b876401e1bc6da56dcd60"
+            "size": 9951,
+            "sha256": "524cd1a63450c266a85f640300f1529442d7491601270befd5bf7d1752591fee"
+          },
+          {
+            "path": "src/core/output.ts",
+            "state": "present",
+            "size": 25223,
+            "sha256": "4e332412405e982b217556010f1ef16d1944452f16b73c617bf519ce6d3ac9e0"
+          },
+          {
+            "path": "src/core/paths.ts",
+            "state": "present",
+            "size": 1052,
+            "sha256": "58de460cacf2421f65fc3e848e2f920232312224cfc4eb67deb9c21110f7e5aa"
+          },
+          {
+            "path": "src/core/process.ts",
+            "state": "present",
+            "size": 10760,
+            "sha256": "4d57782845b7af334c09b5376e99c04af025691bb489ce1afd4782ecb585ef75"
+          },
+          {
+            "path": "src/core/project-review-contract.ts",
+            "state": "present",
+            "size": 25307,
+            "sha256": "2100bdf35193246ffac3ce4ca7f7faa49756ec5085138e3acedec3060928b34e"
+          },
+          {
+            "path": "src/core/project.ts",
+            "state": "present",
+            "size": 2305,
+            "sha256": "c27db3c76c164baefc5efd64b5e5eb617ed73c393b6df0627ddff71c9885a241"
+          },
+          {
+            "path": "src/core/proof-calibration.ts",
+            "state": "present",
+            "size": 17316,
+            "sha256": "0ec89bf648105f76bcabb11766ce26c0bd8e05de42cc4a4cd49f8f075ed812d1"
+          },
+          {
+            "path": "src/core/proof-kind.ts",
+            "state": "present",
+            "size": 6454,
+            "sha256": "f7f90e0a61813258fb6b163a2f8062e8b910fff25645733e8d88029a3811fd09"
           },
           {
             "path": "src/core/proof-snapshot.ts",
             "state": "present",
-            "size": 7490,
-            "sha256": "3a80d747d52fe7175c568b623068dd0f42525e4b2729fb72da86f435ad075a15"
+            "size": 8048,
+            "sha256": "d4fa326e294e3725c28e209ab1fb74b9f2793bdd473900b6ebf001cdf255fd3c"
+          },
+          {
+            "path": "src/core/review-contract.ts",
+            "state": "present",
+            "size": 13826,
+            "sha256": "140273268bd06de10243d406fd1257f32d4c54dacc3972921d049eea74a30ba3"
+          },
+          {
+            "path": "src/core/review-intelligence.ts",
+            "state": "present",
+            "size": 69298,
+            "sha256": "6f8dd60015705eabaaf2728087cee959786c5f5cf0f523496bef9ea92695e76e"
           },
           {
             "path": "src/core/review-passport.ts",
             "state": "present",
-            "size": 23467,
-            "sha256": "eb84502cc7497943369463afc4ebe8fc41107bd5b00155871e315254606c8550"
+            "size": 29411,
+            "sha256": "05facc03ed474870e759c615c888c9d4d713287d5e265eb3962d09d72e7de09f"
           },
           {
-            "path": "src/types/index.ts",
+            "path": "src/core/risk.ts",
             "state": "present",
-            "size": 20897,
-            "sha256": "5290570154e6b697466b6b3c7440a8ff6c95516814e2b1403aba1b9bcd9685da"
+            "size": 4711,
+            "sha256": "ab5ea4983eeeb4655bf8f3c3110a3e978bbc19befc49543282ff46b8213543db"
+          },
+          {
+            "path": "src/core/session.ts",
+            "state": "present",
+            "size": 24658,
+            "sha256": "75c55cfc18efdd8289a740d49cfe208a1a4fa7edfc2ce02e4b8b30c2c58b1234"
+          },
+          {
+            "path": "src/core/verification.ts",
+            "state": "present",
+            "size": 18581,
+            "sha256": "2a8c6e4d7a62b4b9166af0782ca45dfc2f8abe3ce1b5a6e53cefebb5fa6a6079"
+          },
+          {
+            "path": "src/renderers/html-replay.ts",
+            "state": "present",
+            "size": 64021,
+            "sha256": "9924a7f8922b4756ad64c2b3f89414eeabfa56a105f66ef3c7315a21e95967c5"
+          },
+          {
+            "path": "src/renderers/markdown-report.ts",
+            "state": "present",
+            "size": 18250,
+            "sha256": "e5d049a4f2f6a8370d245420c9fecc00cf7c5dc72e62923d1b885471c30a76ff"
+          },
+          {
+            "path": "src/renderers/resume-prompt.ts",
+            "state": "present",
+            "size": 13995,
+            "sha256": "293cf31f74c28af2758bb1b7bc0a256ab7542d453fad40c49c9058bc9a9edaa7"
+          },
+          {
+            "path": "tests/adapters/agentloopkit.test.ts",
+            "state": "present",
+            "size": 10234,
+            "sha256": "34c8676cc17f88d17774dd12cce2c6b8d33b5f4a93c516a0cfb47fb8acbd9e9b"
+          },
+          {
+            "path": "tests/adapters/projscan.test.ts",
+            "state": "present",
+            "size": 8950,
+            "sha256": "9caf7aea6b0dca4d49e4170549d6f2086b6f6891ca748c0a87fa915fdc38781f"
+          },
+          {
+            "path": "tests/adapters/tool-runner.test.ts",
+            "state": "present",
+            "size": 6764,
+            "sha256": "06c646976d9ddac9a2e0c84b6bbc3bc6eb2502546be3fba517dd478c7a06e47c"
+          },
+          {
+            "path": "tests/commands/baseframe.test.ts",
+            "state": "present",
+            "size": 27205,
+            "sha256": "b94e6ead16663ee9fe14029ef83335b94a3a61ebb799511ca9c83a23b56c544f"
+          },
+          {
+            "path": "tests/commands/finish.test.ts",
+            "state": "present",
+            "size": 26424,
+            "sha256": "927b68db55a6dc10bae3c822045794e1819d3140eeb2f2a997f839c7ffa93793"
           },
           {
             "path": "tests/commands/guard.test.ts",
             "state": "present",
-            "size": 24012,
-            "sha256": "a6351313c01b82db9832a1d53be87926fceea7e35393be56b48529c2d5100b7b"
+            "size": 35995,
+            "sha256": "04c35d889b02729f5760fdd3132a0b4837b15667816f7065b5edddd14dafa7f6"
+          },
+          {
+            "path": "tests/commands/handoff.test.ts",
+            "state": "present",
+            "size": 3689,
+            "sha256": "6f592460ac70858aac391c3007bf13cd37a09d99a139182a1985696de73bd0c6"
+          },
+          {
+            "path": "tests/commands/history.test.ts",
+            "state": "present",
+            "size": 35785,
+            "sha256": "fe6cef100d939c5276b58c279209abd6346d5eaccf48488c2682c4f1bce8e90f"
+          },
+          {
+            "path": "tests/commands/start.test.ts",
+            "state": "present",
+            "size": 1418,
+            "sha256": "ea09559336fdfc5e946d9444385aee8f0c0b7b2c15d49b3af76fcf9f97bf344d"
+          },
+          {
+            "path": "tests/commands/verify.test.ts",
+            "state": "present",
+            "size": 19452,
+            "sha256": "ec04beabab83ff2418396cd343d772f2ba3c98bdfed314dfc86c4efc49f807ef"
+          },
+          {
+            "path": "tests/commands/workflow.test.ts",
+            "state": "present",
+            "size": 42038,
+            "sha256": "1c97a95708c28a8e07f0bf7d5178395af6a257c50115d4337c3f21db8bfb2705"
+          },
+          {
+            "path": "tests/core/baseframe.test.ts",
+            "state": "present",
+            "size": 38627,
+            "sha256": "af30c82c8535aa99858cde1d181d8c3727894fca14c5fa5e0c2adce9f74ef0a6"
+          },
+          {
+            "path": "tests/core/changed-files.test.ts",
+            "state": "present",
+            "size": 6105,
+            "sha256": "1456f264ee4be3533c939ec7edf56d707ab937db50959854643042b0c6f3ccfb"
           },
           {
             "path": "tests/core/config.test.ts",
             "state": "present",
-            "size": 5939,
-            "sha256": "209d0e62b18f30e91dfd1097dcc2c3b6a50197b093d2135ae9914b45e3a39dec"
+            "size": 12698,
+            "sha256": "6b87afdca4e47ab6881837687e1b76e0ed0ce5d85da0e6fe6869daeddc2f02fb"
+          },
+          {
+            "path": "tests/core/doctor.test.ts",
+            "state": "present",
+            "size": 27767,
+            "sha256": "b55f276f19928deeba6b21c4ab7c7f6773ee3bcdf900d0f22678b7d0f65685b3"
+          },
+          {
+            "path": "tests/core/fs-safe.test.ts",
+            "state": "present",
+            "size": 10359,
+            "sha256": "84537ccffc91cbfccaf1544e6e9596e975cfccb447caa7cb33b3fe6852d582b8"
+          },
+          {
+            "path": "tests/core/git.test.ts",
+            "state": "present",
+            "size": 7319,
+            "sha256": "a6e5c66a09c74901b3c9acc042b122ab65d5f3ca1ebdb0ea734fee40c2352c5c"
+          },
+          {
+            "path": "tests/core/guard.test.ts",
+            "state": "present",
+            "size": 17503,
+            "sha256": "7614cf62bb24944c68c861f4c20c32e2b3bdd9d52551ad9635034ee38f7a2016"
+          },
+          {
+            "path": "tests/core/ids.test.ts",
+            "state": "present",
+            "size": 1900,
+            "sha256": "25f7f29f5422ffa765b14edf28dfad722548cab88fc945c4d166775411e085a8"
+          },
+          {
+            "path": "tests/core/output.test.ts",
+            "state": "present",
+            "size": 11568,
+            "sha256": "39fdd1dfa6126d3a2c693a14cd324ed044dc1d3e227f81be43d8fd119cc9d67c"
+          },
+          {
+            "path": "tests/core/process.test.ts",
+            "state": "present",
+            "size": 4365,
+            "sha256": "ec9463297cc27553d99824fa505d7bc063981aa4be0711b994017c5a15e7f28e"
+          },
+          {
+            "path": "tests/core/project-review-contract.test.ts",
+            "state": "present",
+            "size": 15291,
+            "sha256": "bd55d430cf2028d40cae05e1634d1ef6edf5d465de851452cd8ce67245f4c0f7"
+          },
+          {
+            "path": "tests/core/project.test.ts",
+            "state": "present",
+            "size": 3377,
+            "sha256": "75c67d2eb6c83ea6aa08a1487ef9853b345cded4b685b0f87aadca94444d2b98"
+          },
+          {
+            "path": "tests/core/proof-calibration.test.ts",
+            "state": "present",
+            "size": 19235,
+            "sha256": "3b4af4ca1277463a5089e60a16ea63c0b06cbff772d1b897b5c3f7cf463ca017"
+          },
+          {
+            "path": "tests/core/proof-snapshot.test.ts",
+            "state": "present",
+            "size": 14094,
+            "sha256": "c8c3b61df6a77526edb9eb565ace0f8c37847d2c103fb1a89fe7aa60db0f5355"
+          },
+          {
+            "path": "tests/core/review-contract.test.ts",
+            "state": "present",
+            "size": 22482,
+            "sha256": "3a4bb3e7ff5b0ce1a22f444f92d871f287acaeb1095df03202a6d170daa02e51"
+          },
+          {
+            "path": "tests/core/review-intelligence.test.ts",
+            "state": "present",
+            "size": 83450,
+            "sha256": "8907d8c7a5f6c69c6c48e5b934e0a2c0c3f643027916b4f5a87f9d2e9f9cd74e"
+          },
+          {
+            "path": "tests/core/review-passport.test.ts",
+            "state": "present",
+            "size": 32029,
+            "sha256": "fcf8c0c6ec831165db4dbfc62ff913314c7dffaecf2c93958e566d693f10c12d"
+          },
+          {
+            "path": "tests/core/risk.test.ts",
+            "state": "present",
+            "size": 3333,
+            "sha256": "649b5fa682613af9b808f88773ffe7010a7f5a99c15bc7a4863e52edebfc7d9b"
+          },
+          {
+            "path": "tests/core/session.test.ts",
+            "state": "present",
+            "size": 29345,
+            "sha256": "0179d51bb9c5ca1f0c25bb14431e5b859331824a912f5efb57d2ad17d5eaa13e"
+          },
+          {
+            "path": "tests/core/verification.test.ts",
+            "state": "present",
+            "size": 14325,
+            "sha256": "922d41555f7be64450f752db12990a982b76414b990dd7ce41573199f964ec73"
+          },
+          {
+            "path": "tests/core/work-hint.test.ts",
+            "state": "present",
+            "size": 13195,
+            "sha256": "5dab5fb78f1e87643d7f91148c1f2b27f2d71cfabd3e453184f085a71ee2be17"
+          },
+          {
+            "path": "tests/renderers/html-replay.test.ts",
+            "state": "present",
+            "size": 58558,
+            "sha256": "95b919929025824487d861fc4c657c49fec937f8a36e5d218a1902019a8b9f3a"
+          },
+          {
+            "path": "tests/renderers/markdown-report.test.ts",
+            "state": "present",
+            "size": 44406,
+            "sha256": "fd86233c4187f210f4a83b47df1fc850971d5d2685e9af8c4834ad797843a6ed"
+          },
+          {
+            "path": "tests/renderers/resume-prompt.test.ts",
+            "state": "present",
+            "size": 19651,
+            "sha256": "3f8f39dac57381633c51412b0a8ce9868fb9a7dc9511473b363d25d4d7242dcf"
           }
         ],
-        "fingerprintHash": "da4ee51dd46d4f19a2165aef2069458c2da0ff29a785d22d4aaa374c86c2c7b9"
+        "fingerprintHash": "b1bda57a3826e59a2cf2d20b2a21fa056633847efdaaba2d420b00f09f76ddd8"
       }
     },
     {
       "command": "npm run build",
-      "startedAt": "2026-12-25T19:21:57.907Z",
-      "finishedAt": "2026-12-25T19:22:00.020Z",
-      "durationMs": 2113,
+      "startedAt": "2026-12-26T14:33:15.273Z",
+      "finishedAt": "2026-12-26T14:33:17.035Z",
+      "durationMs": 1762,
       "exitCode": 0,
       "status": "passed",
-      "stdoutPath": ".agentflight/evidence/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5/verification-4.stdout.txt",
-      "stderrPath": ".agentflight/evidence/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5/verification-4.stderr.txt",
-      "outputExcerpt": "\n> agentflight@0.16.5 build\n> tsc -p tsconfig.build.json",
+      "stdoutPath": ".agentflight/evidence/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6/verification-5.stdout.txt",
+      "stderrPath": ".agentflight/evidence/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6/verification-5.stderr.txt",
+      "outputExcerpt": "> agentflight@0.16.6 build\n> tsc -p tsconfig.build.json",
       "proofSnapshot": {
         "schemaVersion": 1,
-        "capturedAt": "2026-12-25T19:22:00.020Z",
-        "gitCommit": "6237767",
+        "capturedAt": "2026-12-26T14:33:17.035Z",
+        "gitCommit": "9485f55",
         "source": "git_status",
         "changedFiles": [
           "CHANGELOG.md",
           "package-lock.json",
           "package.json",
+          "src/adapters/agentloopkit.ts",
+          "src/adapters/projscan.ts",
+          "src/adapters/tool-runner.ts",
+          "src/commands/baseframe-result.ts",
+          "src/commands/doctor.ts",
+          "src/commands/finalize.ts",
           "src/commands/guard.ts",
+          "src/commands/handoff.ts",
+          "src/commands/history.ts",
+          "src/commands/init.ts",
+          "src/commands/replay.ts",
+          "src/commands/start.ts",
+          "src/commands/status.ts",
+          "src/commands/verify.ts",
           "src/core/baseframe.ts",
+          "src/core/changed-files.ts",
           "src/core/config.ts",
+          "src/core/doctor.ts",
+          "src/core/fs-safe.ts",
+          "src/core/git.ts",
           "src/core/guard.ts",
+          "src/core/output.ts",
+          "src/core/paths.ts",
+          "src/core/process.ts",
+          "src/core/project-review-contract.ts",
+          "src/core/project.ts",
+          "src/core/proof-calibration.ts",
+          "src/core/proof-kind.ts",
           "src/core/proof-snapshot.ts",
+          "src/core/review-contract.ts",
+          "src/core/review-intelligence.ts",
           "src/core/review-passport.ts",
-          "src/types/index.ts",
+          "src/core/risk.ts",
+          "src/core/session.ts",
+          "src/core/verification.ts",
+          "src/renderers/html-replay.ts",
+          "src/renderers/markdown-report.ts",
+          "src/renderers/resume-prompt.ts",
+          "tests/adapters/agentloopkit.test.ts",
+          "tests/adapters/projscan.test.ts",
+          "tests/adapters/tool-runner.test.ts",
+          "tests/commands/baseframe.test.ts",
+          "tests/commands/finish.test.ts",
           "tests/commands/guard.test.ts",
-          "tests/core/config.test.ts"
+          "tests/commands/handoff.test.ts",
+          "tests/commands/history.test.ts",
+          "tests/commands/start.test.ts",
+          "tests/commands/verify.test.ts",
+          "tests/commands/workflow.test.ts",
+          "tests/core/baseframe.test.ts",
+          "tests/core/changed-files.test.ts",
+          "tests/core/config.test.ts",
+          "tests/core/doctor.test.ts",
+          "tests/core/fs-safe.test.ts",
+          "tests/core/git.test.ts",
+          "tests/core/guard.test.ts",
+          "tests/core/ids.test.ts",
+          "tests/core/output.test.ts",
+          "tests/core/process.test.ts",
+          "tests/core/project-review-contract.test.ts",
+          "tests/core/project.test.ts",
+          "tests/core/proof-calibration.test.ts",
+          "tests/core/proof-snapshot.test.ts",
+          "tests/core/review-contract.test.ts",
+          "tests/core/review-intelligence.test.ts",
+          "tests/core/review-passport.test.ts",
+          "tests/core/risk.test.ts",
+          "tests/core/session.test.ts",
+          "tests/core/verification.test.ts",
+          "tests/core/work-hint.test.ts",
+          "tests/renderers/html-replay.test.ts",
+          "tests/renderers/markdown-report.test.ts",
+          "tests/renderers/resume-prompt.test.ts"
         ],
         "hashAlgorithm": "sha256",
         "files": [
           {
             "path": "CHANGELOG.md",
             "state": "present",
-            "size": 56509,
-            "sha256": "71d9133f75c1dd5b993b07730c56a2e1d2e9df8a8e1bfeab8ab8df6238afffe4"
+            "size": 59337,
+            "sha256": "e4907f8452aa3006b2b4ae65f61b8c299f7db843252049c0faf2270d8ea1bc7a"
           },
           {
             "path": "package-lock.json",
             "state": "present",
             "size": 176284,
-            "sha256": "1245134eb95b1f4084697a0b3dc8a38597dcf3a2aa9e6ae0466adaf439ca44f8"
+            "sha256": "2e1db673fcead4ebff2a94b5648b88ca9b2602b9f888fa5281cbd3c7f5e96e55"
           },
           {
             "path": "package.json",
             "state": "present",
             "size": 2942,
-            "sha256": "c4632a5c963242a9e12a14b72365eab222483a5552abdaba0639e668da6b2425"
+            "sha256": "75a4ca78a6ff49e4f85f991e834f347902e5ddfdc0c871794c5e8b6eb77b3425"
+          },
+          {
+            "path": "src/adapters/agentloopkit.ts",
+            "state": "present",
+            "size": 3877,
+            "sha256": "18d670d9ba4237bb2cd59e040a62c08eae16349da6ce021892a58ace5b1ed9d7"
+          },
+          {
+            "path": "src/adapters/projscan.ts",
+            "state": "present",
+            "size": 2257,
+            "sha256": "ab5b1a00edf22cac0609739b23cb89e0c7980bf0ce0c326875175c6c2638dd40"
+          },
+          {
+            "path": "src/adapters/tool-runner.ts",
+            "state": "present",
+            "size": 3710,
+            "sha256": "4247afc8ab92ba81cabc90e1641b8fed7ffc83501fa3dbc65a05d3ea0521d736"
+          },
+          {
+            "path": "src/commands/baseframe-result.ts",
+            "state": "present",
+            "size": 4342,
+            "sha256": "f1584eb5b68e6f8bcfac87fcecb36533635befaa6eced03d1cdeb219ae20ce27"
+          },
+          {
+            "path": "src/commands/doctor.ts",
+            "state": "present",
+            "size": 10999,
+            "sha256": "5601636367692ee89d9554443fce60a919604f8589f75e0ff0dcc04517cacc46"
+          },
+          {
+            "path": "src/commands/finalize.ts",
+            "state": "present",
+            "size": 4974,
+            "sha256": "bb1008f225645f45b3ec845eca3869ff02a0ccb610ba2301525ab4ab142ede7a"
           },
           {
             "path": "src/commands/guard.ts",
             "state": "present",
-            "size": 9968,
-            "sha256": "70b2db5c5c581ec94a56e2c598be7fcae7206252fc562713690b5c2910d89897"
+            "size": 11810,
+            "sha256": "0ea1ec8702c704109971e676f86ea72308de3918d67658565127eafca5a8f14c"
+          },
+          {
+            "path": "src/commands/handoff.ts",
+            "state": "present",
+            "size": 44366,
+            "sha256": "49d7ec06a007a46b29eb9e86807ac9c100b170b680803066cf12b099e7f2c481"
+          },
+          {
+            "path": "src/commands/history.ts",
+            "state": "present",
+            "size": 13967,
+            "sha256": "ec1bd33ef60ce6b737e8a955d9e02cb08b14fd04362ddff5925e96c98f98dabe"
+          },
+          {
+            "path": "src/commands/init.ts",
+            "state": "present",
+            "size": 2515,
+            "sha256": "8d6073de1c79091c9e8dbceed408d08da656f9f7f402d1aabe7f1a2f5179cc80"
+          },
+          {
+            "path": "src/commands/replay.ts",
+            "state": "present",
+            "size": 11310,
+            "sha256": "8d8826e137d862571fe0528c29f7aac4a40c2a0925f46d6b55b763a58bd443e1"
+          },
+          {
+            "path": "src/commands/start.ts",
+            "state": "present",
+            "size": 7158,
+            "sha256": "1771ab49dd5af52c9f86214f53cfa39ed11c43054dde6ee2d3c2026290038f75"
+          },
+          {
+            "path": "src/commands/status.ts",
+            "state": "present",
+            "size": 19210,
+            "sha256": "0d50315def5ca09abc9e00863082fbedfc7a6e88f5fbf8677eebb5a083181687"
+          },
+          {
+            "path": "src/commands/verify.ts",
+            "state": "present",
+            "size": 12335,
+            "sha256": "1038fc2cccf2de174d5d324a4770d52ca53e7aa1e5fbe7d5ef3036e411b8d045"
           },
           {
             "path": "src/core/baseframe.ts",
             "state": "present",
-            "size": 49309,
-            "sha256": "112a50a74fb5ee2b9a64634d8d4514a29d9ae08e7d71eeea587ddafc2ff98324"
+            "size": 51669,
+            "sha256": "7dc6c1beea95bd8c788fe44cdbf94d486d0789c689f4bd80c1e7a9287de3314a"
+          },
+          {
+            "path": "src/core/changed-files.ts",
+            "state": "present",
+            "size": 4076,
+            "sha256": "bd886bde9416ff323ec035bce608265343dea8f09b6d3b7d88c986a55821ce8a"
           },
           {
             "path": "src/core/config.ts",
             "state": "present",
-            "size": 3688,
-            "sha256": "2deb6d0341cd0bf843ca0849cedf89d612cde249cb401d05acf0f2e70a3f1a51"
+            "size": 12875,
+            "sha256": "6a2787042323d804793eb2869ce57692808a896e1c9f1fbd56b177f0397e5ad2"
+          },
+          {
+            "path": "src/core/doctor.ts",
+            "state": "present",
+            "size": 11088,
+            "sha256": "2d93493da3567d7128b82cf4c20e366afbb23eb8ae2e6d849e04cdc9f749a642"
+          },
+          {
+            "path": "src/core/fs-safe.ts",
+            "state": "present",
+            "size": 6700,
+            "sha256": "92774bfad79ae0d62f6824a630db4619f6f9e1cad5d0026ae3361ae5d856f0ee"
+          },
+          {
+            "path": "src/core/git.ts",
+            "state": "present",
+            "size": 7058,
+            "sha256": "e610f6fc07c7ba4526ce1f06b17712f62bd9b5155d3314f896acbbdb2a8b52bb"
           },
           {
             "path": "src/core/guard.ts",
             "state": "present",
-            "size": 8244,
-            "sha256": "a543c0db0c0aa412519fc0868a8e53ae899bd6e75f9b876401e1bc6da56dcd60"
+            "size": 9951,
+            "sha256": "524cd1a63450c266a85f640300f1529442d7491601270befd5bf7d1752591fee"
+          },
+          {
+            "path": "src/core/output.ts",
+            "state": "present",
+            "size": 25223,
+            "sha256": "4e332412405e982b217556010f1ef16d1944452f16b73c617bf519ce6d3ac9e0"
+          },
+          {
+            "path": "src/core/paths.ts",
+            "state": "present",
+            "size": 1052,
+            "sha256": "58de460cacf2421f65fc3e848e2f920232312224cfc4eb67deb9c21110f7e5aa"
+          },
+          {
+            "path": "src/core/process.ts",
+            "state": "present",
+            "size": 10760,
+            "sha256": "4d57782845b7af334c09b5376e99c04af025691bb489ce1afd4782ecb585ef75"
+          },
+          {
+            "path": "src/core/project-review-contract.ts",
+            "state": "present",
+            "size": 25307,
+            "sha256": "2100bdf35193246ffac3ce4ca7f7faa49756ec5085138e3acedec3060928b34e"
+          },
+          {
+            "path": "src/core/project.ts",
+            "state": "present",
+            "size": 2305,
+            "sha256": "c27db3c76c164baefc5efd64b5e5eb617ed73c393b6df0627ddff71c9885a241"
+          },
+          {
+            "path": "src/core/proof-calibration.ts",
+            "state": "present",
+            "size": 17316,
+            "sha256": "0ec89bf648105f76bcabb11766ce26c0bd8e05de42cc4a4cd49f8f075ed812d1"
+          },
+          {
+            "path": "src/core/proof-kind.ts",
+            "state": "present",
+            "size": 6454,
+            "sha256": "f7f90e0a61813258fb6b163a2f8062e8b910fff25645733e8d88029a3811fd09"
           },
           {
             "path": "src/core/proof-snapshot.ts",
             "state": "present",
-            "size": 7490,
-            "sha256": "3a80d747d52fe7175c568b623068dd0f42525e4b2729fb72da86f435ad075a15"
+            "size": 8048,
+            "sha256": "d4fa326e294e3725c28e209ab1fb74b9f2793bdd473900b6ebf001cdf255fd3c"
+          },
+          {
+            "path": "src/core/review-contract.ts",
+            "state": "present",
+            "size": 13826,
+            "sha256": "140273268bd06de10243d406fd1257f32d4c54dacc3972921d049eea74a30ba3"
+          },
+          {
+            "path": "src/core/review-intelligence.ts",
+            "state": "present",
+            "size": 69298,
+            "sha256": "6f8dd60015705eabaaf2728087cee959786c5f5cf0f523496bef9ea92695e76e"
           },
           {
             "path": "src/core/review-passport.ts",
             "state": "present",
-            "size": 23467,
-            "sha256": "eb84502cc7497943369463afc4ebe8fc41107bd5b00155871e315254606c8550"
+            "size": 29411,
+            "sha256": "05facc03ed474870e759c615c888c9d4d713287d5e265eb3962d09d72e7de09f"
           },
           {
-            "path": "src/types/index.ts",
+            "path": "src/core/risk.ts",
             "state": "present",
-            "size": 20897,
-            "sha256": "5290570154e6b697466b6b3c7440a8ff6c95516814e2b1403aba1b9bcd9685da"
+            "size": 4711,
+            "sha256": "ab5ea4983eeeb4655bf8f3c3110a3e978bbc19befc49543282ff46b8213543db"
           },
           {
-            "path": "tests/commands/guard.test.ts",
+            "path": "src/core/session.ts",
             "state": "present",
-            "size": 24012,
-            "sha256": "a6351313c01b82db9832a1d53be87926fceea7e35393be56b48529c2d5100b7b"
+            "size": 24658,
+            "sha256": "75c55cfc18efdd8289a740d49cfe208a1a4fa7edfc2ce02e4b8b30c2c58b1234"
           },
           {
-            "path": "tests/core/config.test.ts",
+            "path": "src/core/verification.ts",
             "state": "present",
-            "size": 5939,
-            "sha256": "209d0e62b18f30e91dfd1097dcc2c3b6a50197b093d2135ae9914b45e3a39dec"
-          }
-        ],
-        "fingerprintHash": "da4ee51dd46d4f19a2165aef2069458c2da0ff29a785d22d4aaa374c86c2c7b9"
-      }
-    },
-    {
-      "command": "npm run format:check",
-      "startedAt": "2026-12-25T19:22:00.342Z",
-      "finishedAt": "2026-12-25T19:22:03.918Z",
-      "durationMs": 3576,
-      "exitCode": 0,
-      "status": "passed",
-      "stdoutPath": ".agentflight/evidence/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5/verification-5.stdout.txt",
-      "stderrPath": ".agentflight/evidence/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5/verification-5.stderr.txt",
-      "outputExcerpt": "\n> agentflight@0.16.5 format:check\n> prettier --check .\n\nChecking formatting...\nAll matched files use Prettier code style!",
-      "proofSnapshot": {
-        "schemaVersion": 1,
-        "capturedAt": "2026-12-25T19:22:03.918Z",
-        "gitCommit": "6237767",
-        "source": "git_status",
-        "changedFiles": [
-          "CHANGELOG.md",
-          "package-lock.json",
-          "package.json",
-          "src/commands/guard.ts",
-          "src/core/baseframe.ts",
-          "src/core/config.ts",
-          "src/core/guard.ts",
-          "src/core/proof-snapshot.ts",
-          "src/core/review-passport.ts",
-          "src/types/index.ts",
-          "tests/commands/guard.test.ts",
-          "tests/core/config.test.ts"
-        ],
-        "hashAlgorithm": "sha256",
-        "files": [
-          {
-            "path": "CHANGELOG.md",
-            "state": "present",
-            "size": 56509,
-            "sha256": "71d9133f75c1dd5b993b07730c56a2e1d2e9df8a8e1bfeab8ab8df6238afffe4"
+            "size": 18581,
+            "sha256": "2a8c6e4d7a62b4b9166af0782ca45dfc2f8abe3ce1b5a6e53cefebb5fa6a6079"
           },
           {
-            "path": "package-lock.json",
+            "path": "src/renderers/html-replay.ts",
             "state": "present",
-            "size": 176284,
-            "sha256": "1245134eb95b1f4084697a0b3dc8a38597dcf3a2aa9e6ae0466adaf439ca44f8"
+            "size": 64021,
+            "sha256": "9924a7f8922b4756ad64c2b3f89414eeabfa56a105f66ef3c7315a21e95967c5"
           },
           {
-            "path": "package.json",
+            "path": "src/renderers/markdown-report.ts",
             "state": "present",
-            "size": 2942,
-            "sha256": "c4632a5c963242a9e12a14b72365eab222483a5552abdaba0639e668da6b2425"
+            "size": 18250,
+            "sha256": "e5d049a4f2f6a8370d245420c9fecc00cf7c5dc72e62923d1b885471c30a76ff"
           },
           {
-            "path": "src/commands/guard.ts",
+            "path": "src/renderers/resume-prompt.ts",
             "state": "present",
-            "size": 9968,
-            "sha256": "70b2db5c5c581ec94a56e2c598be7fcae7206252fc562713690b5c2910d89897"
+            "size": 13995,
+            "sha256": "293cf31f74c28af2758bb1b7bc0a256ab7542d453fad40c49c9058bc9a9edaa7"
           },
           {
-            "path": "src/core/baseframe.ts",
+            "path": "tests/adapters/agentloopkit.test.ts",
             "state": "present",
-            "size": 49309,
-            "sha256": "112a50a74fb5ee2b9a64634d8d4514a29d9ae08e7d71eeea587ddafc2ff98324"
+            "size": 10234,
+            "sha256": "34c8676cc17f88d17774dd12cce2c6b8d33b5f4a93c516a0cfb47fb8acbd9e9b"
           },
           {
-            "path": "src/core/config.ts",
+            "path": "tests/adapters/projscan.test.ts",
             "state": "present",
-            "size": 3688,
-            "sha256": "2deb6d0341cd0bf843ca0849cedf89d612cde249cb401d05acf0f2e70a3f1a51"
+            "size": 8950,
+            "sha256": "9caf7aea6b0dca4d49e4170549d6f2086b6f6891ca748c0a87fa915fdc38781f"
           },
           {
-            "path": "src/core/guard.ts",
+            "path": "tests/adapters/tool-runner.test.ts",
             "state": "present",
-            "size": 8244,
-            "sha256": "a543c0db0c0aa412519fc0868a8e53ae899bd6e75f9b876401e1bc6da56dcd60"
+            "size": 6764,
+            "sha256": "06c646976d9ddac9a2e0c84b6bbc3bc6eb2502546be3fba517dd478c7a06e47c"
           },
           {
-            "path": "src/core/proof-snapshot.ts",
+            "path": "tests/commands/baseframe.test.ts",
             "state": "present",
-            "size": 7490,
-            "sha256": "3a80d747d52fe7175c568b623068dd0f42525e4b2729fb72da86f435ad075a15"
+            "size": 27205,
+            "sha256": "b94e6ead16663ee9fe14029ef83335b94a3a61ebb799511ca9c83a23b56c544f"
           },
           {
-            "path": "src/core/review-passport.ts",
+            "path": "tests/commands/finish.test.ts",
             "state": "present",
-            "size": 23467,
-            "sha256": "eb84502cc7497943369463afc4ebe8fc41107bd5b00155871e315254606c8550"
-          },
-          {
-            "path": "src/types/index.ts",
-            "state": "present",
-            "size": 20897,
-            "sha256": "5290570154e6b697466b6b3c7440a8ff6c95516814e2b1403aba1b9bcd9685da"
+            "size": 26424,
+            "sha256": "927b68db55a6dc10bae3c822045794e1819d3140eeb2f2a997f839c7ffa93793"
           },
           {
             "path": "tests/commands/guard.test.ts",
             "state": "present",
-            "size": 24012,
-            "sha256": "a6351313c01b82db9832a1d53be87926fceea7e35393be56b48529c2d5100b7b"
+            "size": 35995,
+            "sha256": "04c35d889b02729f5760fdd3132a0b4837b15667816f7065b5edddd14dafa7f6"
+          },
+          {
+            "path": "tests/commands/handoff.test.ts",
+            "state": "present",
+            "size": 3689,
+            "sha256": "6f592460ac70858aac391c3007bf13cd37a09d99a139182a1985696de73bd0c6"
+          },
+          {
+            "path": "tests/commands/history.test.ts",
+            "state": "present",
+            "size": 35785,
+            "sha256": "fe6cef100d939c5276b58c279209abd6346d5eaccf48488c2682c4f1bce8e90f"
+          },
+          {
+            "path": "tests/commands/start.test.ts",
+            "state": "present",
+            "size": 1418,
+            "sha256": "ea09559336fdfc5e946d9444385aee8f0c0b7b2c15d49b3af76fcf9f97bf344d"
+          },
+          {
+            "path": "tests/commands/verify.test.ts",
+            "state": "present",
+            "size": 19452,
+            "sha256": "ec04beabab83ff2418396cd343d772f2ba3c98bdfed314dfc86c4efc49f807ef"
+          },
+          {
+            "path": "tests/commands/workflow.test.ts",
+            "state": "present",
+            "size": 42038,
+            "sha256": "1c97a95708c28a8e07f0bf7d5178395af6a257c50115d4337c3f21db8bfb2705"
+          },
+          {
+            "path": "tests/core/baseframe.test.ts",
+            "state": "present",
+            "size": 38627,
+            "sha256": "af30c82c8535aa99858cde1d181d8c3727894fca14c5fa5e0c2adce9f74ef0a6"
+          },
+          {
+            "path": "tests/core/changed-files.test.ts",
+            "state": "present",
+            "size": 6105,
+            "sha256": "1456f264ee4be3533c939ec7edf56d707ab937db50959854643042b0c6f3ccfb"
           },
           {
             "path": "tests/core/config.test.ts",
             "state": "present",
-            "size": 5939,
-            "sha256": "209d0e62b18f30e91dfd1097dcc2c3b6a50197b093d2135ae9914b45e3a39dec"
+            "size": 12698,
+            "sha256": "6b87afdca4e47ab6881837687e1b76e0ed0ce5d85da0e6fe6869daeddc2f02fb"
+          },
+          {
+            "path": "tests/core/doctor.test.ts",
+            "state": "present",
+            "size": 27767,
+            "sha256": "b55f276f19928deeba6b21c4ab7c7f6773ee3bcdf900d0f22678b7d0f65685b3"
+          },
+          {
+            "path": "tests/core/fs-safe.test.ts",
+            "state": "present",
+            "size": 10359,
+            "sha256": "84537ccffc91cbfccaf1544e6e9596e975cfccb447caa7cb33b3fe6852d582b8"
+          },
+          {
+            "path": "tests/core/git.test.ts",
+            "state": "present",
+            "size": 7319,
+            "sha256": "a6e5c66a09c74901b3c9acc042b122ab65d5f3ca1ebdb0ea734fee40c2352c5c"
+          },
+          {
+            "path": "tests/core/guard.test.ts",
+            "state": "present",
+            "size": 17503,
+            "sha256": "7614cf62bb24944c68c861f4c20c32e2b3bdd9d52551ad9635034ee38f7a2016"
+          },
+          {
+            "path": "tests/core/ids.test.ts",
+            "state": "present",
+            "size": 1900,
+            "sha256": "25f7f29f5422ffa765b14edf28dfad722548cab88fc945c4d166775411e085a8"
+          },
+          {
+            "path": "tests/core/output.test.ts",
+            "state": "present",
+            "size": 11568,
+            "sha256": "39fdd1dfa6126d3a2c693a14cd324ed044dc1d3e227f81be43d8fd119cc9d67c"
+          },
+          {
+            "path": "tests/core/process.test.ts",
+            "state": "present",
+            "size": 4365,
+            "sha256": "ec9463297cc27553d99824fa505d7bc063981aa4be0711b994017c5a15e7f28e"
+          },
+          {
+            "path": "tests/core/project-review-contract.test.ts",
+            "state": "present",
+            "size": 15291,
+            "sha256": "bd55d430cf2028d40cae05e1634d1ef6edf5d465de851452cd8ce67245f4c0f7"
+          },
+          {
+            "path": "tests/core/project.test.ts",
+            "state": "present",
+            "size": 3377,
+            "sha256": "75c67d2eb6c83ea6aa08a1487ef9853b345cded4b685b0f87aadca94444d2b98"
+          },
+          {
+            "path": "tests/core/proof-calibration.test.ts",
+            "state": "present",
+            "size": 19235,
+            "sha256": "3b4af4ca1277463a5089e60a16ea63c0b06cbff772d1b897b5c3f7cf463ca017"
+          },
+          {
+            "path": "tests/core/proof-snapshot.test.ts",
+            "state": "present",
+            "size": 14094,
+            "sha256": "c8c3b61df6a77526edb9eb565ace0f8c37847d2c103fb1a89fe7aa60db0f5355"
+          },
+          {
+            "path": "tests/core/review-contract.test.ts",
+            "state": "present",
+            "size": 22482,
+            "sha256": "3a4bb3e7ff5b0ce1a22f444f92d871f287acaeb1095df03202a6d170daa02e51"
+          },
+          {
+            "path": "tests/core/review-intelligence.test.ts",
+            "state": "present",
+            "size": 83450,
+            "sha256": "8907d8c7a5f6c69c6c48e5b934e0a2c0c3f643027916b4f5a87f9d2e9f9cd74e"
+          },
+          {
+            "path": "tests/core/review-passport.test.ts",
+            "state": "present",
+            "size": 32029,
+            "sha256": "fcf8c0c6ec831165db4dbfc62ff913314c7dffaecf2c93958e566d693f10c12d"
+          },
+          {
+            "path": "tests/core/risk.test.ts",
+            "state": "present",
+            "size": 3333,
+            "sha256": "649b5fa682613af9b808f88773ffe7010a7f5a99c15bc7a4863e52edebfc7d9b"
+          },
+          {
+            "path": "tests/core/session.test.ts",
+            "state": "present",
+            "size": 29345,
+            "sha256": "0179d51bb9c5ca1f0c25bb14431e5b859331824a912f5efb57d2ad17d5eaa13e"
+          },
+          {
+            "path": "tests/core/verification.test.ts",
+            "state": "present",
+            "size": 14325,
+            "sha256": "922d41555f7be64450f752db12990a982b76414b990dd7ce41573199f964ec73"
+          },
+          {
+            "path": "tests/core/work-hint.test.ts",
+            "state": "present",
+            "size": 13195,
+            "sha256": "5dab5fb78f1e87643d7f91148c1f2b27f2d71cfabd3e453184f085a71ee2be17"
+          },
+          {
+            "path": "tests/renderers/html-replay.test.ts",
+            "state": "present",
+            "size": 58558,
+            "sha256": "95b919929025824487d861fc4c657c49fec937f8a36e5d218a1902019a8b9f3a"
+          },
+          {
+            "path": "tests/renderers/markdown-report.test.ts",
+            "state": "present",
+            "size": 44406,
+            "sha256": "fd86233c4187f210f4a83b47df1fc850971d5d2685e9af8c4834ad797843a6ed"
+          },
+          {
+            "path": "tests/renderers/resume-prompt.test.ts",
+            "state": "present",
+            "size": 19651,
+            "sha256": "3f8f39dac57381633c51412b0a8ce9868fb9a7dc9511473b363d25d4d7242dcf"
           }
         ],
-        "fingerprintHash": "da4ee51dd46d4f19a2165aef2069458c2da0ff29a785d22d4aaa374c86c2c7b9"
+        "fingerprintHash": "b1bda57a3826e59a2cf2d20b2a21fa056633847efdaaba2d420b00f09f76ddd8"
       }
     }
   ],
   "events": [
     {
-      "id": "evt-20261225-192144-session-started-001",
+      "id": "evt-20261226-143245-session-started-001",
       "type": "session_started",
-      "timestamp": "2026-12-25T19:21:44.164Z",
+      "timestamp": "2026-12-26T14:32:45.624Z",
       "title": "Session started",
       "metadata": {
         "git": {
-          "branch": "fix/pilot-tamper-scope-and-gitignore",
-          "commit": "6237767",
+          "branch": "chore/100-pass-hardening",
+          "commit": "9485f55",
           "dirty": true,
           "changedFiles": [
-            ".agentloop/tasks/2026-12-25-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5.md",
-            ".baseframe/evidence/agentflight-pilot-fixes-01/agentloopkit-task.json",
-            ".baseframe/evidence/agentflight-pilot-fixes-01/projscan-assessment.json"
+            ".agentloop/tasks/2026-12-26-18-pass-hardening-and-bug-fixes-v0-16-6.md",
+            ".baseframe/evidence/agentflight-100pass-01/agentloopkit-task.json",
+            ".baseframe/evidence/agentflight-100pass-01/projscan-assessment.json"
           ]
         },
         "packageManager": "npm"
       }
     },
     {
-      "id": "evt-20261225-192144-verification-started-002",
+      "id": "evt-20261226-143245-verification-started-002",
       "type": "verification_started",
-      "timestamp": "2026-12-25T19:21:44.289Z",
-      "title": "Verification started",
-      "metadata": {
-        "command": "npm run typecheck"
-      }
-    },
-    {
-      "id": "evt-20261225-192146-verification-passed-003",
-      "type": "verification_passed",
-      "timestamp": "2026-12-25T19:21:46.385Z",
-      "title": "Verification passed",
-      "metadata": {
-        "command": "npm run typecheck",
-        "exitCode": 0,
-        "stdoutPath": ".agentflight/evidence/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5/verification-1.stdout.txt",
-        "stderrPath": ".agentflight/evidence/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5/verification-1.stderr.txt"
-      }
-    },
-    {
-      "id": "evt-20261225-192146-verification-started-004",
-      "type": "verification_started",
-      "timestamp": "2026-12-25T19:21:46.686Z",
-      "title": "Verification started",
-      "metadata": {
-        "command": "npm run lint"
-      }
-    },
-    {
-      "id": "evt-20261225-192148-verification-passed-005",
-      "type": "verification_passed",
-      "timestamp": "2026-12-25T19:21:48.896Z",
-      "title": "Verification passed",
-      "metadata": {
-        "command": "npm run lint",
-        "exitCode": 0,
-        "stdoutPath": ".agentflight/evidence/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5/verification-2.stdout.txt",
-        "stderrPath": ".agentflight/evidence/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5/verification-2.stderr.txt"
-      }
-    },
-    {
-      "id": "evt-20261225-192149-verification-started-006",
-      "type": "verification_started",
-      "timestamp": "2026-12-25T19:21:49.142Z",
-      "title": "Verification started",
-      "metadata": {
-        "command": "npm test"
-      }
-    },
-    {
-      "id": "evt-20261225-192157-verification-passed-007",
-      "type": "verification_passed",
-      "timestamp": "2026-12-25T19:21:57.614Z",
-      "title": "Verification passed",
-      "metadata": {
-        "command": "npm test",
-        "exitCode": 0,
-        "stdoutPath": ".agentflight/evidence/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5/verification-3.stdout.txt",
-        "stderrPath": ".agentflight/evidence/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5/verification-3.stderr.txt"
-      }
-    },
-    {
-      "id": "evt-20261225-192157-verification-started-008",
-      "type": "verification_started",
-      "timestamp": "2026-12-25T19:21:57.900Z",
-      "title": "Verification started",
-      "metadata": {
-        "command": "npm run build"
-      }
-    },
-    {
-      "id": "evt-20261225-192200-verification-passed-009",
-      "type": "verification_passed",
-      "timestamp": "2026-12-25T19:22:00.020Z",
-      "title": "Verification passed",
-      "metadata": {
-        "command": "npm run build",
-        "exitCode": 0,
-        "stdoutPath": ".agentflight/evidence/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5/verification-4.stdout.txt",
-        "stderrPath": ".agentflight/evidence/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5/verification-4.stderr.txt"
-      }
-    },
-    {
-      "id": "evt-20261225-192200-verification-started-010",
-      "type": "verification_started",
-      "timestamp": "2026-12-25T19:22:00.334Z",
+      "timestamp": "2026-12-26T14:32:45.746Z",
       "title": "Verification started",
       "metadata": {
         "command": "npm run format:check"
       }
     },
     {
-      "id": "evt-20261225-192203-verification-passed-011",
+      "id": "evt-20261226-143249-verification-passed-003",
       "type": "verification_passed",
-      "timestamp": "2026-12-25T19:22:03.918Z",
+      "timestamp": "2026-12-26T14:32:49.798Z",
       "title": "Verification passed",
       "metadata": {
         "command": "npm run format:check",
         "exitCode": 0,
-        "stdoutPath": ".agentflight/evidence/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5/verification-5.stdout.txt",
-        "stderrPath": ".agentflight/evidence/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5/verification-5.stderr.txt"
+        "stdoutPath": ".agentflight/evidence/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6/verification-1.stdout.txt",
+        "stderrPath": ".agentflight/evidence/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6/verification-1.stderr.txt"
       }
     },
     {
-      "id": "evt-20261225-192204-report-generated-012",
+      "id": "evt-20261226-143250-verification-started-004",
+      "type": "verification_started",
+      "timestamp": "2026-12-26T14:32:50.118Z",
+      "title": "Verification started",
+      "metadata": {
+        "command": "npm run typecheck"
+      }
+    },
+    {
+      "id": "evt-20261226-143252-verification-passed-005",
+      "type": "verification_passed",
+      "timestamp": "2026-12-26T14:32:52.426Z",
+      "title": "Verification passed",
+      "metadata": {
+        "command": "npm run typecheck",
+        "exitCode": 0,
+        "stdoutPath": ".agentflight/evidence/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6/verification-2.stdout.txt",
+        "stderrPath": ".agentflight/evidence/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6/verification-2.stderr.txt"
+      }
+    },
+    {
+      "id": "evt-20261226-143252-verification-started-006",
+      "type": "verification_started",
+      "timestamp": "2026-12-26T14:32:52.751Z",
+      "title": "Verification started",
+      "metadata": {
+        "command": "npm run lint"
+      }
+    },
+    {
+      "id": "evt-20261226-143255-verification-passed-007",
+      "type": "verification_passed",
+      "timestamp": "2026-12-26T14:32:55.833Z",
+      "title": "Verification passed",
+      "metadata": {
+        "command": "npm run lint",
+        "exitCode": 0,
+        "stdoutPath": ".agentflight/evidence/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6/verification-3.stdout.txt",
+        "stderrPath": ".agentflight/evidence/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6/verification-3.stderr.txt"
+      }
+    },
+    {
+      "id": "evt-20261226-143256-verification-started-008",
+      "type": "verification_started",
+      "timestamp": "2026-12-26T14:32:56.160Z",
+      "title": "Verification started",
+      "metadata": {
+        "command": "npm test"
+      }
+    },
+    {
+      "id": "evt-20261226-143314-verification-passed-009",
+      "type": "verification_passed",
+      "timestamp": "2026-12-26T14:33:14.995Z",
+      "title": "Verification passed",
+      "metadata": {
+        "command": "npm test",
+        "exitCode": 0,
+        "stdoutPath": ".agentflight/evidence/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6/verification-4.stdout.txt",
+        "stderrPath": ".agentflight/evidence/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6/verification-4.stderr.txt"
+      }
+    },
+    {
+      "id": "evt-20261226-143315-verification-started-010",
+      "type": "verification_started",
+      "timestamp": "2026-12-26T14:33:15.268Z",
+      "title": "Verification started",
+      "metadata": {
+        "command": "npm run build"
+      }
+    },
+    {
+      "id": "evt-20261226-143317-verification-passed-011",
+      "type": "verification_passed",
+      "timestamp": "2026-12-26T14:33:17.035Z",
+      "title": "Verification passed",
+      "metadata": {
+        "command": "npm run build",
+        "exitCode": 0,
+        "stdoutPath": ".agentflight/evidence/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6/verification-5.stdout.txt",
+        "stderrPath": ".agentflight/evidence/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6/verification-5.stderr.txt"
+      }
+    },
+    {
+      "id": "evt-20261226-143317-report-generated-012",
       "type": "report_generated",
-      "timestamp": "2026-12-25T19:22:04.390Z",
+      "timestamp": "2026-12-26T14:33:17.487Z",
       "title": "Report generated",
       "metadata": {
-        "path": ".agentflight/reports/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5-proof.md",
+        "path": ".agentflight/reports/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6-proof.md",
         "readiness": {
           "state": "ready_for_review",
           "label": "Ready for review",
           "riskLevel": "medium",
-          "changedFiles": 12,
+          "changedFiles": 76,
           "verificationPassed": 5,
           "verificationFailed": 0
         }
       }
     },
     {
-      "id": "evt-20261225-192204-replay-generated-013",
+      "id": "evt-20261226-143317-replay-generated-013",
       "type": "replay_generated",
-      "timestamp": "2026-12-25T19:22:04.390Z",
+      "timestamp": "2026-12-26T14:33:17.487Z",
       "title": "Replay generated",
       "metadata": {
-        "path": ".agentflight/reports/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5-replay.html",
+        "path": ".agentflight/reports/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6-replay.html",
         "readiness": {
           "state": "ready_for_review",
           "label": "Ready for review",
           "riskLevel": "medium",
-          "changedFiles": 12,
+          "changedFiles": 76,
           "verificationPassed": 5,
           "verificationFailed": 0
         }
       }
     },
     {
-      "id": "evt-20261225-192204-resume-generated-014",
+      "id": "evt-20261226-143317-resume-generated-014",
       "type": "resume_generated",
-      "timestamp": "2026-12-25T19:22:04.390Z",
+      "timestamp": "2026-12-26T14:33:17.487Z",
       "title": "Resume prompt generated",
       "metadata": {
         "path": ".agentflight/current/resume-prompt.md"
       }
     },
     {
-      "id": "evt-20261225-192204-baseframe-result-generated-015",
+      "id": "evt-20261226-143317-baseframe-result-generated-015",
       "type": "baseframe_result_generated",
-      "timestamp": "2026-12-25T19:22:04.390Z",
+      "timestamp": "2026-12-26T14:33:17.487Z",
       "title": "Baseframe result generated",
       "metadata": {
-        "path": ".baseframe/evidence/agentflight-pilot-fixes-01/agentflight-result.json",
+        "path": ".baseframe/evidence/agentflight-100pass-01/agentflight-result.json",
         "readiness": "ready_for_review",
-        "taskId": "agentflight-pilot-fixes-01"
+        "taskId": "agentflight-100pass-01"
       }
     },
     {
-      "id": "evt-20261225-192204-review-passport-generated-016",
+      "id": "evt-20261226-143317-review-passport-generated-016",
       "type": "review_passport_generated",
-      "timestamp": "2026-12-25T19:22:04.390Z",
+      "timestamp": "2026-12-26T14:33:17.487Z",
       "title": "Review Passport generated",
       "metadata": {
-        "path": ".agentflight/reports/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5-review-passport.json",
-        "markdownPath": ".agentflight/reports/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5-review-passport.md",
+        "path": ".agentflight/reports/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6-review-passport.json",
+        "markdownPath": ".agentflight/reports/af-20261226-143245-18-pass-hardening-and-bug-fixes-v0-16-6-review-passport.md",
         "readiness": "ready_for_review"
       }
     }
@@ -761,7 +3001,7 @@
     "agentloopkit": {
       "available": true,
       "version": "0.35.2",
-      "summary": "Using active AgentLoopKit task. Active task: .agentloop/tasks/2026-12-25-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5.md",
+      "summary": "Using active AgentLoopKit task. Active task: .agentloop/tasks/2026-12-26-18-pass-hardening-and-bug-fixes-v0-16-6.md",
       "taskLinked": true,
       "warnings": []
     }
@@ -769,21 +3009,36 @@
   "baseRef": "main",
   "baseframeIntegration": {
     "schemaVersion": "1.0",
-    "taskId": "agentflight-pilot-fixes-01",
-    "projscanAssessmentPath": ".baseframe/evidence/agentflight-pilot-fixes-01/projscan-assessment.json",
-    "agentloopkitTaskPath": ".baseframe/evidence/agentflight-pilot-fixes-01/agentloopkit-task.json",
+    "taskId": "agentflight-100pass-01",
+    "projscanAssessmentPath": ".baseframe/evidence/agentflight-100pass-01/projscan-assessment.json",
+    "agentloopkitTaskPath": ".baseframe/evidence/agentflight-100pass-01/agentloopkit-task.json",
     "expectedScope": {
       "allowedPaths": [
-        "src/commands/handoff.ts",
-        "src/commands/history.ts",
-        "src/commands/status.ts",
-        "src/core/review-intelligence.ts",
-        "src/renderers/html-replay.ts",
-        "src/**",
-        "tests/**",
+        ".agentflight/current/session.json",
+        ".agentflight/reports/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5-review-passport.json",
+        ".agentflight/reports/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5-review-passport.md",
+        ".baseframe/agent-workflow.json",
+        ".baseframe/evidence/agentflight-pilot-fixes-01/agentflight-result.json",
+        ".baseframe/evidence/agentflight-pilot-fixes-01/agentloopkit-task.json",
+        ".baseframe/evidence/agentflight-pilot-fixes-01/projscan-assessment.json",
         "CHANGELOG.md",
+        "package-lock.json",
         "package.json",
-        "package-lock.json"
+        "src/commands/guard.ts",
+        "src/commands/handoff.ts",
+        "src/commands/status.ts",
+        "src/core/baseframe.ts",
+        "src/core/config.ts",
+        "src/core/guard.ts",
+        "src/core/proof-snapshot.ts",
+        "src/core/review-intelligence.ts",
+        "src/core/review-passport.ts",
+        "src/renderers/html-replay.ts",
+        "src/types/index.ts",
+        "tests/commands/guard.test.ts",
+        "tests/core/config.test.ts",
+        "src/**",
+        "tests/**"
       ],
       "excludedPaths": [
         ".github/workflows/**"
@@ -792,128 +3047,218 @@
     "requiredVerification": [
       {
         "id": "VG-1",
-        "command": "npm run typecheck",
-        "reason": "Explicit task verification command.",
-        "required": true
-      },
-      {
-        "id": "VG-2",
-        "command": "npm run lint",
-        "reason": "Explicit task verification command.",
-        "required": true
-      },
-      {
-        "id": "VG-3",
-        "command": "npm test",
-        "reason": "Explicit task verification command.",
-        "required": true
-      },
-      {
-        "id": "VG-4",
-        "command": "npm run build",
-        "reason": "Explicit task verification command.",
-        "required": true
-      },
-      {
-        "id": "VG-5",
         "command": "npm run format:check",
         "reason": "Explicit task verification command.",
         "required": true
       },
       {
+        "id": "VG-2",
+        "command": "npm run typecheck",
+        "reason": "Explicit task verification command.",
+        "required": true
+      },
+      {
+        "id": "VG-3",
+        "command": "npm run lint",
+        "reason": "Explicit task verification command.",
+        "required": true
+      },
+      {
+        "id": "VG-4",
+        "command": "npm test",
+        "reason": "Explicit task verification command.",
+        "required": true
+      },
+      {
+        "id": "VG-5",
+        "command": "npm run build",
+        "reason": "Explicit task verification command.",
+        "required": true
+      },
+      {
         "id": "VG-6",
+        "command": "projscan preflight --mode before_commit --format json",
+        "reason": "Proof-card verification for Resolve preflight coordination signal.",
+        "required": false
+      },
+      {
+        "id": "VG-7",
+        "command": "projscan doctor --format json",
+        "reason": "Proof-card verification for Resolve preflight coordination signal.",
+        "required": false
+      },
+      {
+        "id": "VG-8",
+        "command": "projscan bug-hunt --format json",
+        "reason": "Proof-card verification for Resolve preflight coordination signal.",
+        "required": false
+      },
+      {
+        "id": "VG-9",
         "command": "projscan file src/core/review-intelligence.ts --format json",
         "reason": "Proof-card verification for Hotspot src/core/review-intelligence.ts.",
         "required": false
       },
       {
-        "id": "VG-7",
+        "id": "VG-10",
         "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/core/review-intelligence.ts\" --format json",
         "reason": "Proof-card verification for Hotspot src/core/review-intelligence.ts.",
         "required": false
       },
       {
-        "id": "VG-8",
+        "id": "VG-11",
         "command": "projscan quality-scorecard --format json",
-        "reason": "Proof-card verification for Hotspot src/commands/history.ts.",
+        "reason": "Proof-card verification for Hotspot src/commands/status.ts.",
         "required": false
       },
       {
-        "id": "VG-9",
+        "id": "VG-12",
         "command": "projscan file src/commands/handoff.ts --format json",
         "reason": "Proof-card verification for Hotspot src/commands/handoff.ts.",
         "required": false
       },
       {
-        "id": "VG-10",
+        "id": "VG-13",
         "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/commands/handoff.ts\" --format json",
         "reason": "Proof-card verification for Hotspot src/commands/handoff.ts.",
         "required": false
       },
       {
-        "id": "VG-11",
+        "id": "VG-14",
         "command": "projscan file src/renderers/html-replay.ts --format json",
         "reason": "Proof-card verification for Hotspot src/renderers/html-replay.ts.",
         "required": false
       },
       {
-        "id": "VG-12",
+        "id": "VG-15",
         "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/renderers/html-replay.ts\" --format json",
         "reason": "Proof-card verification for Hotspot src/renderers/html-replay.ts.",
         "required": false
       },
       {
-        "id": "VG-13",
+        "id": "VG-16",
         "command": "projscan file src/commands/status.ts --format json",
         "reason": "Proof-card verification for Hotspot src/commands/status.ts.",
         "required": false
       },
       {
-        "id": "VG-14",
+        "id": "VG-17",
         "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/commands/status.ts\" --format json",
         "reason": "Proof-card verification for Hotspot src/commands/status.ts.",
         "required": false
       },
       {
-        "id": "VG-15",
-        "command": "projscan file src/commands/history.ts --format json",
-        "reason": "Proof-card verification for Hotspot src/commands/history.ts.",
-        "required": false
-      },
-      {
-        "id": "VG-16",
-        "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/commands/history.ts\" --format json",
-        "reason": "Proof-card verification for Hotspot src/commands/history.ts.",
-        "required": false
-      },
-      {
-        "id": "VG-17",
-        "command": "projscan assess --mode fix-first --format json",
-        "reason": "ProjScan assessment follow-up.",
-        "required": false
-      },
-      {
         "id": "VG-18",
-        "command": "projscan preflight --mode before_commit --format json",
+        "command": "projscan assess --mode fix-first --format json",
         "reason": "ProjScan assessment follow-up.",
         "required": false
       }
     ],
     "importedReviewFocus": [
       {
-        "path": "src/commands/handoff.ts",
+        "path": ".agentflight/current/session.json",
         "priority": "high",
         "reasons": [
-          "Hotspot src/commands/handoff.ts",
-          "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
         ],
         "source": "projscan"
       },
       {
-        "path": "src/commands/history.ts",
+        "path": ".agentflight/reports/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5-review-passport.json",
         "priority": "high",
         "reasons": [
-          "Hotspot src/commands/history.ts",
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "projscan"
+      },
+      {
+        "path": ".agentflight/reports/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5-review-passport.md",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "projscan"
+      },
+      {
+        "path": ".baseframe/agent-workflow.json",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "projscan"
+      },
+      {
+        "path": ".baseframe/evidence/agentflight-pilot-fixes-01/agentflight-result.json",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "projscan"
+      },
+      {
+        "path": ".baseframe/evidence/agentflight-pilot-fixes-01/agentloopkit-task.json",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "projscan"
+      },
+      {
+        "path": ".baseframe/evidence/agentflight-pilot-fixes-01/projscan-assessment.json",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "projscan"
+      },
+      {
+        "path": "CHANGELOG.md",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "projscan"
+      },
+      {
+        "path": "package-lock.json",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "projscan"
+      },
+      {
+        "path": "package.json",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "projscan"
+      },
+      {
+        "path": "src/commands/guard.ts",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "projscan"
+      },
+      {
+        "path": "src/commands/handoff.ts",
+        "priority": "high",
+        "reasons": [
+          "Hotspot src/commands/handoff.ts",
           "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
         ],
         "source": "projscan"
@@ -928,11 +3273,56 @@
         "source": "projscan"
       },
       {
+        "path": "src/core/baseframe.ts",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "projscan"
+      },
+      {
+        "path": "src/core/config.ts",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "projscan"
+      },
+      {
+        "path": "src/core/guard.ts",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "projscan"
+      },
+      {
+        "path": "src/core/proof-snapshot.ts",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "projscan"
+      },
+      {
         "path": "src/core/review-intelligence.ts",
         "priority": "high",
         "reasons": [
           "Hotspot src/core/review-intelligence.ts",
           "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+        ],
+        "source": "projscan"
+      },
+      {
+        "path": "src/core/review-passport.ts",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
         ],
         "source": "projscan"
       },
@@ -946,19 +3336,136 @@
         "source": "projscan"
       },
       {
-        "path": "src/commands/handoff.ts",
+        "path": "src/types/index.ts",
         "priority": "high",
         "reasons": [
-          "Hotspot src/commands/handoff.ts",
-          "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "projscan"
+      },
+      {
+        "path": "tests/commands/guard.test.ts",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "projscan"
+      },
+      {
+        "path": "tests/core/config.test.ts",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "projscan"
+      },
+      {
+        "path": ".agentflight/current/session.json",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
         ],
         "source": "agentloopkit"
       },
       {
-        "path": "src/commands/history.ts",
+        "path": ".agentflight/reports/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5-review-passport.json",
         "priority": "high",
         "reasons": [
-          "Hotspot src/commands/history.ts",
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "agentloopkit"
+      },
+      {
+        "path": ".agentflight/reports/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5-review-passport.md",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "agentloopkit"
+      },
+      {
+        "path": ".baseframe/agent-workflow.json",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "agentloopkit"
+      },
+      {
+        "path": ".baseframe/evidence/agentflight-pilot-fixes-01/agentflight-result.json",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "agentloopkit"
+      },
+      {
+        "path": ".baseframe/evidence/agentflight-pilot-fixes-01/agentloopkit-task.json",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "agentloopkit"
+      },
+      {
+        "path": ".baseframe/evidence/agentflight-pilot-fixes-01/projscan-assessment.json",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "agentloopkit"
+      },
+      {
+        "path": "CHANGELOG.md",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "agentloopkit"
+      },
+      {
+        "path": "package-lock.json",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "agentloopkit"
+      },
+      {
+        "path": "package.json",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "agentloopkit"
+      },
+      {
+        "path": "src/commands/guard.ts",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "agentloopkit"
+      },
+      {
+        "path": "src/commands/handoff.ts",
+        "priority": "high",
+        "reasons": [
+          "Hotspot src/commands/handoff.ts",
           "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
         ],
         "source": "agentloopkit"
@@ -973,6 +3480,42 @@
         "source": "agentloopkit"
       },
       {
+        "path": "src/core/baseframe.ts",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "agentloopkit"
+      },
+      {
+        "path": "src/core/config.ts",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "agentloopkit"
+      },
+      {
+        "path": "src/core/guard.ts",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "agentloopkit"
+      },
+      {
+        "path": "src/core/proof-snapshot.ts",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "agentloopkit"
+      },
+      {
         "path": "src/core/review-intelligence.ts",
         "priority": "high",
         "reasons": [
@@ -982,11 +3525,47 @@
         "source": "agentloopkit"
       },
       {
+        "path": "src/core/review-passport.ts",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "agentloopkit"
+      },
+      {
         "path": "src/renderers/html-replay.ts",
         "priority": "high",
         "reasons": [
           "Hotspot src/renderers/html-replay.ts",
           "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+        ],
+        "source": "agentloopkit"
+      },
+      {
+        "path": "src/types/index.ts",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "agentloopkit"
+      },
+      {
+        "path": "tests/commands/guard.test.ts",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ],
+        "source": "agentloopkit"
+      },
+      {
+        "path": "tests/core/config.test.ts",
+        "priority": "high",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
         ],
         "source": "agentloopkit"
       }

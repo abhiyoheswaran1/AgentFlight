@@ -1,0 +1,419 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "agentloopkit-task",
+  "producer": {
+    "name": "agentloopkit",
+    "version": "1.2.3"
+  },
+  "taskId": "agentflight-100pass-01",
+  "intent": "18 feature-by-feature hardening passes across AgentFlight (v0.16.6)",
+  "title": "18-pass hardening and bug fixes (v0.16.6)",
+  "createdAt": "2026-12-26T14:32:44.954Z",
+  "sourceAssessment": {
+    "path": ".baseframe/evidence/agentflight-100pass-01/projscan-assessment.json",
+    "producerVersion": "5.2.1",
+    "verdict": "caution"
+  },
+  "scope": {
+    "allowedPaths": [
+      ".agentflight/current/session.json",
+      ".agentflight/reports/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5-review-passport.json",
+      ".agentflight/reports/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5-review-passport.md",
+      ".baseframe/agent-workflow.json",
+      ".baseframe/evidence/agentflight-pilot-fixes-01/agentflight-result.json",
+      ".baseframe/evidence/agentflight-pilot-fixes-01/agentloopkit-task.json",
+      ".baseframe/evidence/agentflight-pilot-fixes-01/projscan-assessment.json",
+      "CHANGELOG.md",
+      "package-lock.json",
+      "package.json",
+      "src/commands/guard.ts",
+      "src/commands/handoff.ts",
+      "src/commands/status.ts",
+      "src/core/baseframe.ts",
+      "src/core/config.ts",
+      "src/core/guard.ts",
+      "src/core/proof-snapshot.ts",
+      "src/core/review-intelligence.ts",
+      "src/core/review-passport.ts",
+      "src/renderers/html-replay.ts",
+      "src/types/index.ts",
+      "tests/commands/guard.test.ts",
+      "tests/core/config.test.ts",
+      "src/**",
+      "tests/**"
+    ],
+    "reviewFirst": [
+      {
+        "path": ".agentflight/current/session.json",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ]
+      },
+      {
+        "path": ".agentflight/reports/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5-review-passport.json",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ]
+      },
+      {
+        "path": ".agentflight/reports/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5-review-passport.md",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ]
+      },
+      {
+        "path": ".baseframe/agent-workflow.json",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ]
+      },
+      {
+        "path": ".baseframe/evidence/agentflight-pilot-fixes-01/agentflight-result.json",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ]
+      },
+      {
+        "path": ".baseframe/evidence/agentflight-pilot-fixes-01/agentloopkit-task.json",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ]
+      },
+      {
+        "path": ".baseframe/evidence/agentflight-pilot-fixes-01/projscan-assessment.json",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ]
+      },
+      {
+        "path": "CHANGELOG.md",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ]
+      },
+      {
+        "path": "package-lock.json",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ]
+      },
+      {
+        "path": "package.json",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ]
+      },
+      {
+        "path": "src/commands/guard.ts",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ]
+      },
+      {
+        "path": "src/commands/handoff.ts",
+        "reasons": [
+          "Hotspot src/commands/handoff.ts",
+          "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+        ]
+      },
+      {
+        "path": "src/commands/status.ts",
+        "reasons": [
+          "Hotspot src/commands/status.ts",
+          "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+        ]
+      },
+      {
+        "path": "src/core/baseframe.ts",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ]
+      },
+      {
+        "path": "src/core/config.ts",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ]
+      },
+      {
+        "path": "src/core/guard.ts",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ]
+      },
+      {
+        "path": "src/core/proof-snapshot.ts",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ]
+      },
+      {
+        "path": "src/core/review-intelligence.ts",
+        "reasons": [
+          "Hotspot src/core/review-intelligence.ts",
+          "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+        ]
+      },
+      {
+        "path": "src/core/review-passport.ts",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ]
+      },
+      {
+        "path": "src/renderers/html-replay.ts",
+        "reasons": [
+          "Hotspot src/renderers/html-replay.ts",
+          "This file concentrates churn, complexity, issue, or ownership risk and deserves a bounded review before broad changes."
+        ]
+      },
+      {
+        "path": "src/types/index.ts",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ]
+      },
+      {
+        "path": "tests/commands/guard.test.ts",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ]
+      },
+      {
+        "path": "tests/core/config.test.ts",
+        "reasons": [
+          "Resolve preflight coordination signal",
+          "Swarm collision risk across 2 in-flight worktrees: 12 high / 34 medium. Run `projscan coordinate` before merging."
+        ]
+      }
+    ],
+    "excludedPaths": [
+      ".github/workflows/**"
+    ]
+  },
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "text": "Prettier, typecheck, eslint, all 39 vitest files, and build pass with exit code 0",
+      "status": "pending"
+    }
+  ],
+  "verificationGates": [
+    {
+      "id": "VG-1",
+      "command": "npm run format:check",
+      "reason": "Explicit task verification command.",
+      "required": true,
+      "status": "passed"
+    },
+    {
+      "id": "VG-2",
+      "command": "npm run typecheck",
+      "reason": "Explicit task verification command.",
+      "required": true,
+      "status": "passed"
+    },
+    {
+      "id": "VG-3",
+      "command": "npm run lint",
+      "reason": "Explicit task verification command.",
+      "required": true,
+      "status": "passed"
+    },
+    {
+      "id": "VG-4",
+      "command": "npm test",
+      "reason": "Explicit task verification command.",
+      "required": true,
+      "status": "passed"
+    },
+    {
+      "id": "VG-5",
+      "command": "npm run build",
+      "reason": "Explicit task verification command.",
+      "required": true,
+      "status": "passed"
+    },
+    {
+      "id": "VG-6",
+      "command": "projscan preflight --mode before_commit --format json",
+      "reason": "Proof-card verification for Resolve preflight coordination signal.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-7",
+      "command": "projscan doctor --format json",
+      "reason": "Proof-card verification for Resolve preflight coordination signal.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-8",
+      "command": "projscan bug-hunt --format json",
+      "reason": "Proof-card verification for Resolve preflight coordination signal.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-9",
+      "command": "projscan file src/core/review-intelligence.ts --format json",
+      "reason": "Proof-card verification for Hotspot src/core/review-intelligence.ts.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-10",
+      "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/core/review-intelligence.ts\" --format json",
+      "reason": "Proof-card verification for Hotspot src/core/review-intelligence.ts.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-11",
+      "command": "projscan quality-scorecard --format json",
+      "reason": "Proof-card verification for Hotspot src/commands/status.ts.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-12",
+      "command": "projscan file src/commands/handoff.ts --format json",
+      "reason": "Proof-card verification for Hotspot src/commands/handoff.ts.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-13",
+      "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/commands/handoff.ts\" --format json",
+      "reason": "Proof-card verification for Hotspot src/commands/handoff.ts.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-14",
+      "command": "projscan file src/renderers/html-replay.ts --format json",
+      "reason": "Proof-card verification for Hotspot src/renderers/html-replay.ts.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-15",
+      "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/renderers/html-replay.ts\" --format json",
+      "reason": "Proof-card verification for Hotspot src/renderers/html-replay.ts.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-16",
+      "command": "projscan file src/commands/status.ts --format json",
+      "reason": "Proof-card verification for Hotspot src/commands/status.ts.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-17",
+      "command": "projscan simulate --plan \"Reduce the risk behind Hotspot src/commands/status.ts\" --format json",
+      "reason": "Proof-card verification for Hotspot src/commands/status.ts.",
+      "required": false,
+      "status": "skipped"
+    },
+    {
+      "id": "VG-18",
+      "command": "projscan assess --mode fix-first --format json",
+      "reason": "ProjScan assessment follow-up.",
+      "required": false,
+      "status": "skipped"
+    }
+  ],
+  "risks": [
+    {
+      "id": "proof-bh-preflight-1",
+      "severity": "warning",
+      "message": "Resolve preflight coordination signal",
+      "files": [
+        ".agentflight/current/session.json",
+        ".agentflight/reports/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5-review-passport.json",
+        ".agentflight/reports/af-20261225-192144-fix-pilot-tamper-scope-drift-and-gitignore-issues-v0-16-5-review-passport.md",
+        ".baseframe/agent-workflow.json",
+        ".baseframe/evidence/agentflight-pilot-fixes-01/agentflight-result.json",
+        ".baseframe/evidence/agentflight-pilot-fixes-01/agentloopkit-task.json",
+        ".baseframe/evidence/agentflight-pilot-fixes-01/projscan-assessment.json",
+        "CHANGELOG.md",
+        "package-lock.json",
+        "package.json",
+        "src/commands/guard.ts",
+        "src/core/baseframe.ts",
+        "src/core/config.ts",
+        "src/core/guard.ts",
+        "src/core/proof-snapshot.ts",
+        "src/core/review-passport.ts",
+        "src/types/index.ts",
+        "tests/commands/guard.test.ts",
+        "tests/core/config.test.ts"
+      ]
+    },
+    {
+      "id": "proof-qs-hotspot-src-core-review-intelligence-ts",
+      "severity": "warning",
+      "message": "Hotspot src/core/review-intelligence.ts",
+      "files": [
+        "src/core/review-intelligence.ts"
+      ]
+    },
+    {
+      "id": "proof-qs-hotspot-src-commands-handoff-ts",
+      "severity": "warning",
+      "message": "Hotspot src/commands/handoff.ts",
+      "files": [
+        "src/commands/handoff.ts"
+      ]
+    },
+    {
+      "id": "proof-qs-hotspot-src-renderers-html-replay-ts",
+      "severity": "warning",
+      "message": "Hotspot src/renderers/html-replay.ts",
+      "files": [
+        "src/renderers/html-replay.ts"
+      ]
+    },
+    {
+      "id": "proof-qs-hotspot-src-commands-status-ts",
+      "severity": "warning",
+      "message": "Hotspot src/commands/status.ts",
+      "files": [
+        "src/commands/status.ts"
+      ]
+    },
+    {
+      "id": "AF-PROOF-1",
+      "severity": "warning",
+      "message": "ProjScan caution: caution: watch: 5 proof-backed action(s), projected risk delta +12"
+    },
+    {
+      "id": "AF-PROOF-2",
+      "severity": "warning",
+      "message": "Acceptance criterion \"Prettier, typecheck, eslint, all 39 vitest files, and build pass with exit code 0\" is still pending."
+    }
+  ],
+  "status": "active",
+  "nativeTaskPath": ".agentloop/tasks/2026-12-26-18-pass-hardening-and-bug-fixes-v0-16-6.md"
+}
