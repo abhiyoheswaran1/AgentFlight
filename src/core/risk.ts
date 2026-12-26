@@ -11,7 +11,7 @@ const highRiskCategories = new Set<RiskCategory>([
 const mediumRiskCategories = new Set<RiskCategory>(["backend/api", "dependencies", "source"]);
 
 export function categorizeFile(file: string): RiskCategory {
-  const normalized = file.replaceAll("\\", "/").toLowerCase();
+  const normalized = file.replaceAll("\\", "/").replace(/^(?:\.\/)+/, "").toLowerCase();
 
   if (/(^|\/)\.env($|\.)/.test(normalized)) {
     return "security/secrets";
