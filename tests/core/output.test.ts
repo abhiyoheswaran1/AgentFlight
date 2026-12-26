@@ -60,6 +60,10 @@ describe("output helpers", () => {
       "\\!\\[proof\\](javascript:alert(1)) \\`\\[link\\](x)\\`"
     );
     expect(escapeMarkdownTextForDisplay("# injected heading")).toBe("\\# injected heading");
+    expect(escapeMarkdownTextForDisplay("## injected heading")).toBe("\\## injected heading");
+    expect(escapeMarkdownTextForDisplay("###### injected heading")).toBe(
+      "\\###### injected heading"
+    );
   });
 
   it("escapes Markdown blocks while preserving generated list structure", () => {
@@ -70,6 +74,7 @@ describe("output helpers", () => {
     ).toBe(
       "- \\!\\[proof\\](javascript:alert(1))\n1. \\# injected\n   \\[link\\](javascript:alert(1))"
     );
+    expect(escapeMarkdownBlockForDisplay("ok\n### injected")).toBe("ok\n\\### injected");
   });
 
   it("collects suggested commands from all review display sources", () => {
