@@ -701,8 +701,7 @@ function stripUnexcludedSuiteEvidenceFromProofSnapshot(
   const shouldKeep = (filePath: string) => {
     const normalized = normalizeChangedPath(filePath);
     return (
-      !isBaseframeSuiteEvidenceFile(normalized) ||
-      matchesAnyPattern(normalized, excludedPatterns)
+      !isBaseframeSuiteEvidenceFile(normalized) || matchesAnyPattern(normalized, excludedPatterns)
     );
   };
   if (
@@ -918,8 +917,7 @@ export function filterBaseframeSuiteEvidencePaths(
   return files.filter((file) => {
     const normalized = normalizeChangedPath(file);
     return (
-      !isBaseframeSuiteEvidenceFile(normalized) ||
-      matchesAnyPattern(normalized, excludedPatterns)
+      !isBaseframeSuiteEvidenceFile(normalized) || matchesAnyPattern(normalized, excludedPatterns)
     );
   });
 }

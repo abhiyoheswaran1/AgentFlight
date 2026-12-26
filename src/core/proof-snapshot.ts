@@ -112,7 +112,10 @@ function normalizeChangedFiles(files: string[]): string[] {
 }
 
 function normalizeFilePath(file: string): string {
-  return file.trim().replaceAll("\\", "/").replace(/^(?:\.\/)+/, "");
+  return file
+    .trim()
+    .replaceAll("\\", "/")
+    .replace(/^(?:\.\/)+/, "");
 }
 
 async function resolveRealRepoRoot(repoRoot: string): Promise<string> {

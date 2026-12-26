@@ -288,10 +288,7 @@ describe("project review contract", () => {
           },
           filesByCategory: new Map<RiskCategory, string[]>([["auth", ["src/auth/login.ts"]]]),
           verificationRuns: [
-            passedRun(
-              "npm test",
-              gitStatusSnapshot({ "src/auth/login.ts": "abc123" })
-            )
+            passedRun("npm test", gitStatusSnapshot({ "src/auth/login.ts": "abc123" }))
           ],
           currentProofSnapshot: {
             schemaVersion: 1,

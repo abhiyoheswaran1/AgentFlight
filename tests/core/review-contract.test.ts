@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { stableAnchorId } from "../../src/core/ids.js";
-import {
-  buildReviewContract,
-  summarizeContractClaims
-} from "../../src/core/review-contract.js";
+import { buildReviewContract, summarizeContractClaims } from "../../src/core/review-contract.js";
 import type {
   ProofGap,
   ReviewContractClaim,

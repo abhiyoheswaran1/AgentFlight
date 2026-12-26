@@ -2150,9 +2150,7 @@ describe("review intelligence", () => {
     expect(classifyVerificationProofKind("eslint tests/auth.test.ts")).toBe("lint");
     expect(classifyVerificationProofKind("eslint src/build.ts")).toBe("lint");
     expect(classifyVerificationProofKind("tsc -p tsconfig.test.json")).toBe("typecheck");
-    expect(classifyVerificationProofKind("npm --prefix packages/test-utils run lint")).toBe(
-      "lint"
-    );
+    expect(classifyVerificationProofKind("npm --prefix packages/test-utils run lint")).toBe("lint");
     expect(classifyVerificationProofKind("npm --prefix apps/web ci")).toBe("install");
     expect(classifyVerificationProofKind("pnpm --filter web install")).toBe("install");
     expect(classifyVerificationProofKind("pnpm -F web install")).toBe("install");

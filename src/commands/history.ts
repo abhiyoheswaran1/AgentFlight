@@ -290,7 +290,8 @@ function applyHistoryFilters(
 function matchesTaskFilter(session: SessionSummary, taskFilter: string | null): boolean {
   if (!taskFilter) return true;
   return (
-    typeof session.taskTitle === "string" && session.taskTitle.toLocaleLowerCase().includes(taskFilter)
+    typeof session.taskTitle === "string" &&
+    session.taskTitle.toLocaleLowerCase().includes(taskFilter)
   );
 }
 

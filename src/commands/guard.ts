@@ -293,7 +293,8 @@ async function verifyCommittedPassportSignals(input: {
         suggestedCommand: run.command
       });
     } else if (
-      fingerprintHash !== hashProofFingerprintRows(files as Parameters<typeof hashProofFingerprintRows>[0])
+      fingerprintHash !==
+      hashProofFingerprintRows(files as Parameters<typeof hashProofFingerprintRows>[0])
     ) {
       signals.push({
         id: `proof-snapshot-integrity-${index + 1}`,

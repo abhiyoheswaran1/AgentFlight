@@ -484,7 +484,9 @@ describe("verify command", () => {
     const profileResult = await runVerifyCommand({ repoRoot, profile: "chained" });
     expect(profileResult.exitCode).toBe(1);
     expect(profileResult.runs).toEqual([]);
-    expect(profileResult.output).toContain("Verification profile chained contains an invalid command");
+    expect(profileResult.output).toContain(
+      "Verification profile chained contains an invalid command"
+    );
     expect(profileResult.output).toContain('Unsupported shell operator "||"');
   });
 });

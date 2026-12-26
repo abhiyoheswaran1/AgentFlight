@@ -485,7 +485,9 @@ describe("Baseframe command workflow", () => {
   it("marks fallback proof snapshots as session_git or unavailable instead of git_status when git is missing or fails", async () => {
     const repoRoot = await createBaseframeCommandRepo();
     const taskPath = `.baseframe/evidence/${taskId}/agentloopkit-task.json`;
-    const taskJson = JSON.parse(await readFile(join(repoRoot, taskPath), "utf8")) as AgentLoopKitTaskContractV1;
+    const taskJson = JSON.parse(
+      await readFile(join(repoRoot, taskPath), "utf8")
+    ) as AgentLoopKitTaskContractV1;
     taskJson.acceptanceCriteria = [{ id: "ac-1", text: "Reset works.", status: "satisfied" }];
     taskJson.verificationGates = [
       {
@@ -519,7 +521,9 @@ describe("Baseframe command workflow", () => {
       source: "git_status" as const,
       changedFiles: ["src/auth/reset.ts"],
       hashAlgorithm: "sha256" as const,
-      files: [{ path: "src/auth/reset.ts", state: "present" as const, size: 10, sha256: "old-hash" }],
+      files: [
+        { path: "src/auth/reset.ts", state: "present" as const, size: 10, sha256: "old-hash" }
+      ],
       fingerprintHash: "old-fp"
     };
     const baseSession = JSON.parse(

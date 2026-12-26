@@ -361,7 +361,9 @@ describe("finish command", () => {
     expect(baseframePassport.proofGaps).toContainEqual(
       expect.objectContaining({
         severity: "blocking",
-        message: expect.stringContaining("Required verification gate is incomplete: npm test -- auth")
+        message: expect.stringContaining(
+          "Required verification gate is incomplete: npm test -- auth"
+        )
       })
     );
   });

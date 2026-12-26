@@ -1222,7 +1222,10 @@ function summarizeProofFreshness(
             .staleFiles
         : [];
     const staleFiles = uniqueSorted([...requiredStale.staleFiles, ...latestStale]);
-    const staleCategories = buildProofFreshnessCategories(staleFiles, context.projectReviewContract);
+    const staleCategories = buildProofFreshnessCategories(
+      staleFiles,
+      context.projectReviewContract
+    );
     return {
       state: "stale",
       run: requiredStale.run ?? latestPassedRun,

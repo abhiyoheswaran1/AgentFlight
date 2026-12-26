@@ -353,10 +353,7 @@ export async function writeReviewPassportArtifacts(
       await rename(jsonTempPath, paths.jsonPath);
       await rename(markdownTempPath, paths.markdownPath);
     } catch (error) {
-      await Promise.all([
-        rm(jsonTempPath, { force: true }),
-        rm(markdownTempPath, { force: true })
-      ]);
+      await Promise.all([rm(jsonTempPath, { force: true }), rm(markdownTempPath, { force: true })]);
       throw error;
     }
   });
@@ -806,9 +803,7 @@ function hasValidReviewPassportSchema(value: unknown): value is ReviewPassportV1
     !Array.isArray(value.artifacts) ||
     !value.artifacts.every(
       (artifact) =>
-        isRecord(artifact) &&
-        typeof artifact.kind === "string" &&
-        typeof artifact.path === "string"
+        isRecord(artifact) && typeof artifact.kind === "string" && typeof artifact.path === "string"
     )
   ) {
     return false;
@@ -846,7 +841,14 @@ function isOptionalString(value: unknown): value is string | undefined {
 function normalizeSortedFileSet(files: string[]): string[] {
   return [
     ...new Set(
-      files.map((file) => file.trim().replaceAll("\\", "/").replace(/^(?:\.\/)+/, "")).filter(Boolean)
+      files
+        .map((file) =>
+          file
+            .trim()
+            .replaceAll("\\", "/")
+            .replace(/^(?:\.\/)+/, "")
+        )
+        .filter(Boolean)
     )
   ].sort((left, right) => left.localeCompare(right));
 }

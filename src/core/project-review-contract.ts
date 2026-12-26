@@ -610,9 +610,7 @@ function normalizeProjectReviewRule(
   if (categories.length === 0) return null;
 
   const id =
-    typeof rule.id === "string" && rule.id.trim().length > 0
-      ? rule.id.trim()
-      : `rule-${index + 1}`;
+    typeof rule.id === "string" && rule.id.trim().length > 0 ? rule.id.trim() : `rule-${index + 1}`;
   const label =
     typeof rule.label === "string" && rule.label.trim().length > 0
       ? rule.label.trim()
@@ -670,7 +668,12 @@ function parseRequiredProof(raw: unknown): ParsedRequiredProof {
       const kind = trimmed as VerificationProofKind;
       return { output: [kind], valid: [kind], invalid: [], malformed: false };
     }
-    return { output: [trimmed as VerificationProofKind], valid: [], invalid: [trimmed], malformed: false };
+    return {
+      output: [trimmed as VerificationProofKind],
+      valid: [],
+      invalid: [trimmed],
+      malformed: false
+    };
   }
   if (!Array.isArray(raw)) {
     return { output: ["unknown"], valid: [], invalid: [], malformed: true };

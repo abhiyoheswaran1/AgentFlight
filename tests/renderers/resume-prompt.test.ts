@@ -438,15 +438,17 @@ describe("resume prompt", () => {
       "Review path: Review 1 unsupported claim before sharing.\nNext action: Fix the failed command, then rerun agentflight verify -- node -e"
     );
     expect(reviewContractSection).toContain("…");
-    expect(reviewContractSection).not.toContain("console.log('noise'); console.log('noise'); console.log('noise'); console.log('noise');");
-    const nextActionSection = prompt
-      .split("## Next Recommended Action\n")[1]!
-      .split("\n\n## ")[0]!;
+    expect(reviewContractSection).not.toContain(
+      "console.log('noise'); console.log('noise'); console.log('noise'); console.log('noise');"
+    );
+    const nextActionSection = prompt.split("## Next Recommended Action\n")[1]!.split("\n\n## ")[0]!;
     expect(nextActionSection).toContain(
       "Fix the failed command, then rerun agentflight verify -- node -e"
     );
     expect(nextActionSection).toContain("…");
-    expect(nextActionSection).not.toContain("console.log('noise'); console.log('noise'); console.log('noise'); console.log('noise');");
+    expect(nextActionSection).not.toContain(
+      "console.log('noise'); console.log('noise'); console.log('noise'); console.log('noise');"
+    );
     expect(prompt).toContain("## Full Suggested Commands");
     expect(prompt).toContain(`agentflight verify -- ${command}`);
   });

@@ -106,7 +106,11 @@ function classifyPackageManagerCommand(
   if (subcommand === "ci" || subcommand === "install") return "install";
   if (subcommand === "test" || subcommand === "t" || subcommand === "tst") return "test";
 
-  if (subcommand === "exec" || subcommand === "dlx" || (packageManager === "bun" && subcommand === "x")) {
+  if (
+    subcommand === "exec" ||
+    subcommand === "dlx" ||
+    (packageManager === "bun" && subcommand === "x")
+  ) {
     const targetIndex = skipFlags(tokens, index + 1, PACKAGE_EXEC_VALUE_FLAGS);
     return targetIndex < tokens.length ? classifyFromIndex(tokens, targetIndex) : null;
   }
@@ -163,7 +167,10 @@ function classifyFallbackTokens(tokens: string[], startIndex: number): Verificat
 }
 
 function classifyProofToken(token: string): VerificationProofKind | null {
-  const parts = token.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const parts = token
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
   if (
     parts.some(
       (part) =>

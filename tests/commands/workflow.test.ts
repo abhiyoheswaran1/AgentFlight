@@ -1199,7 +1199,11 @@ npm test`);
     const malformedPayloads = [
       "null",
       JSON.stringify("just-a-string"),
-      JSON.stringify({ id: "af-20260613-120000-no-task", startedAt: "2026-06-13T12:00:00.000Z", git: {} }),
+      JSON.stringify({
+        id: "af-20260613-120000-no-task",
+        startedAt: "2026-06-13T12:00:00.000Z",
+        git: {}
+      }),
       JSON.stringify({
         id: "af-20260613-120000-no-git",
         startedAt: "2026-06-13T12:00:00.000Z",

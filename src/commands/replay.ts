@@ -1,4 +1,4 @@
-import { writeTextFileSafe } from "../core/fs-safe.js";
+import { pathExists, readJsonFile, writeTextFileSafe } from "../core/fs-safe.js";
 import { filterChangedFiles } from "../core/changed-files.js";
 import { loadConfig } from "../core/config.js";
 import { getCurrentGitCommit, listChangedFiles } from "../core/git.js";
@@ -8,6 +8,7 @@ import { loadProofCalibrationHistory } from "../core/proof-calibration.js";
 import { resolveProjectReviewContractConfig } from "../core/project-review-contract.js";
 import { analyzeRisk } from "../core/risk.js";
 import { buildReviewIntelligence } from "../core/review-intelligence.js";
+import { assertSafeSessionId } from "../core/session-id.js";
 import {
   addSessionEvent,
   appendSessionEvent,
@@ -28,7 +29,6 @@ import type {
   VerificationRun
 } from "../types/index.js";
 import { refreshBaseframeResultIfPresent } from "./baseframe-result.js";
-import { readCurrentSession } from "./status.js";
 
 export interface ReplayCommandOptions {
   repoRoot: string;
@@ -140,9 +140,17 @@ ${formatRepoRelativePath(options.repoRoot, replayPath)}
   };
 }
 
-async function readCurrentSessionForReplay(repoRoot: string): Promise<AgentFlightSession> {
+async function readCurrentSessionForReplay(repoRoot: string): Promise<unknown> {
+  const currentSessionPath = resolveAgentFlightPaths(repoRoot).currentSession;
+
+  if (!(await pathExists(currentSessionPath))) {
+    throw new Error(
+      'No active AgentFlight session. Run agentflight start --task "Describe the task" first.'
+    );
+  }
+
   try {
-    return await readCurrentSession(repoRoot);
+    return await readJsonFile<unknown>(currentSessionPath);
   } catch (error) {
     if (error instanceof SyntaxError) {
       throw new Error(
@@ -171,6 +179,7 @@ function normalizeSessionForReplay(
       "Invalid AgentFlight session file: expected a JSON object with a valid session id."
     );
   }
+  assertSafeSessionId(record.id);
 
   const taskRecord = isPlainObject(record.task) ? record.task : null;
   const gitRecord = isPlainObject(record.git) ? record.git : null;

@@ -20,7 +20,11 @@ vi.mock("node:fs/promises", async (importOriginal) => {
     ...actual,
     writeFile: vi.fn(async (...args: Parameters<typeof actual.writeFile>) => {
       const target = String(args[0]);
-      if (failNextMarkdownTempWrite && target.includes("-review-passport.md.") && target.endsWith(".tmp")) {
+      if (
+        failNextMarkdownTempWrite &&
+        target.includes("-review-passport.md.") &&
+        target.endsWith(".tmp")
+      ) {
         failNextMarkdownTempWrite = false;
         throw new Error("Simulated markdown temp write failure");
       }
