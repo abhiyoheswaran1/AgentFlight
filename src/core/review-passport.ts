@@ -1,6 +1,7 @@
-import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { pathExists, writeJsonFileSafe, writeTextFileSafe } from "./fs-safe.js";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
+import { pathExists, withFileLock } from "./fs-safe.js";
 import { escapeMarkdownTextForDisplay } from "./output.js";
 import { formatRepoRelativePath, resolveAgentFlightPaths } from "./paths.js";
 import { assertSafeSessionId } from "./session-id.js";
@@ -337,10 +338,29 @@ export async function writeReviewPassportArtifacts(
 ): Promise<ReviewPassportArtifactPaths> {
   assertSafeSessionId(options.passport.session.id);
   const paths = reviewPassportArtifactPaths(options.repoRoot, options.passport.session.id);
-  await writeJsonFileSafe(paths.jsonPath, options.passport, { overwrite: true });
-  await writeTextFileSafe(paths.markdownPath, renderReviewPassportMarkdown(options.passport), {
-    overwrite: true
+  const jsonContent = `${JSON.stringify(options.passport, null, 2)}\n`;
+  const markdownContent = renderReviewPassportMarkdown(options.passport);
+  const directory = dirname(paths.jsonPath);
+
+  await withFileLock(`${paths.jsonPath}.lock`, async () => {
+    await mkdir(directory, { recursive: true });
+    const suffix = `${process.pid}.${randomUUID()}.tmp`;
+    const jsonTempPath = join(directory, `.${basename(paths.jsonPath)}.${suffix}`);
+    const markdownTempPath = join(directory, `.${basename(paths.markdownPath)}.${suffix}`);
+    try {
+      await writeFile(jsonTempPath, jsonContent, "utf8");
+      await writeFile(markdownTempPath, markdownContent, "utf8");
+      await rename(jsonTempPath, paths.jsonPath);
+      await rename(markdownTempPath, paths.markdownPath);
+    } catch (error) {
+      await Promise.all([
+        rm(jsonTempPath, { force: true }),
+        rm(markdownTempPath, { force: true })
+      ]);
+      throw error;
+    }
   });
+
   return paths;
 }
 

@@ -7,8 +7,9 @@ import { runInitCommand } from "../../src/commands/init.js";
 import { runStartCommand } from "../../src/commands/start.js";
 import { runVerifyCommand } from "../../src/commands/verify.js";
 import { runCommand } from "../../src/core/process.js";
-import { appendReviewReceipt } from "../../src/core/session.js";
+import { appendReviewReceipt, appendSessionEvent } from "../../src/core/session.js";
 import { readCurrentSession } from "../../src/commands/status.js";
+import { runFinalizeCommand } from "../../src/commands/finalize.js";
 import type { ReviewPassportV1 } from "../../src/types/index.js";
 import { createTempRepo } from "../helpers/temp.js";
 
@@ -234,6 +235,306 @@ describe("finish command", () => {
       "finish [options]               Generate the local Review Passport"
     );
   });
+
+  it("exits 1 with blocked_by_failed_verification when a verification run fails", async () => {
+    const repoRoot = await createStartedRepo("Update docs with failing check");
+    await runVerifyCommand({
+      repoRoot,
+      commandArgs: ["npm", "test"],
+      now: clock("2026-06-27T21:10:00.000Z"),
+      commandRunner: async () => ({ stdout: "fail\n", stderr: "boom\n", exitCode: 1 })
+    });
+
+    const finish = await runFinishCommand({
+      repoRoot,
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-27T21:30:00.000Z"),
+      producerVersion: "0.16.3"
+    });
+
+    expect(finish.exitCode).toBe(1);
+    const passport = JSON.parse(await readFile(finish.passportPath, "utf8")) as ReviewPassportV1;
+    expect(passport.readiness.state).toBe("blocked_by_failed_verification");
+    expect(passport.verification.failed).toBe(1);
+    expect(passport.verification.unresolvedFailed).toBe(1);
+  });
+
+  it("resolves a prior failed verification run when a rerun passes", async () => {
+    const repoRoot = await createStartedRepo("Update docs after fixing check");
+    await runVerifyCommand({
+      repoRoot,
+      commandArgs: ["npm", "test"],
+      now: clock("2026-06-27T21:10:00.000Z"),
+      commandRunner: async () => ({ stdout: "fail\n", stderr: "boom\n", exitCode: 1 })
+    });
+    await runVerifyCommand({
+      repoRoot,
+      commandArgs: ["npm", "test"],
+      now: clock("2026-06-27T21:15:00.000Z"),
+      commandRunner: async () => ({ stdout: "ok\n", stderr: "", exitCode: 0 })
+    });
+
+    const finish = await runFinishCommand({
+      repoRoot,
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-27T21:30:00.000Z"),
+      producerVersion: "0.16.3"
+    });
+
+    expect(finish.exitCode).toBe(0);
+    const passport = JSON.parse(await readFile(finish.passportPath, "utf8")) as ReviewPassportV1;
+    expect(passport.readiness.state).toBe("ready_for_review");
+    expect(passport.verification.passed).toBe(1);
+    expect(passport.verification.failed).toBe(1);
+    expect(passport.verification.unresolvedFailed).toBe(0);
+    expect(passport.verification.resolvedFailed).toBe(1);
+  });
+
+  it("exits 1 with incomplete-verification blocking proof gap for dangling verification_started in standalone and Baseframe sessions", async () => {
+    const standaloneRepo = await createStartedRepo("Update docs with incomplete check");
+    const standaloneSession = await readCurrentSession(standaloneRepo);
+    await appendSessionEvent(standaloneRepo, standaloneSession, {
+      type: "verification_started",
+      timestamp: new Date("2026-06-27T21:12:00.000Z"),
+      title: "Verification started",
+      metadata: { command: "npm test" }
+    });
+
+    const standaloneFinish = await runFinishCommand({
+      repoRoot: standaloneRepo,
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-27T21:30:00.000Z"),
+      producerVersion: "0.16.3"
+    });
+    expect(standaloneFinish.exitCode).toBe(1);
+    const standalonePassport = JSON.parse(
+      await readFile(standaloneFinish.passportPath, "utf8")
+    ) as ReviewPassportV1;
+    expect(standalonePassport.proofGaps).toContainEqual(
+      expect.objectContaining({
+        id: "incomplete-verification",
+        severity: "blocking",
+        suggestedCommand: "npm test"
+      })
+    );
+    expect(standalonePassport.readiness.state).toBe("needs_verification");
+
+    const baseframeRepo = await createStartedBaseframeRepo();
+    await runVerifyCommand({
+      repoRoot: baseframeRepo,
+      commandArgs: ["npm", "run", "typecheck"],
+      now: clock("2026-06-27T21:06:00.000Z"),
+      commandRunner: async () => ({ stdout: "ok\n", stderr: "", exitCode: 0 })
+    });
+    await runVerifyCommand({
+      repoRoot: baseframeRepo,
+      commandArgs: ["npm", "run", "build"],
+      now: clock("2026-06-27T21:07:00.000Z"),
+      commandRunner: async () => ({ stdout: "ok\n", stderr: "", exitCode: 0 })
+    });
+    const baseframeSession = await readCurrentSession(baseframeRepo);
+    await appendSessionEvent(baseframeRepo, baseframeSession, {
+      type: "verification_started",
+      timestamp: new Date("2026-06-27T21:12:00.000Z"),
+      title: "Verification started",
+      metadata: { command: "npm test -- auth" }
+    });
+
+    const baseframeFinish = await runFinishCommand({
+      repoRoot: baseframeRepo,
+      changedFiles: ["src/auth/reset.ts"],
+      now: new Date("2026-06-27T21:30:00.000Z"),
+      producerVersion: "0.16.3"
+    });
+    expect(baseframeFinish.exitCode).toBe(1);
+    const baseframePassport = JSON.parse(
+      await readFile(baseframeFinish.passportPath, "utf8")
+    ) as ReviewPassportV1;
+    expect(baseframePassport.proofGaps).toContainEqual(
+      expect.objectContaining({
+        id: "incomplete-verification",
+        severity: "blocking",
+        suggestedCommand: "npm test -- auth"
+      })
+    );
+    expect(baseframePassport.baseframe?.readiness).toBe("blocked_by_failed_verification");
+    expect(baseframePassport.proofGaps).toContainEqual(
+      expect.objectContaining({
+        severity: "blocking",
+        message: expect.stringContaining("Required verification gate is incomplete: npm test -- auth")
+      })
+    );
+  });
+
+  it("detects stale verification proof during finish when a verified file changes afterwards", async () => {
+    const repoRoot = await createStartedGitBaseframeRepo();
+    await writeFile(join(repoRoot, "src", "auth", "reset.ts"), "export const reset = false;\n");
+    await runVerifyCommand({
+      repoRoot,
+      commandArgs: ["npm", "run", "typecheck"],
+      now: clock("2026-06-27T21:10:00.000Z"),
+      commandRunner: async () => ({ stdout: "ok\n", stderr: "", exitCode: 0 })
+    });
+    await runVerifyCommand({
+      repoRoot,
+      commandArgs: ["npm", "test", "--", "auth"],
+      now: clock("2026-06-27T21:11:00.000Z"),
+      commandRunner: async () => ({ stdout: "ok\n", stderr: "", exitCode: 0 })
+    });
+    await runVerifyCommand({
+      repoRoot,
+      commandArgs: ["npm", "run", "build"],
+      now: clock("2026-06-27T21:12:00.000Z"),
+      commandRunner: async () => ({ stdout: "ok\n", stderr: "", exitCode: 0 })
+    });
+
+    // Edit the changed file after verification passed.
+    await writeFile(join(repoRoot, "src", "auth", "reset.ts"), "export const reset = 'stale';\n");
+
+    const finish = await runFinishCommand({
+      repoRoot,
+      now: new Date("2026-06-27T21:30:00.000Z"),
+      producerVersion: "0.16.3"
+    });
+
+    expect(finish.exitCode).toBe(1);
+    const passport = JSON.parse(await readFile(finish.passportPath, "utf8")) as ReviewPassportV1;
+    expect(passport.readiness.state).toBe("needs_verification");
+    expect(passport.proofGaps).toContainEqual(
+      expect.objectContaining({
+        id: "stale-verification-proof",
+        severity: "blocking"
+      })
+    );
+    expect(passport.proofGaps).toContainEqual(
+      expect.objectContaining({
+        severity: "blocking",
+        message: expect.stringContaining("stale")
+      })
+    );
+    expect(passport.baseframe?.readiness).toBe("needs_verification");
+  }, 30_000);
+
+  it("propagates explicit baseRef and inherited start baseRef across finish and finalize on a clean branch", async () => {
+    const repoRoot = await createTempRepo();
+    await mkdir(join(repoRoot, "src", "auth"), { recursive: true });
+    await writeFile(join(repoRoot, "src", "auth", "reset.ts"), "export const reset = true;\n");
+    await runInitCommand({
+      repoRoot,
+      now: new Date("2026-06-27T21:00:00.000Z"),
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+    await copyFixture(
+      "tests/fixtures/baseframe/agentloopkit-task.json",
+      join(repoRoot, ".baseframe", "evidence", taskId, "agentloopkit-task.json")
+    );
+    await copyFixture(
+      "tests/fixtures/baseframe/projscan-assessment.json",
+      join(repoRoot, ".baseframe", "evidence", taskId, "projscan-assessment.json")
+    );
+    await writeFile(
+      join(repoRoot, ".baseframe", "agent-workflow.json"),
+      `${JSON.stringify(
+        { projscan: { status: "completed" }, agentloopkit: { status: "active" } },
+        null,
+        2
+      )}\n`
+    );
+    await initializeGitRepo(repoRoot);
+    await runGit(repoRoot, ["branch", "-M", "main"]);
+    await runGit(repoRoot, ["checkout", "-b", "feature/base-propagation"]);
+    await writeFile(join(repoRoot, "src", "auth", "reset.ts"), "export const reset = false;\n");
+    await runGit(repoRoot, ["add", "src/auth/reset.ts"]);
+    await runGit(repoRoot, ["commit", "-m", "Committed branch change"]);
+
+    // First verify inherited baseRef from start --base.
+    await runStartCommand({
+      repoRoot,
+      fromTask: `.baseframe/evidence/${taskId}/agentloopkit-task.json`,
+      baseRef: "main",
+      now: new Date("2026-06-27T21:05:00.000Z"),
+      packageManager: "npm",
+      tools: {
+        projscan: { available: true, version: "4.5.0", warnings: [] },
+        agentloopkit: { available: true, version: "0.44.0", warnings: [] }
+      }
+    });
+    await runVerifyCommand({
+      repoRoot,
+      commandArgs: ["npm", "run", "typecheck"],
+      now: clock("2026-06-27T21:10:00.000Z"),
+      commandRunner: async () => ({ stdout: "ok\n", stderr: "", exitCode: 0 })
+    });
+    await runVerifyCommand({
+      repoRoot,
+      commandArgs: ["npm", "test", "--", "auth"],
+      now: clock("2026-06-27T21:11:00.000Z"),
+      commandRunner: async () => ({ stdout: "ok\n", stderr: "", exitCode: 0 })
+    });
+    await runVerifyCommand({
+      repoRoot,
+      commandArgs: ["npm", "run", "build"],
+      now: clock("2026-06-27T21:12:00.000Z"),
+      commandRunner: async () => ({ stdout: "ok\n", stderr: "", exitCode: 0 })
+    });
+
+    const inheritedFinish = await runFinishCommand({
+      repoRoot,
+      now: new Date("2026-06-27T21:30:00.000Z"),
+      producerVersion: "0.16.3"
+    });
+    const inheritedPassport = JSON.parse(
+      await readFile(inheritedFinish.passportPath, "utf8")
+    ) as ReviewPassportV1;
+    const inheritedResult = JSON.parse(
+      await readFile(
+        join(repoRoot, ".baseframe", "evidence", taskId, "agentflight-result.json"),
+        "utf8"
+      )
+    );
+    expect(inheritedPassport.changedFiles).toEqual(["src/auth/reset.ts"]);
+    expect(inheritedResult.changedFiles).toEqual(["src/auth/reset.ts"]);
+
+    const inheritedFinalize = await runFinalizeCommand({
+      repoRoot,
+      now: new Date("2026-06-27T21:35:00.000Z")
+    });
+    const finalizedResult = JSON.parse(await readFile(inheritedFinalize.resultPath, "utf8"));
+    expect(finalizedResult.changedFiles).toEqual(["src/auth/reset.ts"]);
+
+    // Verify explicit baseRef override also scopes finish and finalize to branch diff.
+    await runStartCommand({
+      repoRoot,
+      fromTask: `.baseframe/evidence/${taskId}/agentloopkit-task.json`,
+      now: new Date("2026-06-27T21:40:00.000Z"),
+      packageManager: "npm",
+      tools: {
+        projscan: { available: true, version: "4.5.0", warnings: [] },
+        agentloopkit: { available: true, version: "0.44.0", warnings: [] }
+      }
+    });
+    const explicitFinish = await runFinishCommand({
+      repoRoot,
+      baseRef: "main",
+      now: new Date("2026-06-27T21:45:00.000Z"),
+      producerVersion: "0.16.3"
+    });
+    const explicitPassport = JSON.parse(
+      await readFile(explicitFinish.passportPath, "utf8")
+    ) as ReviewPassportV1;
+    expect(explicitPassport.changedFiles).toEqual(["src/auth/reset.ts"]);
+
+    const explicitFinalize = await runFinalizeCommand({
+      repoRoot,
+      baseRef: "main",
+      now: new Date("2026-06-27T21:46:00.000Z")
+    });
+    const explicitResult = JSON.parse(await readFile(explicitFinalize.resultPath, "utf8"));
+    expect(explicitResult.changedFiles).toEqual(["src/auth/reset.ts"]);
+  }, 30_000);
 });
 
 async function createStartedRepo(task: string): Promise<string> {

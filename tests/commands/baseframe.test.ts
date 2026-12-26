@@ -1,7 +1,16 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createTempRepo } from "../helpers/temp.js";
+import * as gitModule from "../../src/core/git.js";
+
+vi.mock("../../src/core/git.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/core/git.js")>();
+  return {
+    ...actual,
+    listChangedFiles: vi.fn(actual.listChangedFiles)
+  };
+});
 import { runFinalizeCommand } from "../../src/commands/finalize.js";
 import { runHandoffCommand } from "../../src/commands/handoff.js";
 import { runInitCommand } from "../../src/commands/init.js";
@@ -11,6 +20,7 @@ import { runResumeCommand } from "../../src/commands/resume.js";
 import { runStartCommand } from "../../src/commands/start.js";
 import { runStatusCommand } from "../../src/commands/status.js";
 import { runVerifyCommand } from "../../src/commands/verify.js";
+import { runCommand } from "../../src/core/process.js";
 import type {
   AgentFlightSession,
   AgentLoopKitTaskContractV1,
@@ -316,6 +326,111 @@ describe("Baseframe command workflow", () => {
       ])
     );
   });
+
+  it("stabilizes changedFiles once across report, replay, resume, and agentflight-result.json in finalize (including baseRef)", async () => {
+    const repoRoot = await createTempRepo();
+    await mkdir(join(repoRoot, "src", "auth"), { recursive: true });
+    await writeFile(join(repoRoot, "src", "auth", "reset.ts"), "export const v = 1;\n");
+    await writeFile(join(repoRoot, "ignored.log"), "initial\n");
+    await runInitCommand({
+      repoRoot,
+      now: new Date("2026-06-26T09:55:00.000Z"),
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+    const configPath = join(repoRoot, ".agentflight", "config.json");
+    const existingConfig = JSON.parse(await readFile(configPath, "utf8")) as Record<
+      string,
+      unknown
+    >;
+    await writeFile(
+      configPath,
+      `${JSON.stringify({ ...existingConfig, changedFileFilters: { ignore: ["*.log"] } }, null, 2)}\n`
+    );
+    await writeBaseframeFixtures(repoRoot);
+    await writeWorkflowManifest(repoRoot);
+    await runCommand("git", ["init", "-b", "main"], { cwd: repoRoot, timeoutMs: 30_000 });
+    await runCommand("git", ["config", "user.email", "agentflight@example.invalid"], {
+      cwd: repoRoot,
+      timeoutMs: 30_000
+    });
+    await runCommand("git", ["config", "user.name", "AgentFlight Test"], {
+      cwd: repoRoot,
+      timeoutMs: 30_000
+    });
+    await runCommand("git", ["add", "."], { cwd: repoRoot, timeoutMs: 30_000 });
+    await runCommand("git", ["commit", "-m", "Base commit"], {
+      cwd: repoRoot,
+      timeoutMs: 30_000
+    });
+    await runCommand("git", ["checkout", "-b", "feature/finalize-base"], {
+      cwd: repoRoot,
+      timeoutMs: 30_000
+    });
+    await writeFile(join(repoRoot, "src", "auth", "reset.ts"), "export const v = 2;\n");
+    await writeFile(join(repoRoot, "ignored.log"), "updated\n");
+    await runCommand("git", ["add", "."], { cwd: repoRoot, timeoutMs: 30_000 });
+    await runCommand("git", ["commit", "-m", "Feature commit"], {
+      cwd: repoRoot,
+      timeoutMs: 30_000
+    });
+    await runStartCommand({
+      repoRoot,
+      fromTask: `.baseframe/evidence/${taskId}/agentloopkit-task.json`,
+      now: new Date("2026-06-26T10:00:00.000Z"),
+      packageManager: "npm",
+      tools: {
+        projscan: { available: true, version: "4.5.0", warnings: [] },
+        agentloopkit: { available: true, version: "0.35.2", warnings: [] }
+      }
+    });
+
+    const listChangedFilesSpy = vi.mocked(gitModule.listChangedFiles);
+    listChangedFilesSpy.mockClear();
+
+    const finalize = await runFinalizeCommand({
+      repoRoot,
+      baseRef: "main",
+      now: new Date("2026-06-26T10:40:00.000Z")
+    });
+
+    expect(listChangedFilesSpy).toHaveBeenCalledTimes(1);
+    expect(listChangedFilesSpy).toHaveBeenCalledWith(repoRoot, { baseRef: "main" });
+
+    const session = JSON.parse(
+      await readFile(join(repoRoot, ".agentflight", "current", "session.json"), "utf8")
+    ) as {
+      id: string;
+      events: Array<{
+        type: string;
+        metadata?: { readiness?: { changedFiles?: number } };
+      }>;
+    };
+    const result = JSON.parse(await readFile(finalize.resultPath, "utf8"));
+    expect(result.changedFiles).toEqual(["src/auth/reset.ts"]);
+
+    const reportPath = join(repoRoot, ".agentflight", "reports", `${session.id}-proof.md`);
+    const replayPath = join(repoRoot, ".agentflight", "reports", `${session.id}-replay.html`);
+    const resumePath = join(repoRoot, ".agentflight", "reports", `${session.id}-resume.md`);
+
+    const report = await readFile(reportPath, "utf8");
+    const replay = await readFile(replayPath, "utf8");
+    const resume = await readFile(resumePath, "utf8");
+
+    expect(report).toContain("src/auth/reset.ts");
+    expect(report).not.toContain("ignored.log");
+    expect(replay).toContain("src/auth/reset.ts");
+    expect(replay).not.toContain("ignored.log");
+    expect(resume).toContain("src/auth/reset.ts");
+    expect(resume).not.toContain("ignored.log");
+
+    for (const eventType of ["report_generated", "replay_generated"]) {
+      const event = session.events.find((item) => item.type === eventType);
+      expect(event?.metadata?.readiness?.changedFiles).toBe(1);
+    }
+  }, 30_000);
 });
 
 async function createStartedBaseframeRepo(): Promise<string> {

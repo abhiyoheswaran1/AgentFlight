@@ -1,14 +1,32 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTempRepo } from "../helpers/temp.js";
 import {
   createReviewPassport,
   renderReviewPassportMarkdown,
   stableStringify,
+  verifyReviewPassportArtifacts,
   writeReviewPassportArtifacts
 } from "../../src/core/review-passport.js";
+
+let failNextMarkdownTempWrite = false;
+
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs/promises")>();
+  return {
+    ...actual,
+    writeFile: vi.fn(async (...args: Parameters<typeof actual.writeFile>) => {
+      const target = String(args[0]);
+      if (failNextMarkdownTempWrite && target.includes("-review-passport.md.") && target.endsWith(".tmp")) {
+        failNextMarkdownTempWrite = false;
+        throw new Error("Simulated markdown temp write failure");
+      }
+      return actual.writeFile(...args);
+    })
+  };
+});
 import type {
   AgentFlightResultV1,
   AgentFlightSession,
@@ -219,6 +237,113 @@ describe("review passport", () => {
 
   it("sorts object keys using deterministic UTF-16 code-unit order in stableStringify (AF-14)", () => {
     expect(stableStringify({ b: 1, B: 2, a: 3, A: 4 })).toBe('{"A":4,"B":2,"a":3,"b":1}');
+  });
+
+  afterEach(() => {
+    failNextMarkdownTempWrite = false;
+  });
+
+  it("serializes concurrent writeReviewPassportArtifacts calls into a consistent JSON+Markdown pair", async () => {
+    const repoRoot = await createTempRepo();
+    const verification = sampleVerification();
+    const session = { ...sampleSession(), verificationRuns: verification.runs };
+    const passportA = createReviewPassport({
+      generatedAt: new Date("2026-06-27T21:00:00.000Z"),
+      producerVersion: "0.16.3",
+      session,
+      changedFiles: ["src/auth/reset.ts"],
+      risk: sampleRisk(),
+      verification,
+      review: sampleReview(),
+      artifacts: sampleArtifacts()
+    });
+    const passportB = createReviewPassport({
+      generatedAt: new Date("2026-06-27T21:05:00.000Z"),
+      producerVersion: "0.16.4",
+      session,
+      changedFiles: ["src/auth/reset.ts"],
+      risk: sampleRisk(),
+      verification,
+      review: sampleReview(),
+      artifacts: sampleArtifacts()
+    });
+
+    await Promise.all([
+      writeReviewPassportArtifacts({ repoRoot, passport: passportA }),
+      writeReviewPassportArtifacts({ repoRoot, passport: passportB }),
+      writeReviewPassportArtifacts({ repoRoot, passport: passportA }),
+      writeReviewPassportArtifacts({ repoRoot, passport: passportB })
+    ]);
+
+    const verified = await verifyReviewPassportArtifacts({
+      repoRoot,
+      session,
+      riskLevel: "high",
+      changedFiles: ["src/auth/reset.ts"]
+    });
+    expect(verified.ok).toBe(true);
+    expect(verified.checked).toBe(true);
+    expect(verified.findings).toEqual([]);
+
+    const reportFiles = await readdir(join(repoRoot, ".agentflight", "reports"));
+    expect(reportFiles.filter((file) => file.endsWith(".tmp") || file.endsWith(".lock"))).toEqual(
+      []
+    );
+  });
+
+  it("does not overwrite jsonPath and cleans up temp files when staging markdown fails", async () => {
+    const repoRoot = await createTempRepo();
+    const verification = sampleVerification();
+    const session = { ...sampleSession(), verificationRuns: verification.runs };
+    const initialPassport = createReviewPassport({
+      generatedAt: new Date("2026-06-27T21:00:00.000Z"),
+      producerVersion: "0.16.3",
+      session,
+      changedFiles: ["src/auth/reset.ts"],
+      risk: sampleRisk(),
+      verification,
+      review: sampleReview(),
+      artifacts: sampleArtifacts()
+    });
+    const initialPaths = await writeReviewPassportArtifacts({
+      repoRoot,
+      passport: initialPassport
+    });
+    const initialJson = await readFile(initialPaths.jsonPath, "utf8");
+    const initialMarkdown = await readFile(initialPaths.markdownPath, "utf8");
+
+    const nextPassport = createReviewPassport({
+      generatedAt: new Date("2026-06-27T21:10:00.000Z"),
+      producerVersion: "0.16.4",
+      session,
+      changedFiles: ["src/auth/reset.ts"],
+      risk: sampleRisk(),
+      verification,
+      review: sampleReview(),
+      artifacts: sampleArtifacts()
+    });
+    failNextMarkdownTempWrite = true;
+
+    await expect(
+      writeReviewPassportArtifacts({ repoRoot, passport: nextPassport })
+    ).rejects.toThrow("Simulated markdown temp write failure");
+
+    await expect(readFile(initialPaths.jsonPath, "utf8")).resolves.toBe(initialJson);
+    await expect(readFile(initialPaths.markdownPath, "utf8")).resolves.toBe(initialMarkdown);
+
+    const verified = await verifyReviewPassportArtifacts({
+      repoRoot,
+      session,
+      riskLevel: "high",
+      changedFiles: ["src/auth/reset.ts"]
+    });
+    expect(verified.ok).toBe(true);
+    expect(verified.findings).toEqual([]);
+
+    const reportFiles = await readdir(join(repoRoot, ".agentflight", "reports"));
+    expect(reportFiles.filter((file) => file.endsWith(".tmp") || file.endsWith(".lock"))).toEqual(
+      []
+    );
   });
 });
 
