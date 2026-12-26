@@ -1,7 +1,12 @@
 import type { CommandRunner } from "../core/process.js";
 import { runCommand } from "../core/process.js";
 import type { ToolAdapterResult } from "../types/index.js";
-import { normalizeCliVersion, runToolWithFallback, summarizeToolFailure } from "./tool-runner.js";
+import {
+  normalizeCliVersion,
+  runToolWithFallback,
+  runToolWithFallbackResolved,
+  summarizeToolFailure
+} from "./tool-runner.js";
 
 const PROJSCAN_BASELINE_TIMEOUT_MS = 1_500;
 
@@ -17,13 +22,14 @@ export async function inspectProjScan(
 ): Promise<ToolAdapterResult> {
   const run = options.run ?? runCommand;
   const command = options.command ?? "projscan";
-  const version = await runToolWithFallback({
+  const resolved = await runToolWithFallbackResolved({
     run,
     localCommand: command,
     packageName: "projscan@latest",
     args: ["--version"],
     cwd: options.cwd
   });
+  const version = resolved.result;
 
   if (version.exitCode !== 0) {
     return {
@@ -40,11 +46,7 @@ export async function inspectProjScan(
   };
 
   if (options.includeHelp !== false) {
-    const help = await runToolWithFallback({
-      run,
-      localCommand: command,
-      packageName: "projscan@latest",
-      args: ["--help"],
+    const help = await resolved.invoke(["--help"], {
       cwd: options.cwd
     });
 
