@@ -2146,6 +2146,23 @@ describe("review intelligence", () => {
     expect(classifyVerificationProofKind("eslint .")).toBe("lint");
     expect(classifyVerificationProofKind("npm ci")).toBe("install");
     expect(classifyVerificationProofKind("node scripts/custom-check.js")).toBe("unknown");
+
+    expect(classifyVerificationProofKind("eslint tests/auth.test.ts")).toBe("lint");
+    expect(classifyVerificationProofKind("eslint src/build.ts")).toBe("lint");
+    expect(classifyVerificationProofKind("tsc -p tsconfig.test.json")).toBe("typecheck");
+    expect(classifyVerificationProofKind("npm --prefix packages/test-utils run lint")).toBe(
+      "lint"
+    );
+    expect(classifyVerificationProofKind("npm --prefix apps/web ci")).toBe("install");
+    expect(classifyVerificationProofKind("pnpm --filter web install")).toBe("install");
+    expect(classifyVerificationProofKind("pnpm -F web install")).toBe("install");
+    expect(classifyVerificationProofKind("npm -f ci")).toBe("install");
+    expect(classifyVerificationProofKind("npx --yes eslint tests/auth.test.ts")).toBe("lint");
+    expect(classifyVerificationProofKind("npx -p typescript tsc -p tsconfig.test.json")).toBe(
+      "typecheck"
+    );
+    expect(classifyVerificationProofKind("pnpm exec vitest run")).toBe("test");
+    expect(classifyVerificationProofKind("yarn workspace @app/test build")).toBe("build");
   });
 });
 

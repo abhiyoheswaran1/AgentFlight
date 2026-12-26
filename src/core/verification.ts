@@ -248,17 +248,53 @@ export function buildOutputExcerpt(
   const maxLineLength = options.maxLineLength ?? 200;
   const maxChars = options.maxChars ?? 1400;
 
-  const source = stderr.trim().length > 0 ? stderr : stdout;
-  const trimmed = source.replace(/\s+$/u, "");
-  if (trimmed.length === 0) return undefined;
+  return (
+    extractOutputExcerpt(stderr, maxLines, maxLineLength, maxChars) ??
+    extractOutputExcerpt(stdout, maxLines, maxLineLength, maxChars)
+  );
+}
 
-  const lines = trimmed
-    .split("\n")
-    .slice(-maxLines)
+function extractOutputExcerpt(
+  source: string,
+  maxLines: number,
+  maxLineLength: number,
+  maxChars: number
+): string | undefined {
+  if (maxLines <= 0 || maxLineLength <= 0 || maxChars <= 0) return undefined;
+
+  let end = source.length;
+  while (end > 0 && isTrailingWhitespace(source, end - 1)) {
+    end -= 1;
+  }
+  if (end === 0) return undefined;
+
+  const rawLines: string[] = [];
+  let lineEnd = end;
+
+  while (lineEnd > 0 && rawLines.length < maxLines) {
+    const newlineIndex = source.lastIndexOf("\n", lineEnd - 1);
+    const lineStart = newlineIndex === -1 ? 0 : newlineIndex + 1;
+    let sliceEnd = lineEnd;
+    if (sliceEnd > lineStart && source.charCodeAt(sliceEnd - 1) === 0x0d) {
+      sliceEnd -= 1;
+    }
+    rawLines.push(source.slice(lineStart, sliceEnd));
+    lineEnd = newlineIndex;
+  }
+
+  rawLines.reverse();
+  const lines = rawLines
     .map(sanitizeOutputExcerptLineForDisplay)
     .map((line) => (line.length > maxLineLength ? `${line.slice(0, maxLineLength)}…` : line));
 
+  while (lines.length > 0 && lines[lines.length - 1]!.trim().length === 0) {
+    lines.pop();
+  }
+  if (lines.length === 0) return undefined;
+
   let excerpt = lines.join("\n");
+  if (excerpt.trim().length === 0) return undefined;
+
   if (excerpt.length > maxChars) {
     excerpt = `…${excerpt.slice(excerpt.length - maxChars)}`;
   }
@@ -266,18 +302,31 @@ export function buildOutputExcerpt(
   return excerpt;
 }
 
+function isTrailingWhitespace(value: string, index: number): boolean {
+  const code = value.charCodeAt(index);
+  if (code === 0x20 || code === 0x09 || code === 0x0a || code === 0x0d) return true;
+  if (code < 0x80) return false;
+  return /\s/u.test(value[index]!);
+}
+
 function sanitizeOutputExcerptLineForDisplay(line: string): string {
   let output = "";
+  let lastNonEmpty = "";
   for (let index = 0; index < line.length; index += 1) {
     const code = line.charCodeAt(index);
     if (code === 0x1b) {
       index = skipAnsiSequence(line, index);
       continue;
     }
+    if (code === 0x0d) {
+      if (output.length > 0) lastNonEmpty = output;
+      output = "";
+      continue;
+    }
     if (isBidiControl(code) || isTerminalControl(code)) continue;
     output += line[index];
   }
-  return output;
+  return output.length > 0 ? output : lastNonEmpty;
 }
 
 function skipAnsiSequence(line: string, escapeIndex: number): number {
@@ -311,9 +360,7 @@ function isBidiControl(code: number): boolean {
 function isTerminalControl(code: number): boolean {
   return (
     (code >= 0x00 && code <= 0x08) ||
-    code === 0x0b ||
-    code === 0x0c ||
-    (code >= 0x0e && code <= 0x1f) ||
+    (code >= 0x0b && code <= 0x1f) ||
     (code >= 0x7f && code <= 0x9f)
   );
 }
@@ -329,6 +376,11 @@ export async function readVerificationStdout(
   return readFile(join(repoRoot, run.stdoutPath), "utf8");
 }
 
+interface IncompleteVerificationAttempt {
+  command: string;
+  startedAt: string;
+}
+
 export function buildVerificationSummary(
   session: AgentFlightSession,
   options: BuildVerificationSummaryOptions = {}
@@ -337,14 +389,21 @@ export function buildVerificationSummary(
   const passedRuns = runs.filter((run) => run.status === "passed");
   const failedRuns = runs.filter((run) => run.status === "failed");
   const unresolvedFailedRuns = getUnresolvedFailedRuns(runs);
+  const incompleteVerifications = detectIncompleteVerificationAttempts(session, runs);
   const passedCommands = new Set(passedRuns.map((run) => normalizeCommandString(run.command)));
   const missingCommands = session.verificationCommands.filter(
     (command) => !passedCommands.has(normalizeCommandString(command))
   );
-  const gaps = buildVerificationGaps(runs, missingCommands, unresolvedFailedRuns);
+  const gaps = buildVerificationGaps(
+    runs,
+    missingCommands,
+    unresolvedFailedRuns,
+    incompleteVerifications
+  );
   const readiness = determineReadiness({
     runs,
     failed: unresolvedFailedRuns.length,
+    incomplete: incompleteVerifications.length,
     missingCommands,
     changedFilesCount: options.changedFilesCount ?? null
   });
@@ -359,19 +418,103 @@ export function buildVerificationSummary(
     missingCommands,
     gaps,
     readiness,
-    nextAction: buildNextAction(readiness, missingCommands, options.riskLevel)
+    nextAction: buildNextAction(
+      readiness,
+      missingCommands,
+      incompleteVerifications,
+      unresolvedFailedRuns.length,
+      options.riskLevel
+    )
   };
+}
+
+function detectIncompleteVerificationAttempts(
+  session: AgentFlightSession,
+  runs: VerificationRun[]
+): IncompleteVerificationAttempt[] {
+  const events = session.events ?? [];
+  const latestCompletionByCommand = new Map<string, string>();
+
+  for (const event of events) {
+    if (event.type !== "verification_passed" && event.type !== "verification_failed") continue;
+    const command = readEventCommand(event.metadata);
+    if (!command) continue;
+    recordLatestCompletion(
+      latestCompletionByCommand,
+      normalizeCommandString(command),
+      event.timestamp
+    );
+  }
+
+  for (const run of runs) {
+    recordLatestCompletion(
+      latestCompletionByCommand,
+      normalizeCommandString(run.command),
+      run.finishedAt
+    );
+  }
+
+  const seenCommands = new Set<string>();
+  const incomplete: IncompleteVerificationAttempt[] = [];
+
+  for (const event of events) {
+    if (event.type !== "verification_started") continue;
+    const command = readEventCommand(event.metadata) ?? "unknown verification command";
+    const normalized = normalizeCommandString(command);
+    const completedAt = latestCompletionByCommand.get(normalized);
+    if (completedAt && timestampAtOrAfter(completedAt, event.timestamp)) continue;
+    if (seenCommands.has(normalized)) continue;
+    seenCommands.add(normalized);
+    incomplete.push({ command, startedAt: event.timestamp });
+  }
+
+  return incomplete;
+}
+
+function readEventCommand(metadata: Record<string, unknown> | undefined): string | null {
+  const command = metadata?.command;
+  return typeof command === "string" && command.trim().length > 0 ? command : null;
+}
+
+function recordLatestCompletion(
+  index: Map<string, string>,
+  command: string,
+  timestamp: string
+): void {
+  const previous = index.get(command);
+  if (!previous || timestampAtOrAfter(timestamp, previous)) {
+    index.set(command, timestamp);
+  }
+}
+
+function timestampAtOrAfter(candidate: string, reference: string): boolean {
+  const candidateTime = Date.parse(candidate);
+  const referenceTime = Date.parse(reference);
+  if (Number.isNaN(candidateTime) || Number.isNaN(referenceTime)) {
+    return candidate >= reference;
+  }
+  return candidateTime >= referenceTime;
 }
 
 function buildVerificationGaps(
   runs: VerificationRun[],
   missingCommands: string[],
-  unresolvedFailedRuns: VerificationRun[]
+  unresolvedFailedRuns: VerificationRun[],
+  incompleteVerifications: IncompleteVerificationAttempt[]
 ): string[] {
   const gaps: string[] = [];
 
   if (unresolvedFailedRuns.length > 0) {
     gaps.push("A verification command failed and must be fixed or rerun successfully.");
+  }
+
+  if (incompleteVerifications.length > 0) {
+    gaps.push(
+      ...incompleteVerifications.map(
+        (attempt) =>
+          `Verification is still running or did not record a completed result: ${attempt.command}`
+      )
+    );
   }
 
   if (missingCommands.length > 0) {
@@ -392,10 +535,11 @@ function buildVerificationGaps(
 function determineReadiness(input: {
   runs: VerificationRun[];
   failed: number;
+  incomplete: number;
   missingCommands: string[];
   changedFilesCount: number | null;
 }): ReviewReadiness {
-  if (input.failed > 0) return "Blocked";
+  if (input.failed > 0 || input.incomplete > 0) return "Blocked";
   if (input.changedFilesCount === 0 && input.runs.length === 0) return "Unknown";
   if (input.runs.length === 0 || input.missingCommands.length > 0) return "Not ready for review";
   return "Ready for review";
@@ -404,9 +548,17 @@ function determineReadiness(input: {
 function buildNextAction(
   readiness: ReviewReadiness,
   missingCommands: string[],
+  incompleteVerifications: IncompleteVerificationAttempt[],
+  unresolvedFailedCount: number,
   riskLevel: RiskLevel | undefined
 ): string {
   if (readiness === "Blocked") {
+    if (unresolvedFailedCount === 0 && incompleteVerifications.length > 0) {
+      const command = incompleteVerifications[0]!.command;
+      return command === "unknown verification command"
+        ? "Wait for the incomplete verification command to finish, or rerun agentflight verify."
+        : `Wait for the command to finish; if no result appears, rerun agentflight verify -- ${command}`;
+    }
     return missingCommands.length > 0
       ? `Fix the failed command, then rerun agentflight verify -- ${missingCommands[0]}`
       : "Fix the failed verification command, then rerun agentflight verify.";

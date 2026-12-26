@@ -245,15 +245,24 @@ async function resolveCommandSets(options: VerifyCommandOptions): Promise<Comman
   }
 
   if (profile.name) {
-    const config = await loadConfigForProfile(options.repoRoot);
+    const config = await loadConfigIgnoringVerificationError(
+      options.repoRoot,
+      "verification.profiles"
+    );
     return resolveProfileCommandSets(config?.verification, profile.name);
   }
 
-  const config = await loadConfig(options.repoRoot);
+  const config = await loadConfigIgnoringVerificationError(
+    options.repoRoot,
+    "verification.commands"
+  );
   return resolveConfiguredCommandSets(options.repoRoot, config?.verification?.commands);
 }
 
-async function loadConfigForProfile(repoRoot: string): Promise<AgentFlightConfig | null> {
+async function loadConfigIgnoringVerificationError(
+  repoRoot: string,
+  ignoredErrorPrefix: "verification.profiles" | "verification.commands"
+): Promise<AgentFlightConfig | null> {
   const paths = resolveAgentFlightPaths(repoRoot);
   if (!(await pathExists(paths.config))) return null;
 
@@ -265,10 +274,8 @@ async function loadConfigForProfile(repoRoot: string): Promise<AgentFlightConfig
   }
 
   const validation = validateAgentFlightConfig(raw);
-  const nonProfileErrors = validation.errors.filter(
-    (error) => !error.startsWith("verification.profiles")
-  );
-  if (nonProfileErrors.length > 0) {
+  const otherErrors = validation.errors.filter((error) => !error.startsWith(ignoredErrorPrefix));
+  if (otherErrors.length > 0) {
     return loadConfig(repoRoot);
   }
 
@@ -290,9 +297,25 @@ function normalizeProfileOption(profile: string | undefined): { name?: string; e
 
 async function resolveConfiguredCommandSets(
   repoRoot: string,
-  commands: string[] | undefined
+  commands: unknown
 ): Promise<CommandSetResolution> {
-  const commandSets = parseConfiguredCommands(Array.isArray(commands) ? commands : []);
+  if (commands !== undefined && !isStringArray(commands)) {
+    return {
+      commandSets: [],
+      error:
+        "Configured verification.commands is invalid. Expected an array of command strings in .agentflight/config.json."
+    };
+  }
+
+  let commandSets: string[][];
+  try {
+    commandSets = parseConfiguredCommands(commands ?? []);
+  } catch (error) {
+    return {
+      commandSets: [],
+      error: formatCommandParseError(error)
+    };
+  }
   if (commandSets.length > 0) return { commandSets };
 
   return {
@@ -314,7 +337,15 @@ function resolveProfileCommandSets(
     };
   }
 
-  const commandSets = parseConfiguredCommands(profile.commands);
+  let commandSets: string[][];
+  try {
+    commandSets = parseConfiguredCommands(profile.commands);
+  } catch (error) {
+    return {
+      commandSets: [],
+      error: `Verification profile ${profileName} contains an invalid command. ${formatCommandParseError(error)}`
+    };
+  }
   if (commandSets.length === 0) {
     return {
       commandSets: [],
@@ -323,6 +354,10 @@ function resolveProfileCommandSets(
   }
 
   return { commandSets, profileName };
+}
+
+function formatCommandParseError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 type ProfileCommands =

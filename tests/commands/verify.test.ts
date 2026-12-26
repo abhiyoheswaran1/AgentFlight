@@ -451,6 +451,42 @@ describe("verify command", () => {
     expect(evidenceEntries).toContain("verification-1.stdout.txt");
     expect(evidenceEntries).toContain("verification-1.stderr.txt");
   });
+
+  it("returns exitCode 1 for non-string entries in verification.commands", async () => {
+    const repoRoot = await startedRepo();
+    const configPath = join(repoRoot, ".agentflight", "config.json");
+    const config = JSON.parse(await readFile(configPath, "utf8"));
+    config.verification.commands = ["npm test", 123];
+    await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
+
+    const result = await runVerifyCommand({ repoRoot });
+
+    expect(result.exitCode).toBe(1);
+    expect(result.runs).toEqual([]);
+    expect(result.output).toContain("Configured verification.commands is invalid");
+  });
+
+  it("returns exitCode 1 for unquoted shell operators in configured commands or profiles", async () => {
+    const repoRoot = await startedRepo();
+    const configPath = join(repoRoot, ".agentflight", "config.json");
+    const config = JSON.parse(await readFile(configPath, "utf8"));
+    config.verification.commands = ["npm test && npm run build"];
+    config.verification.profiles = {
+      chained: ["npm test || true"]
+    };
+    await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
+
+    const defaultResult = await runVerifyCommand({ repoRoot });
+    expect(defaultResult.exitCode).toBe(1);
+    expect(defaultResult.runs).toEqual([]);
+    expect(defaultResult.output).toContain('Unsupported shell operator "&&"');
+
+    const profileResult = await runVerifyCommand({ repoRoot, profile: "chained" });
+    expect(profileResult.exitCode).toBe(1);
+    expect(profileResult.runs).toEqual([]);
+    expect(profileResult.output).toContain("Verification profile chained contains an invalid command");
+    expect(profileResult.output).toContain('Unsupported shell operator "||"');
+  });
 });
 
 async function startedRepo(
