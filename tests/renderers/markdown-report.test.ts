@@ -585,6 +585,11 @@ describe("markdown proof report", () => {
             notTestable: 0,
             unknown: 0
           },
+          reviewPath: {
+            summary: "Review 1 unsupported claim before sharing.",
+            nextAction: `Fix the failed command, then rerun agentflight verify -- ${longCommand}`,
+            inspectClaimIds: ["file-src-auth-reset-ts"]
+          },
           claims: [
             {
               id: "file-src-auth-reset-ts",
@@ -614,9 +619,60 @@ describe("markdown proof report", () => {
 
     expect(markdown).toContain("Suggested proof: agentflight verify -- node -e");
     expect(markdown).toContain("…");
+    expect(markdown).toContain(
+      "Review path: Review 1 unsupported claim before sharing.\nNext action: Fix the failed command, then rerun agentflight verify -- node -e"
+    );
+    const reviewContractSection = markdown.split("## Review Contract\n")[1]!.split("\n\n## ")[0]!;
+    expect(reviewContractSection).not.toContain(longCommand);
     expect(markdown).toContain("## Full Suggested Commands");
     expect(markdown).toContain("<summary>agentflight verify -- node -e");
     expect(markdown).toContain("process.exit(1)");
+  });
+
+  it("recognizes resolved failures when verificationSummary is omitted", () => {
+    const markdown = renderMarkdownReport({
+      task: "Resolved failure fallback",
+      sessionId: "af-resolved-fallback",
+      startedAt: "2026-06-24T12:00:00.000Z",
+      changedFiles: ["src/core/output.ts"],
+      risk: {
+        level: "medium",
+        changedFiles: 1,
+        categories: [{ category: "source", files: ["src/core/output.ts"] }],
+        reasons: ["Application source files changed."]
+      },
+      verificationCommands: ["npm test"],
+      verificationEvidence: [
+        {
+          command: "npm test",
+          startedAt: "2026-06-24T12:01:00.000Z",
+          finishedAt: "2026-06-24T12:01:05.000Z",
+          durationMs: 5000,
+          exitCode: 1,
+          status: "failed",
+          stdoutPath: ".agentflight/evidence/af-resolved-fallback/verification-1.stdout.txt",
+          stderrPath: ".agentflight/evidence/af-resolved-fallback/verification-1.stderr.txt"
+        },
+        {
+          command: "npm test",
+          startedAt: "2026-06-24T12:02:00.000Z",
+          finishedAt: "2026-06-24T12:02:04.000Z",
+          durationMs: 4000,
+          exitCode: 0,
+          status: "passed",
+          stdoutPath: ".agentflight/evidence/af-resolved-fallback/verification-2.stdout.txt",
+          stderrPath: ".agentflight/evidence/af-resolved-fallback/verification-2.stderr.txt"
+        }
+      ],
+      tooling: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+
+    expect(markdown).toContain("1 passed, 1 failed (0 unresolved, 1 resolved)");
+    expect(markdown).toContain("Historical failed runs: 1 resolved by later passing runs.");
+    expect(markdown).not.toContain("Unresolved failed runs: 1.");
   });
 
   it("escapes full-command summaries in raw Markdown details", () => {

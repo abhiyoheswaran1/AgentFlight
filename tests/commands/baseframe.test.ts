@@ -185,6 +185,11 @@ describe("Baseframe command workflow", () => {
       now: new Date("2026-06-26T10:15:00.000Z")
     });
     expect(handoff.exitCode).toBe(1);
+    expect(handoff.output).toContain("Fix before sharing:");
+    expect(handoff.output).toContain("Open first: report .agentflight/reports/");
+    expect(handoff.output).not.toContain("Open first: handoff");
+    expect(handoff.output).not.toContain("Share the local handoff packet for scoped review");
+    expect(handoff.output).toContain("needs_verification");
   });
 
   it("refuses to record an accepted review receipt via handoff --accept when Baseframe readiness is not ready_for_review (AF-06)", async () => {

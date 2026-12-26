@@ -1034,6 +1034,59 @@ npm test`);
     });
 
     expect(handoff.exitCode).toBe(1);
+    expect(handoff.output).toContain("Fix before sharing:");
+    expect(handoff.output).toContain("Open first: report .agentflight/reports/");
+    expect(handoff.output).not.toContain("Open first: handoff");
+    expect(handoff.output).not.toContain("Share the local handoff packet for scoped review");
+  });
+
+  it("writes Open first: handoff on the first handoff run for a ready_for_review session", async () => {
+    const repoRoot = await createTempRepo();
+    await runInitCommand({
+      repoRoot,
+      now: new Date("2026-06-13T12:00:00.000Z"),
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+    const start = await runStartCommand({
+      repoRoot,
+      task: "Docs ready on first handoff",
+      now: new Date("2026-06-13T12:05:00.000Z"),
+      git: { branch: "main", commit: "abc123", dirty: true, changedFiles: ["README.md"] },
+      packageManager: "npm",
+      tools: {
+        projscan: { available: true, warnings: [] },
+        agentloopkit: { available: true, warnings: [] }
+      }
+    });
+
+    const expectedOpenFirst = `Open first: handoff .agentflight/reports/${start.sessionId}-handoff.md`;
+    const first = await runHandoffCommand({
+      repoRoot,
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-13T12:10:00.000Z")
+    });
+    const firstResume = await readFile(first.resumePath, "utf8");
+    const firstSessionResume = await readFile(first.sessionResumePath, "utf8");
+    const firstHandoff = await readFile(first.handoffPath, "utf8");
+
+    expect(first.exitCode).toBe(0);
+    expect(first.output).toContain(expectedOpenFirst);
+    expect(firstHandoff).toContain(expectedOpenFirst);
+    expect(firstResume).toContain(expectedOpenFirst);
+    expect(firstSessionResume).toContain(expectedOpenFirst);
+    expect(firstResume).not.toContain("Open first: replay");
+
+    const second = await runHandoffCommand({
+      repoRoot,
+      changedFiles: ["README.md"],
+      now: new Date("2026-06-13T12:11:00.000Z")
+    });
+    expect(second.output).toContain(expectedOpenFirst);
+    await expect(readFile(second.resumePath, "utf8")).resolves.toContain(expectedOpenFirst);
+    await expect(readFile(second.sessionResumePath, "utf8")).resolves.toContain(expectedOpenFirst);
   });
 
   it("returns exitCode 1 from doctor on error and rejects non-object or wrong-version config.json (AF-10)", async () => {

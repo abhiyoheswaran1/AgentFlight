@@ -258,26 +258,26 @@ export async function runHandoffCommand(
       acceptNotice = formatAcceptReceiptNotRecorded(status);
     }
   }
+  const output = renderHandoff({
+    status,
+    handoffPath: formatRepoRelativePath(options.repoRoot, artifactPaths.sessionHandoffPath),
+    currentHandoffPath: formatRepoRelativePath(options.repoRoot, artifactPaths.handoffPath),
+    reportPath: formatRepoRelativePath(options.repoRoot, artifactPaths.reportPath),
+    replayPath: formatRepoRelativePath(options.repoRoot, artifactPaths.replayPath),
+    resumePath: formatRepoRelativePath(options.repoRoot, artifactPaths.sessionResumePath),
+    currentResumePath: formatRepoRelativePath(options.repoRoot, artifactPaths.resumePath),
+    acceptNotice
+  });
   const preserveExistingArtifacts = acceptedReceiptRecorded
     ? false
     : await shouldPreserveExistingArtifacts(status, artifactPaths);
   const artifacts = preserveExistingArtifacts
     ? artifactPaths
-    : await generateReviewArtifacts(options, artifactPaths);
-  const output = renderHandoff({
-    status,
-    handoffPath: formatRepoRelativePath(options.repoRoot, artifacts.sessionHandoffPath),
-    currentHandoffPath: formatRepoRelativePath(options.repoRoot, artifacts.handoffPath),
-    reportPath: formatRepoRelativePath(options.repoRoot, artifacts.reportPath),
-    replayPath: formatRepoRelativePath(options.repoRoot, artifacts.replayPath),
-    resumePath: formatRepoRelativePath(options.repoRoot, artifacts.sessionResumePath),
-    currentResumePath: formatRepoRelativePath(options.repoRoot, artifacts.resumePath),
-    acceptNotice
-  });
+    : await generateReviewArtifacts(options, artifactPaths, async () => {
+        await writeTextFileSafe(artifactPaths.sessionHandoffPath, output, { overwrite: true });
+      });
   await writeTextFileSafe(artifactPaths.handoffPath, output, { overwrite: true });
-  if (!preserveExistingArtifacts) {
-    await writeTextFileSafe(artifactPaths.sessionHandoffPath, output, { overwrite: true });
-  } else {
+  if (preserveExistingArtifacts) {
     await restoreCurrentResumePrompt(artifactPaths);
   }
 
@@ -331,7 +331,8 @@ async function restoreCurrentResumePrompt(paths: HandoffArtifactPaths): Promise<
 
 async function generateReviewArtifacts(
   options: HandoffCommandOptions,
-  artifactPaths: HandoffArtifactPaths
+  artifactPaths: HandoffArtifactPaths,
+  beforeResume?: () => Promise<void>
 ): Promise<HandoffArtifactPaths> {
   const report = await runReportCommand({
     repoRoot: options.repoRoot,
@@ -345,6 +346,9 @@ async function generateReviewArtifacts(
     baseRef: options.baseRef,
     now: options.now
   });
+  if (beforeResume) {
+    await beforeResume();
+  }
   const resume = await runResumeCommand({
     repoRoot: options.repoRoot,
     changedFiles: options.changedFiles,
@@ -384,8 +388,8 @@ function renderHandoff(input: {
   acceptNotice?: string | undefined;
 }): string {
   const readiness = input.status.review.readiness;
-  const ready = isReadyForSharing(readiness);
-  const needsFix = needsFixBeforeSharing(readiness);
+  const ready = isReadyForSharing(input.status);
+  const needsFix = needsFixBeforeSharing(input.status);
 
   return `AgentFlight handoff
 
@@ -421,7 +425,7 @@ ${formatFullSuggestedCommandsSection(input.status)}
 
 Review receipt:
 ${md(formatReviewReceiptForDisplay(input.status.review.reviewReceipt))}
-${input.acceptNotice ? `\n${md(input.acceptNotice)}\n` : ""}
+${input.acceptNotice ? `\n${input.acceptNotice}\n` : ""}
 
 Readiness: ${md(readiness.label)}
 Reason: ${formatReadinessReason(readiness, input.status.reason)}
@@ -447,7 +451,7 @@ Proof gaps:
 ${formatProofGaps(input.status.review.proofGaps)}
 
 ${needsFix ? "Fix before sharing" : "Next action"}:
-${formatNextAction(readiness, input.status.nextAction)}
+${formatNextAction(input.status, input.status.nextAction)}
 
 Open first: ${md(formatOpenFirstArtifact(ready, input.handoffPath, input.reportPath))}
 
@@ -467,16 +471,24 @@ function canRecordAcceptedReceipt(status: HandoffStatus): boolean {
   return exitsSuccessfully(status);
 }
 
-function formatAcceptReceiptNotRecorded(status: HandoffStatus): string {
-  if (status.baseframe && status.baseframe.readiness !== "ready_for_review") {
-    return `Review receipt not recorded:
-- --accept records only when readiness is Ready for review (including Baseframe readiness).
-- current Baseframe readiness is ${md(status.baseframe.readiness)}.`;
-  }
-  if (
+function hasBaseframeBlocker(status: HandoffStatus): boolean {
+  return Boolean(status.baseframe && status.baseframe.readiness !== "ready_for_review");
+}
+
+function hasBlockingSignals(status: HandoffStatus): boolean {
+  return (
     status.review.proofGaps.some((gap) => gap.severity === "blocking") ||
     status.review.trustDelta.items.some((item) => item.severity === "blocking")
-  ) {
+  );
+}
+
+function formatAcceptReceiptNotRecorded(status: HandoffStatus): string {
+  if (hasBaseframeBlocker(status)) {
+    return `Review receipt not recorded:
+- --accept records only when readiness is Ready for review (including Baseframe readiness).
+- current Baseframe readiness is ${md(status.baseframe!.readiness)}.`;
+  }
+  if (hasBlockingSignals(status)) {
     return `Review receipt not recorded:
 - --accept records only when no blocking signals remain.
 - current readiness is ${md(status.review.readiness.label)}.`;
@@ -518,18 +530,12 @@ async function recordAcceptedReviewReceipt(
   });
 }
 
-function isReadyForSharing(readiness: HandoffReadiness): boolean {
-  return readiness.state === "ready_for_review" || readiness.state === "clean_worktree";
+function isReadyForSharing(status: HandoffStatus): boolean {
+  return exitsSuccessfully(status);
 }
 
 function exitsSuccessfully(status: HandoffStatus): boolean {
-  if (status.baseframe && status.baseframe.readiness !== "ready_for_review") {
-    return false;
-  }
-  if (
-    status.review.proofGaps.some((gap) => gap.severity === "blocking") ||
-    status.review.trustDelta.items.some((item) => item.severity === "blocking")
-  ) {
+  if (hasBaseframeBlocker(status) || hasBlockingSignals(status)) {
     return false;
   }
   return (
@@ -542,11 +548,15 @@ function formatOpenFirstArtifact(ready: boolean, handoffPath: string, reportPath
   return ready ? `handoff ${handoffPath}` : `report ${reportPath}`;
 }
 
-function needsFixBeforeSharing(readiness: HandoffReadiness): boolean {
+function needsFixBeforeSharing(status: HandoffStatus): boolean {
+  if (hasBaseframeBlocker(status) || hasBlockingSignals(status)) {
+    return true;
+  }
+  const state = status.review.readiness.state;
   return (
-    readiness.state === "blocked_by_failed_verification" ||
-    readiness.state === "needs_verification" ||
-    readiness.state === "not_ready_for_review"
+    state === "blocked_by_failed_verification" ||
+    state === "needs_verification" ||
+    state === "not_ready_for_review"
   );
 }
 
@@ -561,9 +571,16 @@ function formatReadinessReason(readiness: HandoffReadiness, fallback: string): s
   return md(compactCommandInText(readiness.reason || fallback, readiness.suggestedCommand));
 }
 
-function formatNextAction(readiness: HandoffReadiness, fallback: string): string {
+function formatNextAction(status: HandoffStatus, fallback: string): string {
+  const readiness = status.review.readiness;
   if (readiness.state === "blocked_by_failed_verification") {
     return "Fix the failed command, rerun verification, then regenerate this handoff.";
+  }
+  if (hasBaseframeBlocker(status)) {
+    return `Resolve the Baseframe blocker (current Baseframe readiness: ${md(status.baseframe!.readiness)}), review the report/replay, then regenerate this handoff.`;
+  }
+  if (hasBlockingSignals(status)) {
+    return "Resolve the blocking proof gap or review receipt issue, review the report/replay, then regenerate this handoff.";
   }
   if (readiness.state === "ready_for_review") {
     return "Share the local handoff packet for scoped review; use report/replay for details.";

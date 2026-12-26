@@ -26,6 +26,7 @@ import {
   formatVerifyCommandForDisplay
 } from "../core/output.js";
 import { formatBaseframeResultForMarkdown } from "../core/baseframe.js";
+import { getUnresolvedFailedRuns } from "../core/verification-runs.js";
 import type { VerificationFailureCounts } from "../core/output.js";
 import type {
   AgentFlightResultV1,
@@ -317,11 +318,14 @@ function renderVerification(input: MarkdownReportInput): string {
 function summarizeVerificationEvidence(input: MarkdownReportInput): VerificationFailureCounts {
   const passed = input.verificationEvidence.filter((run) => run.status === "passed").length;
   const failed = input.verificationEvidence.filter((run) => run.status === "failed").length;
+  const unresolvedFailed = getUnresolvedFailedRuns(input.verificationEvidence).filter(
+    (run) => run.status === "failed"
+  ).length;
   return {
     passed,
     failed,
-    unresolvedFailed: failed,
-    resolvedFailed: 0
+    unresolvedFailed,
+    resolvedFailed: failed - unresolvedFailed
   };
 }
 
@@ -474,7 +478,12 @@ function renderReviewContract(input: MarkdownReportInput): string {
   const contract = input.review?.contract;
   if (!contract || contract.claims.length === 0) return "- No review contract claims recorded.";
 
-  const reviewPath = md(formatReviewContractReviewPathForDisplay(contract));
+  const reviewPath = md(
+    compactReviewContractReviewPath(
+      formatReviewContractReviewPathForDisplay(contract),
+      input.review?.readiness.suggestedCommand
+    )
+  );
   const claims = contract.claims
     .map((claim) => {
       const files = claim.files.length
@@ -530,6 +539,19 @@ function renderNextAction(input: MarkdownReportInput): string {
     return `Run ${md(input.verificationCommands[0]!)} and capture the result.`;
   }
   return "Prepare a scoped handoff for the next agent or reviewer.";
+}
+
+function compactReviewContractReviewPath(
+  reviewPath: string,
+  suggestedCommand: string | undefined
+): string {
+  if (!reviewPath || !suggestedCommand) return reviewPath;
+  return reviewPath
+    .split("\n")
+    .map((line) =>
+      line.startsWith("Next action: ") ? compactCommandInText(line, suggestedCommand) : line
+    )
+    .join("\n");
 }
 
 function md(value: string): string {
