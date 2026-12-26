@@ -4,6 +4,7 @@ import { pathExists, writeJsonFileSafe, writeTextFileSafe } from "./fs-safe.js";
 import { escapeMarkdownTextForDisplay } from "./output.js";
 import { formatRepoRelativePath, resolveAgentFlightPaths } from "./paths.js";
 import { assertSafeSessionId } from "./session-id.js";
+import { getUnresolvedFailedRuns } from "./verification-runs.js";
 import type { VerificationSummary } from "./verification.js";
 import type {
   AgentFlightResultV1,
@@ -510,6 +511,7 @@ export interface VerifyReviewPassportOptions {
   repoRoot: string;
   session: AgentFlightSession;
   riskLevel?: string | undefined;
+  changedFiles?: string[] | undefined;
 }
 
 export interface ReviewPassportVerificationResult {
@@ -529,6 +531,19 @@ export async function verifyReviewPassportArtifacts(
   ]);
 
   if (!hasJson && !hasMarkdown) {
+    const passportPreviouslyGenerated = options.session.events?.some(
+      (event) => event.type === "review_passport_generated"
+    );
+    if (passportPreviouslyGenerated) {
+      return {
+        ok: false,
+        checked: true,
+        findings: [
+          `Review Passport artifacts are missing for the active session (${paths.jsonRelativePath}, ${paths.markdownRelativePath}).`
+        ],
+        relatedFiles: [paths.jsonRelativePath, paths.markdownRelativePath]
+      };
+    }
     return { ok: true, checked: false, findings: [], relatedFiles: [] };
   }
 
@@ -599,12 +614,18 @@ export async function verifyReviewPassportArtifacts(
   const runs = Array.isArray(passport.verification?.runs) ? passport.verification.runs : [];
   const actualPassed = runs.filter((run) => run.status === "passed").length;
   const actualFailed = runs.filter((run) => run.status === "failed").length;
+  const actualUnresolvedFailed = getUnresolvedFailedRuns(
+    runs.map((run) => ({ ...run, stdoutPath: "", stderrPath: "" }))
+  ).length;
+  const actualResolvedFailed = actualFailed - actualUnresolvedFailed;
   if (
     passport.verification?.passed !== actualPassed ||
-    passport.verification?.failed !== actualFailed
+    passport.verification?.failed !== actualFailed ||
+    passport.verification?.unresolvedFailed !== actualUnresolvedFailed ||
+    passport.verification?.resolvedFailed !== actualResolvedFailed
   ) {
     findings.push(
-      `Review Passport JSON verification counts (${passport.verification?.passed} passed, ${passport.verification?.failed} failed) do not match recorded runs (${actualPassed} passed, ${actualFailed} failed).`
+      `Review Passport JSON verification counts (${passport.verification?.passed} passed, ${passport.verification?.failed} failed, ${passport.verification?.unresolvedFailed} unresolved, ${passport.verification?.resolvedFailed} resolved) do not match recorded runs (${actualPassed} passed, ${actualFailed} failed, ${actualUnresolvedFailed} unresolved, ${actualResolvedFailed} resolved).`
     );
   }
 
@@ -612,6 +633,19 @@ export async function verifyReviewPassportArtifacts(
     findings.push(
       `Review Passport JSON risk level (${passport.risk?.level}) does not match current session risk (${options.riskLevel}).`
     );
+  }
+
+  if (options.changedFiles !== undefined) {
+    const expectedChanged = normalizeSortedFileSet(options.changedFiles);
+    const passportChanged = Array.isArray(passport.changedFiles)
+      ? normalizeSortedFileSet(passport.changedFiles)
+      : [];
+    if (
+      expectedChanged.length !== passportChanged.length ||
+      expectedChanged.some((file, index) => file !== passportChanged[index])
+    ) {
+      findings.push("Review Passport JSON changedFiles do not match the current session diff.");
+    }
   }
 
   const expectedSummary = buildPassportSummary({
@@ -673,6 +707,10 @@ export async function verifyReviewPassportArtifacts(
         `Review Passport Markdown is unreadable: ${error instanceof Error ? error.message : String(error)}`
       );
     }
+  } else {
+    findings.push(
+      `Review Passport JSON exists without matching Review Passport Markdown (${paths.markdownRelativePath}).`
+    );
   }
 
   return {
@@ -681,6 +719,14 @@ export async function verifyReviewPassportArtifacts(
     findings,
     relatedFiles
   };
+}
+
+function normalizeSortedFileSet(files: string[]): string[] {
+  return [
+    ...new Set(
+      files.map((file) => file.trim().replaceAll("\\", "/").replace(/^(?:\.\/)+/, "")).filter(Boolean)
+    )
+  ].sort((left, right) => left.localeCompare(right));
 }
 
 function md(value: string): string {

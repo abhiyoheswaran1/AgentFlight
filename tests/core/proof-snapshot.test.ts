@@ -355,4 +355,26 @@ describe("proof snapshots", () => {
     expect(comparison.staleFiles).toEqual(["src/a.ts"]);
     expect(comparison.reason).toContain("fingerprint hash mismatch");
   });
+
+  it("handles non-array proof.files without throwing", async () => {
+    const repoRoot = await createTempRepo();
+    await mkdir(join(repoRoot, "src"), { recursive: true });
+    await writeFile(join(repoRoot, "src", "a.ts"), "export const a = 1;\n", "utf8");
+
+    const current = await buildProofSnapshot({
+      repoRoot,
+      changedFiles: ["src/a.ts"],
+      capturedAt: "2026-06-21T12:00:00.000Z",
+      gitCommit: "abc123"
+    });
+    const malformed = {
+      ...current,
+      files: "not-an-array"
+    } as unknown as typeof current;
+
+    const comparison = compareProofSnapshotToCurrent(malformed, current);
+    expect(comparison.current).toBe(false);
+    expect(comparison.staleFiles).toEqual(["src/a.ts"]);
+    expect(comparison.reason).toContain("malformed");
+  });
 });

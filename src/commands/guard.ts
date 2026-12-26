@@ -105,8 +105,17 @@ async function runGuardOnce(
   }
   const passportSignals = await verifyCommittedPassportSignals({
     repoRoot: options.repoRoot,
-    riskLevel: status.risk?.level
+    riskLevel: status.risk?.level,
+    changedFiles: status.changedFiles
   });
+  const onlyProofSnapshotSignals =
+    passportSignals.length > 0 &&
+    passportSignals.every((signal) => signal.id.startsWith("proof-snapshot-integrity-"));
+  const integrityNextAction = onlyProofSnapshotSignals
+    ? passportSignals[0]?.suggestedCommand
+      ? `Rerun verification with agentflight verify -- ${passportSignals[0].suggestedCommand} to rebuild the proof snapshot.`
+      : "Rerun verification with agentflight verify to rebuild the proof snapshot."
+    : "Regenerate an untampered Review Passport with agentflight finish.";
   const effectiveReview =
     passportSignals.length > 0
       ? {
@@ -115,14 +124,11 @@ async function runGuardOnce(
             state: "not_ready_for_review" as const,
             label: "Not ready for review",
             reason: passportSignals[0]!.message,
-            nextAction: "Regenerate an untampered Review Passport with agentflight finish."
+            nextAction: integrityNextAction
           }
         }
       : status.review;
-  const effectiveNextAction =
-    passportSignals.length > 0
-      ? "Regenerate an untampered Review Passport with agentflight finish."
-      : status.nextAction;
+  const effectiveNextAction = passportSignals.length > 0 ? integrityNextAction : status.nextAction;
 
   const summary = createAgentFlightGuardSummary({
     generatedAt: now,
@@ -239,6 +245,7 @@ async function readGuardStatus(input: {
 async function verifyCommittedPassportSignals(input: {
   repoRoot: string;
   riskLevel?: string | undefined;
+  changedFiles?: string[] | undefined;
 }): Promise<AgentFlightGuardSignal[]> {
   const sessionPath = resolveAgentFlightPaths(input.repoRoot).currentSession;
   let session: AgentFlightSession;
@@ -251,13 +258,42 @@ async function verifyCommittedPassportSignals(input: {
   const runs = session.verificationRuns ?? [];
   for (let index = 0; index < runs.length; index += 1) {
     const run = runs[index];
-    const snapshot = run?.proofSnapshot;
-    if (
-      snapshot &&
-      typeof snapshot.fingerprintHash === "string" &&
-      /^[a-f0-9]{64}$/i.test(snapshot.fingerprintHash) &&
-      Array.isArray(snapshot.files) &&
-      snapshot.fingerprintHash !== hashProofFingerprintRows(snapshot.files)
+    if (!run || run.proofSnapshot === undefined) continue;
+    const snapshot = run.proofSnapshot as unknown;
+    const isPlainSnapshot =
+      typeof snapshot === "object" && snapshot !== null && !Array.isArray(snapshot);
+    const snapshotRecord = isPlainSnapshot ? (snapshot as Record<string, unknown>) : undefined;
+    const hashAlgorithm = snapshotRecord?.hashAlgorithm;
+    const fingerprintHash = snapshotRecord?.fingerprintHash;
+    const files = snapshotRecord?.files;
+    const hasValidFiles =
+      Array.isArray(files) &&
+      files.every(
+        (entry) =>
+          typeof entry === "object" &&
+          entry !== null &&
+          !Array.isArray(entry) &&
+          typeof (entry as Record<string, unknown>).path === "string" &&
+          typeof (entry as Record<string, unknown>).state === "string"
+      );
+    const hasValidShape =
+      isPlainSnapshot &&
+      hashAlgorithm === "sha256" &&
+      typeof fingerprintHash === "string" &&
+      /^[a-f0-9]{64}$/i.test(fingerprintHash) &&
+      hasValidFiles;
+    if (!hasValidShape) {
+      signals.push({
+        id: `proof-snapshot-integrity-${index + 1}`,
+        severity: "blocking",
+        source: "agentflight",
+        category: "passport-integrity",
+        message: `Verification run #${index + 1} proofSnapshot is malformed or missing valid sha256 integrity metadata.`,
+        relatedFiles: [".agentflight/current/session.json"],
+        suggestedCommand: run.command
+      });
+    } else if (
+      fingerprintHash !== hashProofFingerprintRows(files as Parameters<typeof hashProofFingerprintRows>[0])
     ) {
       signals.push({
         id: `proof-snapshot-integrity-${index + 1}`,
@@ -274,7 +310,8 @@ async function verifyCommittedPassportSignals(input: {
   const verification = await verifyReviewPassportArtifacts({
     repoRoot: input.repoRoot,
     session,
-    riskLevel: input.riskLevel
+    riskLevel: input.riskLevel,
+    changedFiles: input.changedFiles
   });
   if (!verification.ok) {
     signals.push(

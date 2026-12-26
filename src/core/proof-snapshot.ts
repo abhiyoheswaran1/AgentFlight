@@ -49,6 +49,17 @@ export function compareProofSnapshotToCurrent(
   proof: ProofSnapshot,
   current: ProofSnapshot
 ): ProofSnapshotComparison {
+  if (!proof || typeof proof !== "object" || !Array.isArray(proof.files)) {
+    const staleFiles = Array.isArray(current?.files)
+      ? current.files.map((file) => file.path).sort((left, right) => left.localeCompare(right))
+      : [];
+    return {
+      current: false,
+      staleFiles,
+      reason: "Proof snapshot is malformed or missing recorded file fingerprints."
+    };
+  }
+
   const proofFiles = new Map(proof.files.map((file) => [file.path, file]));
   const currentFiles = new Map(current.files.map((file) => [file.path, file]));
   const allPaths = new Set([...proofFiles.keys(), ...currentFiles.keys()]);

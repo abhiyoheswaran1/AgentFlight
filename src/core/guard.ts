@@ -46,6 +46,7 @@ export function createAgentFlightGuardSummary(
     ...proofGapSignals(input.review.proofGaps),
     ...baseframeScopeDriftSignals(input.baseframe),
     ...baseframeGateSignals(input.baseframe),
+    ...baseframeProofGapSignals(input.baseframe),
     ...reviewReceiptSignals(input.review.trustDelta)
   ];
   const finalSignals = signals.length > 0 ? dedupeSignals(signals) : [readySignal()];
@@ -159,6 +160,54 @@ function baseframeGateSignals(
       relatedFiles: [],
       suggestedCommand: gate.command
     }));
+}
+
+function baseframeProofGapSignals(
+  result: AgentFlightResultV1 | null | undefined
+): AgentFlightGuardSignal[] {
+  if (!result) return [];
+  const signals: AgentFlightGuardSignal[] = [];
+  for (let index = 0; index < result.proofGaps.length; index += 1) {
+    const gap = result.proofGaps[index]!;
+    if (isCoveredByBaseframeDriftOrGateSignal(gap, result)) continue;
+    signals.push({
+      id: `baseframe-proof-gap-${index + 1}`,
+      severity: gap.severity,
+      source: "baseframe",
+      category: "proof-gap",
+      message: gap.message,
+      relatedFiles: gap.relatedFiles ?? [],
+      ...(gap.suggestedCommand ? { suggestedCommand: gap.suggestedCommand } : {})
+    });
+  }
+  return signals;
+}
+
+function isCoveredByBaseframeDriftOrGateSignal(
+  gap: AgentFlightResultV1["proofGaps"][number],
+  result: AgentFlightResultV1
+): boolean {
+  const isDriftMessage =
+    gap.message.startsWith("Excluded path changed: ") ||
+    gap.message.startsWith("File changed outside declared scope: ") ||
+    gap.message.startsWith("Changed file was not classified by task scope: ");
+  if (isDriftMessage) {
+    return (gap.relatedFiles ?? []).some((file) =>
+      result.scopeDrift.some((finding) => finding.path === file)
+    );
+  }
+
+  const isNonPassingGateMessage =
+    gap.message.startsWith("Required verification gate failed: ") ||
+    gap.message.startsWith("Required verification gate is incomplete: ") ||
+    gap.message.startsWith("Required verification gate is missing: ");
+  if (isNonPassingGateMessage) {
+    return result.gates.some(
+      (gate) => gate.status !== "passed" && gate.command === gap.suggestedCommand
+    );
+  }
+
+  return false;
 }
 
 function reviewReceiptSignals(trustDelta: TrustDelta | undefined): AgentFlightGuardSignal[] {
