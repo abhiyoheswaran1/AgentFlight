@@ -1,19 +1,32 @@
 import type { DoctorCheck, DoctorResult } from "../types/index.js";
 
+export type DoctorConfigState =
+  | "missing"
+  | "invalid_json"
+  | "invalid_schema"
+  | "unreadable"
+  | "valid";
+
 export interface DoctorEvaluationInput {
   nodeVersion: string;
   npmVersion: string | null;
   gitAvailable: boolean;
+  gitInWorktree?: boolean | undefined;
   packageManager: string | null;
   repoRoot: string | null;
   agentFlightExists: boolean;
   configValid: boolean;
+  configState?: DoctorConfigState | undefined;
   configErrors?: string[] | undefined;
   configWarnings?: string[] | undefined;
   writable: boolean;
   currentSessionExists: boolean;
   projscanAvailable: boolean;
+  projscanVersion?: string | undefined;
+  projscanWarnings?: string[] | undefined;
   agentloopkitAvailable: boolean;
+  agentloopkitVersion?: string | undefined;
+  agentloopkitWarnings?: string[] | undefined;
   configuredVerificationCommands?: number | undefined;
   detectedVerificationCommands?: string[] | undefined;
   projscanMemoryPresent?: boolean | undefined;
@@ -46,15 +59,7 @@ export function evaluateDoctorChecks(input: DoctorEvaluationInput): DoctorResult
       : error("npm availability", "npm is not available.", "Install npm with Node.js 20 or newer.")
   );
 
-  checks.push(
-    input.gitAvailable
-      ? ok("git availability", "git is available.")
-      : warning(
-          "git availability",
-          "git is not available or this repo cannot run git commands.",
-          "Install git or run AgentFlight inside a git repository."
-        )
-  );
+  checks.push(gitAvailabilityCheck(input));
 
   checks.push(
     input.repoRoot
@@ -90,10 +95,17 @@ export function evaluateDoctorChecks(input: DoctorEvaluationInput): DoctorResult
 
   checks.push(
     input.writable
-      ? ok(".agentflight writable", ".agentflight is writable.")
+      ? ok(
+          ".agentflight writable",
+          input.agentFlightExists
+            ? ".agentflight is writable."
+            : "Repository directory is writable for .agentflight initialization."
+        )
       : error(
           ".agentflight writable",
-          ".agentflight is not writable.",
+          input.agentFlightExists
+            ? ".agentflight is not writable."
+            : "Repository directory is not writable for .agentflight initialization.",
           "Check filesystem permissions."
         )
   );
@@ -108,23 +120,25 @@ export function evaluateDoctorChecks(input: DoctorEvaluationInput): DoctorResult
   );
 
   checks.push(
-    input.projscanAvailable
-      ? ok("ProjScan availability", "ProjScan is available.")
-      : warning(
-          "ProjScan availability",
-          "ProjScan is not currently available.",
-          "Install projscan locally or allow AgentFlight to use npx projscan@latest."
-        )
+    toolAvailabilityCheck(
+      "ProjScan",
+      input.projscanAvailable,
+      "projscan@latest",
+      "projscan --help",
+      input.projscanVersion,
+      input.projscanWarnings
+    )
   );
 
   checks.push(
-    input.agentloopkitAvailable
-      ? ok("AgentLoopKit availability", "AgentLoopKit is available.")
-      : warning(
-          "AgentLoopKit availability",
-          "AgentLoopKit is not currently available.",
-          "Install agentloopkit locally or allow AgentFlight to use npx agentloopkit@latest."
-        )
+    toolAvailabilityCheck(
+      "AgentLoopKit",
+      input.agentloopkitAvailable,
+      "agentloopkit@latest",
+      "agentloopkit doctor",
+      input.agentloopkitVersion,
+      input.agentloopkitWarnings
+    )
   );
 
   if (input.configuredVerificationCommands !== undefined) {
@@ -160,12 +174,90 @@ export function evaluateDoctorChecks(input: DoctorEvaluationInput): DoctorResult
   };
 }
 
+function gitAvailabilityCheck(input: DoctorEvaluationInput): DoctorCheck {
+  if (!input.gitAvailable) {
+    return warning(
+      "git availability",
+      "git is not available or this repo cannot run git commands.",
+      "Install git or run AgentFlight inside a git repository."
+    );
+  }
+
+  if (input.gitInWorktree === false) {
+    return warning(
+      "git availability",
+      "git is installed, but this directory is not inside a git repository.",
+      "Run git init or run AgentFlight inside a git repository."
+    );
+  }
+
+  return ok("git availability", "git is available.");
+}
+
+function toolAvailabilityCheck(
+  label: "ProjScan" | "AgentLoopKit",
+  available: boolean,
+  packageName: string,
+  inspectCommand: string,
+  version?: string,
+  warnings?: string[]
+): DoctorCheck {
+  const name = `${label} availability`;
+  if (!available) {
+    return warning(
+      name,
+      `${label} is not currently available.`,
+      `Install ${label.toLowerCase()} locally or allow AgentFlight to use npx ${packageName}.`
+    );
+  }
+
+  const versionLabel = version ? ` ${version}` : "";
+  const activeWarnings = (warnings ?? []).map((item) => item.trim()).filter(Boolean);
+  if (activeWarnings.length > 0) {
+    return warning(
+      name,
+      `${label}${versionLabel} is available with warnings: ${activeWarnings.join("; ")}`,
+      `Run ${inspectCommand} for details.`
+    );
+  }
+
+  return ok(name, `${label}${versionLabel} is available.`);
+}
+
 function configValidityCheck(input: DoctorEvaluationInput): DoctorCheck {
   if (!input.configValid) {
     const detail =
       input.configErrors && input.configErrors.length > 0
         ? ` (${input.configErrors.join("; ")})`
         : "";
+    if (input.configState === "missing") {
+      return error(
+        "config validity",
+        ".agentflight/config.json is missing.",
+        "Run agentflight init."
+      );
+    }
+    if (input.configState === "invalid_json") {
+      return error(
+        "config validity",
+        `.agentflight/config.json contains invalid JSON${detail}.`,
+        "Fix the JSON syntax in .agentflight/config.json or remove the file before running agentflight init (init will not overwrite an existing file)."
+      );
+    }
+    if (input.configState === "unreadable") {
+      return error(
+        "config validity",
+        `.agentflight/config.json could not be read${detail}.`,
+        "Check filesystem permissions and verify .agentflight/config.json is a readable regular file."
+      );
+    }
+    if (input.configState === "invalid_schema") {
+      return error(
+        "config validity",
+        `.agentflight/config.json is invalid${detail}.`,
+        "Fix the invalid fields in .agentflight/config.json or remove the file before running agentflight init (init will not overwrite an existing file)."
+      );
+    }
     return error(
       "config validity",
       `.agentflight/config.json is missing or invalid${detail}.`,
