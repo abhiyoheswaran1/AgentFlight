@@ -817,6 +817,317 @@ describe("Baseframe integration contracts", () => {
       })
     ).rejects.toThrow("Invalid ProjScan risk: expected severity");
   });
+
+  it("ignores sibling Baseframe suite evidence artifacts unless explicitly excluded", async () => {
+    const suiteFiles = [
+      ".baseframe/agent-workflow.json",
+      `.baseframe/evidence/${taskId}/projscan-report.md`,
+      `.baseframe/evidence/${taskId}/projscan-assessment.json`,
+      `.baseframe/evidence/${taskId}/agentloopkit-task.json`,
+      `.baseframe/evidence/${taskId}/agentflight-result.json.lock`,
+      `.baseframe/evidence/${taskId}/logs/run.log`
+    ];
+
+    expect(
+      detectScopeDrift({
+        changedFiles: ["src/auth/reset.ts", ...suiteFiles],
+        allowedPaths: ["src/auth/**"],
+        excludedPaths: []
+      })
+    ).toEqual([]);
+
+    expect(
+      detectScopeDrift({
+        changedFiles: suiteFiles,
+        allowedPaths: [],
+        excludedPaths: []
+      })
+    ).toEqual([]);
+
+    expect(
+      detectScopeDrift({
+        changedFiles: [`.baseframe/evidence/${taskId}/projscan-report.md`],
+        allowedPaths: ["src/auth/**"],
+        excludedPaths: [`.baseframe/evidence/${taskId}/projscan-report.md`]
+      })
+    ).toEqual([
+      {
+        path: `.baseframe/evidence/${taskId}/projscan-report.md`,
+        reason: "inside-excluded-scope",
+        severity: "blocking"
+      }
+    ]);
+
+    const repoRoot = await createBaseframeFixtureRepo({
+      task: {
+        acceptanceCriteria: [{ id: "ac-1", text: "Reset works.", status: "satisfied" }],
+        verificationGates: [
+          {
+            id: "typecheck",
+            command: "npm run typecheck",
+            reason: "TypeScript must compile.",
+            required: true,
+            status: "pending"
+          }
+        ]
+      }
+    });
+    const context = await loadBaseframeIntegrationContext({
+      repoRoot,
+      taskPath: `.baseframe/evidence/${taskId}/agentloopkit-task.json`
+    });
+    const session: AgentFlightSession = {
+      ...buildBaseframeSession(repoRoot, context),
+      verificationRuns: [
+        {
+          ...verificationRun("run-1", "npm run typecheck", "passed"),
+          proofSnapshot: {
+            schemaVersion: 1,
+            capturedAt: "2026-06-26T10:01:01.000Z",
+            gitCommit: "abc123",
+            source: "git_status",
+            changedFiles: [
+              "src/auth/reset.ts",
+              `.baseframe/evidence/${taskId}/projscan-assessment.json`
+            ],
+            hashAlgorithm: "sha256",
+            files: [
+              { path: "src/auth/reset.ts", state: "present", size: 10, sha256: "same-hash" },
+              {
+                path: `.baseframe/evidence/${taskId}/projscan-assessment.json`,
+                state: "present",
+                size: 100,
+                sha256: "old-assessment-hash"
+              }
+            ],
+            fingerprintHash: "old-fp"
+          }
+        }
+      ]
+    };
+
+    const result = await buildAgentFlightResult({
+      repoRoot,
+      session,
+      changedFiles: ["src/auth/reset.ts", ...suiteFiles],
+      currentProofSnapshot: {
+        schemaVersion: 1,
+        capturedAt: "2026-06-26T11:00:00.000Z",
+        gitCommit: "abc123",
+        source: "git_status",
+        changedFiles: [
+          "src/auth/reset.ts",
+          `.baseframe/evidence/${taskId}/projscan-assessment.json`,
+          `.baseframe/evidence/${taskId}/projscan-report.md`
+        ],
+        hashAlgorithm: "sha256",
+        files: [
+          { path: "src/auth/reset.ts", state: "present", size: 10, sha256: "same-hash" },
+          {
+            path: `.baseframe/evidence/${taskId}/projscan-assessment.json`,
+            state: "present",
+            size: 120,
+            sha256: "new-assessment-hash"
+          },
+          {
+            path: `.baseframe/evidence/${taskId}/projscan-report.md`,
+            state: "present",
+            size: 50,
+            sha256: "report-hash"
+          }
+        ],
+        fingerprintHash: "new-fp"
+      },
+      now: new Date("2026-06-26T11:00:00.000Z")
+    });
+
+    expect(result.readiness).toBe("ready_for_review");
+    expect(result.changedFiles).toEqual(["src/auth/reset.ts"]);
+    expect(result.scopeDrift).toEqual([]);
+    expect(result.reviewFocus.map((item) => item.path)).toEqual(["src/auth/reset.ts"]);
+    expect(result.proofGaps.some((gap) => gap.message.includes("stale"))).toBe(false);
+
+    const excludedRepoRoot = await createBaseframeFixtureRepo({
+      task: {
+        scope: {
+          allowedPaths: ["src/auth/**"],
+          reviewFirst: [],
+          excludedPaths: [`.baseframe/evidence/${taskId}/projscan-report.md`]
+        },
+        acceptanceCriteria: [{ id: "ac-1", text: "Reset works.", status: "satisfied" }],
+        verificationGates: [
+          {
+            id: "typecheck",
+            command: "npm run typecheck",
+            reason: "TypeScript must compile.",
+            required: true,
+            status: "pending"
+          }
+        ]
+      }
+    });
+    const excludedContext = await loadBaseframeIntegrationContext({
+      repoRoot: excludedRepoRoot,
+      taskPath: `.baseframe/evidence/${taskId}/agentloopkit-task.json`
+    });
+    const excludedSession: AgentFlightSession = {
+      ...buildBaseframeSession(excludedRepoRoot, excludedContext),
+      verificationRuns: [verificationRun("run-1", "npm run typecheck", "passed")]
+    };
+    const excludedResult = await buildAgentFlightResult({
+      repoRoot: excludedRepoRoot,
+      session: excludedSession,
+      changedFiles: [
+        "src/auth/reset.ts",
+        `.baseframe/evidence/${taskId}/projscan-report.md`,
+        `.baseframe/evidence/${taskId}/projscan-assessment.json`
+      ],
+      now: new Date("2026-06-26T11:00:00.000Z")
+    });
+
+    expect(excludedResult.readiness).toBe("not_ready_for_review");
+    expect(excludedResult.changedFiles).toEqual([
+      `.baseframe/evidence/${taskId}/projscan-report.md`,
+      "src/auth/reset.ts"
+    ]);
+    expect(excludedResult.scopeDrift).toEqual([
+      {
+        path: `.baseframe/evidence/${taskId}/projscan-report.md`,
+        reason: "inside-excluded-scope"
+      }
+    ]);
+  });
+
+  it("matches trailing-slash wildcard directory patterns and dot root scope in detectScopeDrift", () => {
+    expect(
+      detectScopeDrift({
+        changedFiles: [
+          "packages/app/dist/index.js",
+          "packages/app/dist/nested/chunk.js",
+          "packages/app/src/index.ts",
+          "node_modules/pkg/index.js",
+          "packages/app/node_modules/pkg/index.js",
+          "packages/app/node_modules_bak/index.js",
+          "src/index.ts",
+          "src/nested/file.ts"
+        ],
+        allowedPaths: ["packages/*/dist/", "src/**/"],
+        excludedPaths: ["**/node_modules/"]
+      })
+    ).toEqual([
+      {
+        path: "node_modules/pkg/index.js",
+        reason: "inside-excluded-scope",
+        severity: "blocking"
+      },
+      {
+        path: "packages/app/node_modules_bak/index.js",
+        reason: "outside-allowed-scope",
+        severity: "warning"
+      },
+      {
+        path: "packages/app/node_modules/pkg/index.js",
+        reason: "inside-excluded-scope",
+        severity: "blocking"
+      },
+      {
+        path: "packages/app/src/index.ts",
+        reason: "outside-allowed-scope",
+        severity: "warning"
+      }
+    ]);
+
+    expect(
+      detectScopeDrift({
+        changedFiles: ["README.md", "src/auth/reset.ts"],
+        allowedPaths: ["."],
+        excludedPaths: []
+      })
+    ).toEqual([]);
+
+    expect(
+      detectScopeDrift({
+        changedFiles: ["README.md", "src/auth/reset.ts"],
+        allowedPaths: ["src/**"],
+        excludedPaths: ["."]
+      })
+    ).toEqual([
+      { path: "README.md", reason: "inside-excluded-scope", severity: "blocking" },
+      { path: "src/auth/reset.ts", reason: "inside-excluded-scope", severity: "blocking" }
+    ]);
+  });
+
+  it("normalizes ././, /./, //, and whitespace-padded paths consistently across scope drift, reviewFocus, and artifacts", async () => {
+    expect(
+      detectScopeDrift({
+        changedFiles: [
+          "  ././package.json  ",
+          "  ././src/./auth//reset.ts ",
+          "././.agentflight/current/session.json"
+        ],
+        allowedPaths: ["  ././src/./auth/**  "],
+        excludedPaths: ["  ././package.json  "]
+      })
+    ).toEqual([
+      {
+        path: "package.json",
+        reason: "inside-excluded-scope",
+        severity: "blocking"
+      }
+    ]);
+
+    expect(
+      detectScopeDrift({
+        changedFiles: ["package.json", "src/auth/reset.ts"],
+        allowedPaths: ["src//./auth//"],
+        excludedPaths: ["src/./../secret.ts"]
+      })
+    ).toEqual([
+      {
+        path: "package.json",
+        reason: "outside-allowed-scope",
+        severity: "warning"
+      }
+    ]);
+
+    const repoRoot = await createBaseframeFixtureRepo();
+    const context = await loadBaseframeIntegrationContext({
+      repoRoot,
+      taskPath: `.baseframe/evidence/${taskId}/agentloopkit-task.json`
+    });
+    const session = buildBaseframeSession(repoRoot, context);
+
+    const result = await buildAgentFlightResult({
+      repoRoot,
+      session,
+      changedFiles: ["  ././src/./auth//reset.ts  ", "src/auth/reset.ts"],
+      artifacts: [
+        { kind: "report", path: "  ././.agentflight/reports//af-proof.md  " },
+        { kind: "report", path: ".agentflight/reports/af-proof.md" }
+      ],
+      now: new Date("2026-06-26T11:00:00.000Z")
+    });
+
+    expect(result.changedFiles).toEqual(["src/auth/reset.ts"]);
+    expect(result.reviewFocus).toHaveLength(1);
+    expect(result.reviewFocus[0]).toMatchObject({
+      path: "src/auth/reset.ts",
+      sources: ["projscan", "agentloopkit", "agentflight"]
+    });
+    expect(result.artifacts).toEqual([
+      { kind: "report", path: ".agentflight/reports/af-proof.md" }
+    ]);
+
+    await expect(
+      buildAgentFlightResult({
+        repoRoot,
+        session,
+        changedFiles: [],
+        artifacts: [{ kind: "report", path: "  ././  " }],
+        now: new Date("2026-06-26T11:00:00.000Z")
+      })
+    ).rejects.toThrow("Unsafe Baseframe path");
+  });
 });
 
 async function createBaseframeFixtureRepo(overrides: ContractOverrides = {}): Promise<string> {

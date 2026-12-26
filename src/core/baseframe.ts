@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { filterBuiltInRuntimePaths } from "./changed-files.js";
 import { pathExists, readJsonFile, withFileLock, writeJsonFileSafe } from "./fs-safe.js";
 import { escapeMarkdownTextForDisplay } from "./output.js";
-import { compareProofSnapshotToCurrent } from "./proof-snapshot.js";
+import { compareProofSnapshotToCurrent, hashProofFingerprintRows } from "./proof-snapshot.js";
 import { categorizeFile } from "./risk.js";
 import { getSessionEvents, getVerificationRuns } from "./session.js";
 import { getUnresolvedFailedRuns, normalizeCommandString } from "./verification-runs.js";
@@ -133,7 +133,12 @@ export async function buildAgentFlightResult(
     : undefined;
   if (assessment) validateLinkedContracts(task, assessment);
 
-  const changedFiles = uniqueSorted(filterBuiltInRuntimePaths(options.changedFiles));
+  const changedFiles = uniqueSorted(
+    filterBaseframeSuiteEvidencePaths(
+      filterBuiltInRuntimePaths(options.changedFiles.map(normalizeChangedPath)),
+      context.expectedScope.excludedPaths
+    )
+  );
   const scopeDrift = detectScopeDrift({
     changedFiles,
     allowedPaths: context.expectedScope.allowedPaths,
@@ -148,7 +153,8 @@ export async function buildAgentFlightResult(
   const staleGates = detectStalePassedGates({
     gates,
     runs,
-    currentProofSnapshot: options.currentProofSnapshot
+    currentProofSnapshot: options.currentProofSnapshot,
+    excludedPaths: context.expectedScope.excludedPaths
   });
   const incompleteVerification = detectIncompleteVerificationAttempts(options.session);
   const verification = buildResultVerification(runs, incompleteVerification);
@@ -233,7 +239,9 @@ export async function createAgentFlightResult(
 }
 
 export function detectScopeDrift(input: DetectScopeDriftInput): ScopeDriftFinding[] {
-  const changedFiles = uniqueSorted(filterBuiltInRuntimePaths(input.changedFiles));
+  const changedFiles = uniqueSorted(
+    filterBuiltInRuntimePaths(input.changedFiles.map(normalizeChangedPath))
+  );
   const allowedPatterns = normalizePatternList(input.allowedPaths);
   const excludedPatterns = normalizePatternList(input.excludedPaths);
   const hasAllowedScope = allowedPatterns.length > 0;
@@ -655,11 +663,17 @@ function detectStalePassedGates(input: {
   gates: GateEvidenceStatus[];
   runs: VerificationRun[];
   currentProofSnapshot?: ProofSnapshot | undefined;
+  excludedPaths?: string[] | undefined;
 }): StaleGateFinding[] {
   if (!input.currentProofSnapshot || input.currentProofSnapshot.source !== "git_status") {
     return [];
   }
 
+  const excludedPatterns = normalizePatternList(input.excludedPaths ?? []);
+  const currentProofSnapshot = stripUnexcludedSuiteEvidenceFromProofSnapshot(
+    input.currentProofSnapshot,
+    excludedPatterns
+  );
   const findings: StaleGateFinding[] = [];
   for (const gate of input.gates) {
     if (gate.status !== "passed") continue;
@@ -667,8 +681,8 @@ function detectStalePassedGates(input: {
     if (!matchedRun?.proofSnapshot || matchedRun.proofSnapshot.source !== "git_status") continue;
 
     const comparison = compareProofSnapshotToCurrent(
-      matchedRun.proofSnapshot,
-      input.currentProofSnapshot
+      stripUnexcludedSuiteEvidenceFromProofSnapshot(matchedRun.proofSnapshot, excludedPatterns),
+      currentProofSnapshot
     );
     if (!comparison.current) {
       findings.push({
@@ -678,6 +692,40 @@ function detectStalePassedGates(input: {
     }
   }
   return findings;
+}
+
+function stripUnexcludedSuiteEvidenceFromProofSnapshot(
+  snapshot: ProofSnapshot,
+  excludedPatterns: string[]
+): ProofSnapshot {
+  const shouldKeep = (filePath: string) => {
+    const normalized = normalizeChangedPath(filePath);
+    return (
+      !isBaseframeSuiteEvidenceFile(normalized) ||
+      matchesAnyPattern(normalized, excludedPatterns)
+    );
+  };
+  if (
+    snapshot.files.every((file) => shouldKeep(file.path)) &&
+    snapshot.changedFiles.every(shouldKeep)
+  ) {
+    return snapshot;
+  }
+  if (
+    typeof snapshot.fingerprintHash === "string" &&
+    /^[a-f0-9]{64}$/i.test(snapshot.fingerprintHash) &&
+    snapshot.fingerprintHash !== hashProofFingerprintRows(snapshot.files)
+  ) {
+    return snapshot;
+  }
+  const files = snapshot.files.filter((file) => shouldKeep(file.path));
+  const changedFiles = snapshot.changedFiles.filter(shouldKeep);
+  return {
+    ...snapshot,
+    changedFiles,
+    files,
+    fingerprintHash: hashProofFingerprintRows(files)
+  };
 }
 
 function findRunForGate(
@@ -855,12 +903,25 @@ function determineBaseframeReadiness(input: {
   return "ready_for_review";
 }
 
-function isBaseframeSuiteEvidenceFile(file: string): boolean {
-  const normalized = file.replaceAll("\\", "/").replace(/^\.\//, "");
+export function isBaseframeSuiteEvidenceFile(file: string): boolean {
+  const normalized = normalizeChangedPath(file);
+  if (!normalized || normalized.split("/").includes("..")) return false;
   if (normalized === ".baseframe/agent-workflow.json") return true;
-  return /^\.baseframe\/evidence\/[^/]+\/(?:agentflight-result|agentloopkit-task|projscan-assessment)\.json$/.test(
-    normalized
-  );
+  return /^\.baseframe\/evidence\/[^/]+\/.+$/.test(normalized);
+}
+
+export function filterBaseframeSuiteEvidencePaths(
+  files: string[],
+  excludedPaths: string[] = []
+): string[] {
+  const excludedPatterns = normalizePatternList(excludedPaths);
+  return files.filter((file) => {
+    const normalized = normalizeChangedPath(file);
+    return (
+      !isBaseframeSuiteEvidenceFile(normalized) ||
+      matchesAnyPattern(normalized, excludedPatterns)
+    );
+  });
 }
 
 function buildUnifiedReviewFocus(input: {
@@ -1112,12 +1173,23 @@ function omitLegacyAgentFlightKey(record: Record<string, unknown>): Record<strin
   return rest;
 }
 
+function hasUnsafeRelativePath(path: string): boolean {
+  return (
+    !path ||
+    path === ".." ||
+    path.startsWith("../") ||
+    path.split("/").includes("..") ||
+    isAbsolute(path) ||
+    /^[A-Za-z]:\//.test(path)
+  );
+}
+
 function normalizePattern(pattern: string): string | null {
   if (pattern.includes("\0")) return null;
-  const normalized = normalizeChangedPath(pattern.trim());
-  if (!normalized || normalized === ".." || normalized.startsWith("../")) return null;
-  if (normalized.split("/").includes("..")) return null;
-  if (isAbsolute(normalized) || /^[A-Za-z]:\//.test(normalized)) return null;
+  const raw = pattern.trim().replaceAll("\\", "/");
+  if (hasUnsafeRelativePath(raw)) return null;
+  const normalized = normalizeChangedPath(raw);
+  if (hasUnsafeRelativePath(normalized)) return null;
   return normalized;
 }
 
@@ -1127,11 +1199,18 @@ function matchesAnyPattern(file: string, patterns: string[]): boolean {
 
 function matchesPattern(fileInput: string, pattern: string): boolean {
   const file = normalizeChangedPath(fileInput);
+  if (!file) return false;
+  if (pattern === ".") return true;
   if (pattern.endsWith("/**") && !pattern.slice(0, -3).includes("*")) {
     const prefix = pattern.slice(0, -3);
     return file === prefix || file.startsWith(`${prefix}/`);
   }
-  if (pattern.endsWith("/")) return file.startsWith(pattern);
+  if (pattern.endsWith("/")) {
+    if (!pattern.includes("*")) return file.startsWith(pattern);
+    const dirPrefix = pattern.slice(0, -1);
+    if (dirPrefix.length === 0) return file.startsWith("/");
+    return globToRegExp(`${dirPrefix}/**`).test(file);
+  }
   if (!pattern.includes("*")) return file === pattern || file.startsWith(`${pattern}/`);
   return globToRegExp(pattern).test(file);
 }
@@ -1226,23 +1305,23 @@ function isNodeError(error: unknown): error is NodeJS.ErrnoException {
 
 function normalizeRepoRelativePath(path: string): string {
   if (path.includes("\0")) throw new Error(`Unsafe Baseframe path: ${path}`);
-  const normalized = path.replaceAll("\\", "/").replace(/^\.\//, "").trim();
-  if (
-    !normalized ||
-    normalized === ".." ||
-    normalized.startsWith("../") ||
-    normalized.split("/").includes("..")
-  ) {
+  const raw = path.trim().replaceAll("\\", "/");
+  if (hasUnsafeRelativePath(raw)) {
     throw new Error(`Unsafe Baseframe path: ${path}`);
   }
-  if (isAbsolute(normalized) || /^[A-Za-z]:\//.test(normalized)) {
+  const normalized = normalizeChangedPath(raw);
+  if (hasUnsafeRelativePath(normalized)) {
     throw new Error(`Unsafe Baseframe path: ${path}`);
   }
   return normalized;
 }
 
 function normalizeChangedPath(path: string): string {
-  return path.replaceAll("\\", "/").replace(/^\.\//, "");
+  let normalized = path.trim().replaceAll("\\", "/").replace(/\/+/g, "/");
+  while (normalized.startsWith("./")) {
+    normalized = normalized.slice(2);
+  }
+  return normalized.replace(/\/\.(?=\/|$)/g, "");
 }
 
 function validatePathList(paths: string[], label: string): void {
