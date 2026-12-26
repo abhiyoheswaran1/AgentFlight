@@ -24,13 +24,13 @@ export interface BuildReviewContractOptions {
 }
 
 export function buildReviewContract(options: BuildReviewContractOptions): ReviewContract {
-  const claims = [
+  const claims = ensureUniqueClaimIds([
     buildTaskClaim(options.taskTitle, options.readiness),
     ...projectRequirementClaims(options.projectReviewContract),
     ...options.focus.map(buildFileClaim),
     ...options.proofGaps.map(buildProofGapClaim),
     buildReadinessClaim(options.readiness)
-  ];
+  ]);
 
   return {
     summary: summarizeContractClaims(claims),
@@ -316,9 +316,17 @@ function buildReviewPath(
 }
 
 function buildReviewPathSummary(summary: ReviewContractSummary): string {
-  if (summary.failed === 0 && summary.stale === 0 && summary.unsupported === 0) {
+  if (
+    summary.failed === 0 &&
+    summary.stale === 0 &&
+    summary.unsupported === 0 &&
+    summary.unknown === 0
+  ) {
     if (summary.needsReview > 0) {
       return `Ready for review with ${formatClaimCount(summary.supported, "supported")} and ${formatClaimCount(summary.needsReview, "manual-review")}.`;
+    }
+    if (summary.supported === 0 && summary.notTestable > 0) {
+      return `No testable claims require review (${formatClaimCount(summary.notTestable, "non-testable")}).`;
     }
     return `All ${summary.supported} supported claims are ready for review.`;
   }
@@ -327,6 +335,7 @@ function buildReviewPathSummary(summary: ReviewContractSummary): string {
     formatClaimCount(summary.failed, "failed"),
     formatClaimCount(summary.stale, "stale"),
     formatClaimCount(summary.unsupported, "unsupported"),
+    formatClaimCount(summary.unknown, "unknown"),
     formatClaimCount(summary.needsReview, "manual-review")
   ].filter((part) => !part.startsWith("0 "));
 
@@ -396,6 +405,25 @@ function suggestedCommandReference(command: string | undefined): ReviewContractP
 
 function formatProofStatusForContract(status: ReviewProofStatus): string {
   return status === "not_required" ? "not required" : status;
+}
+
+function ensureUniqueClaimIds(claims: ReviewContractClaim[]): ReviewContractClaim[] {
+  const usedIds = new Set<string>();
+  return claims.map((claim) => {
+    if (!usedIds.has(claim.id)) {
+      usedIds.add(claim.id);
+      return claim;
+    }
+
+    let suffix = 2;
+    let candidate = `${claim.id}-${suffix}`;
+    while (usedIds.has(candidate)) {
+      suffix += 1;
+      candidate = `${claim.id}-${suffix}`;
+    }
+    usedIds.add(candidate);
+    return { ...claim, id: candidate };
+  });
 }
 
 function stableId(value: string): string {

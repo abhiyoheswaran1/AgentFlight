@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { stableAnchorId } from "../../src/core/ids.js";
-import { buildReviewContract } from "../../src/core/review-contract.js";
-import type { ProofGap, ReviewFocusItem, ReviewReadinessDecision } from "../../src/types/index.js";
+import {
+  buildReviewContract,
+  summarizeContractClaims
+} from "../../src/core/review-contract.js";
+import type {
+  ProofGap,
+  ReviewContractClaim,
+  ReviewFocusItem,
+  ReviewReadinessDecision
+} from "../../src/types/index.js";
 
 describe("review contract", () => {
   it("marks task, file, and readiness claims as supported when proof is current", () => {
@@ -431,6 +439,235 @@ describe("review contract", () => {
     expect(contract.claims[2]).toMatchObject({
       source: "file",
       text: "Changed file reviewed: src/auth/session.ts"
+    });
+  });
+
+  it("disambiguates duplicate proof gap and project requirement claim IDs", () => {
+    const contract = buildReviewContract({
+      taskTitle: "Check duplicate claim IDs",
+      projectReviewContract: {
+        enabled: true,
+        requirements: [
+          {
+            id: "dup-req",
+            label: "First duplicate rule",
+            status: "missing",
+            proofStatus: "missing",
+            severity: "warning",
+            requiredProof: ["test"],
+            manualReview: [],
+            relatedFiles: ["src/a.ts"],
+            matchedCategories: [{ category: "source", files: ["src/a.ts"] }],
+            matchReason: "Matched source changes: src/a.ts",
+            proofReason: "No passing test proof recorded.",
+            remainingReview: [],
+            relatedProofGapIds: ["dup-req"]
+          },
+          {
+            id: "DUP-REQ",
+            label: "Case-colliding duplicate rule",
+            status: "missing",
+            proofStatus: "missing",
+            severity: "warning",
+            requiredProof: ["build"],
+            manualReview: [],
+            relatedFiles: ["src/b.ts"],
+            matchedCategories: [{ category: "source", files: ["src/b.ts"] }],
+            matchReason: "Matched source changes: src/b.ts",
+            proofReason: "No passing build proof recorded.",
+            remainingReview: [],
+            relatedProofGapIds: ["DUP-REQ"]
+          }
+        ],
+        summary: {
+          total: 2,
+          supported: 0,
+          needsReview: 0,
+          missing: 2,
+          failed: 0,
+          stale: 0,
+          manualReview: 0,
+          notRequired: 0,
+          unknown: 0
+        }
+      },
+      focus: [],
+      proofGaps: [
+        proofGap({
+          id: "stale-verification-proof",
+          severity: "warning",
+          message: "Auth test proof is stale.",
+          suggestedCommand: "npm test",
+          relatedFiles: ["src/auth/a.ts"]
+        }),
+        proofGap({
+          id: "stale-verification-proof",
+          severity: "warning",
+          message: "Build proof is stale.",
+          suggestedCommand: "npm run build",
+          relatedFiles: ["src/b.ts"]
+        }),
+        proofGap({
+          id: "stale-verification-proof",
+          severity: "warning",
+          message: "Lint proof is stale.",
+          suggestedCommand: "npm run lint",
+          relatedFiles: ["src/c.ts"]
+        })
+      ],
+      readiness: readiness({
+        state: "needs_verification",
+        label: "Needs verification",
+        reason: "Multiple proof gaps remain."
+      })
+    });
+
+    const ids = contract.claims.map((claim) => claim.id);
+    expect(new Set(ids).size).toBe(ids.length);
+
+    const baseReqId = projectRequirementClaimId("dup-req");
+    expect(ids).toContain(baseReqId);
+    expect(ids).toContain(`${baseReqId}-2`);
+
+    const baseGapId = proofGapClaimId("stale-verification-proof");
+    expect(ids).toContain(baseGapId);
+    expect(ids).toContain(`${baseGapId}-2`);
+    expect(ids).toContain(`${baseGapId}-3`);
+
+    const inspectIds = contract.reviewPath?.inspectClaimIds ?? [];
+    expect(new Set(inspectIds).size).toBe(inspectIds.length);
+    const claimsById = new Map(contract.claims.map((claim) => [claim.id, claim]));
+    const resolvedClaims = inspectIds.map((id) => claimsById.get(id));
+    expect(resolvedClaims.every(Boolean)).toBe(true);
+    expect(new Set(resolvedClaims.map((claim) => claim!.text)).size).toBe(inspectIds.length);
+  });
+
+  it("summarizes clean_worktree contracts as having no testable claims requiring review", () => {
+    const contract = buildReviewContract({
+      taskTitle: "Idle session",
+      focus: [],
+      proofGaps: [],
+      readiness: readiness({
+        state: "clean_worktree",
+        label: "Clean worktree",
+        reason: "No changed files detected."
+      })
+    });
+
+    expect(contract.summary).toMatchObject({
+      total: 2,
+      supported: 0,
+      notTestable: 2,
+      needsReview: 0,
+      unknown: 0
+    });
+    expect(contract.reviewPath?.summary).toBe(
+      "No testable claims require review (2 non-testable claims)."
+    );
+  });
+
+  it("includes unknown claims in reviewPath.summary instead of reporting ready for review", () => {
+    const unknownOnly = buildReviewContract({
+      taskTitle: "Inspect unknown state",
+      focus: [
+        focusItem({
+          file: "src/core/session.ts",
+          proofStatus: "unknown",
+          reasons: ["proof unavailable"]
+        })
+      ],
+      proofGaps: [],
+      readiness: readiness({
+        state: "unknown",
+        label: "Unknown",
+        reason: "Could not determine verification state."
+      })
+    });
+
+    expect(unknownOnly.summary).toMatchObject({
+      total: 3,
+      supported: 0,
+      unknown: 3
+    });
+    expect(unknownOnly.reviewPath?.summary).toBe("Review 3 unknown claims before sharing.");
+
+    const mixed = buildReviewContract({
+      taskTitle: "Inspect mixed unknown requirement",
+      projectReviewContract: {
+        enabled: true,
+        requirements: [
+          {
+            id: "typo-rule",
+            label: "Typo proof rule",
+            status: "unknown",
+            proofStatus: "unknown",
+            severity: "warning",
+            requiredProof: ["unknown"],
+            manualReview: [],
+            relatedFiles: ["src/core/session.ts"],
+            matchedCategories: [{ category: "source", files: ["src/core/session.ts"] }],
+            matchReason: "Matched source changes: src/core/session.ts",
+            proofReason: "Unrecognized required proof kind(s): tests.",
+            remainingReview: [],
+            relatedProofGapIds: []
+          }
+        ],
+        summary: {
+          total: 1,
+          supported: 0,
+          needsReview: 0,
+          missing: 0,
+          failed: 0,
+          stale: 0,
+          manualReview: 0,
+          notRequired: 0,
+          unknown: 1
+        }
+      },
+      focus: [],
+      proofGaps: [],
+      readiness: readiness({
+        state: "ready_for_review",
+        label: "Ready for review",
+        reason: "Verification evidence matches observed risk."
+      })
+    });
+
+    expect(mixed.reviewPath?.summary).toBe("Review 1 unknown claim before sharing.");
+  });
+
+  it("summarizes all contract claim status buckets", () => {
+    const claims: ReviewContractClaim[] = (
+      [
+        "supported",
+        "supported",
+        "needs_review",
+        "unsupported",
+        "failed",
+        "stale",
+        "not_testable",
+        "unknown"
+      ] as const
+    ).map((status, index) => ({
+      id: `claim-${index}`,
+      text: `Claim ${index}`,
+      status,
+      source: "file",
+      reason: "test",
+      files: [],
+      evidence: [],
+      relatedProofGapIds: []
+    }));
+
+    expect(summarizeContractClaims(claims)).toEqual({
+      total: 8,
+      supported: 2,
+      needsReview: 1,
+      unsupported: 1,
+      failed: 1,
+      stale: 1,
+      notTestable: 1,
+      unknown: 1
     });
   });
 });

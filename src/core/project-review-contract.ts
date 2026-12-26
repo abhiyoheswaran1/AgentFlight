@@ -137,20 +137,38 @@ export function defaultProjectReviewContractRules(): ProjectReviewContractRule[]
   ];
 }
 
+const allowedProofKinds = new Set<VerificationProofKind>([
+  "test",
+  "build",
+  "typecheck",
+  "lint",
+  "install",
+  "unknown"
+]);
+
+const allowedSeverities = new Set<NonNullable<ProjectReviewContractRule["severity"]>>([
+  "info",
+  "warning",
+  "blocking"
+]);
+
 export function resolveProjectReviewContractConfig(
   config: ProjectReviewContractConfig | null | undefined
 ): ProjectReviewContractConfig {
-  if (!config) return defaultProjectReviewContractConfig();
+  if (!isPlainObject(config)) return defaultProjectReviewContractConfig();
+  const rawRules = Array.isArray(config.rules) ? config.rules : [];
   return {
     enabled: config.enabled !== false,
-    rules: Array.isArray(config.rules) ? config.rules : []
+    rules: rawRules
+      .map((rule, index) => normalizeProjectReviewRule(rule, index))
+      .filter((rule): rule is ProjectReviewContractRule => Boolean(rule))
   };
 }
 
 export function evaluateProjectReviewContract(
   options: EvaluateProjectReviewContractOptions
 ): ProjectReviewContractEvaluation {
-  if (!options.contract.enabled) {
+  if (!isPlainObject(options.contract) || options.contract.enabled === false) {
     return {
       enabled: false,
       requirements: [],
@@ -158,8 +176,14 @@ export function evaluateProjectReviewContract(
     };
   }
 
-  const requirements = options.contract.rules
-    .map((rule) => evaluateRule(rule, options))
+  const rawRules = Array.isArray(options.contract.rules) ? options.contract.rules : [];
+  const requirements = rawRules
+    .map((rule, index) => {
+      const normalized = normalizeProjectReviewRule(rule, index);
+      if (!normalized) return null;
+      const rawRequiredProof = isPlainObject(rule) ? rule.requiredProof : undefined;
+      return evaluateRule(normalized, options, rawRequiredProof);
+    })
     .filter((requirement): requirement is ProjectReviewRequirementStatus => Boolean(requirement));
 
   return {
@@ -193,18 +217,29 @@ export function projectRequirementProofGaps(
 
 function evaluateRule(
   rule: ProjectReviewContractRule,
-  options: EvaluateProjectReviewContractOptions
+  options: EvaluateProjectReviewContractOptions,
+  rawRequiredProof: unknown = rule.requiredProof
 ): ProjectReviewRequirementStatus | null {
   const relatedFiles = relatedFilesForRule(rule, options.filesByCategory);
   if (relatedFiles.length === 0) return null;
 
-  const requiredProof = normalizedProofKinds(rule.requiredProof ?? []);
+  const requiredProofInfo = parseRequiredProof(rawRequiredProof);
+  const requiredProof = requiredProofInfo.output;
+  const validRequiredProof = requiredProofInfo.valid;
   const manualReview = normalizedStrings(rule.manualReview ?? []);
-  const satisfiedProofRun = bestPassedProofForRequirement(requiredProof, relatedFiles, options);
-  const proofStatus = determineRequirementProofStatus(requiredProof, options, satisfiedProofRun);
+  const satisfiedProofRun = bestPassedProofForRequirement(
+    validRequiredProof,
+    relatedFiles,
+    options
+  );
+  const proofStatus = determineRequirementProofStatus(
+    requiredProofInfo,
+    options,
+    satisfiedProofRun
+  );
   const status = determineRequirementStatus(proofStatus, manualReview);
   const matchedCategories = matchedCategoriesForRule(rule, options.filesByCategory);
-  const suggestedCommand = suggestedCommandForRequirement(proofStatus, requiredProof, options);
+  const suggestedCommand = suggestedCommandForRequirement(proofStatus, validRequiredProof, options);
   const satisfiedProof = satisfiedProofRun
     ? buildSatisfiedProof(satisfiedProofRun.kind, satisfiedProofRun.run)
     : undefined;
@@ -220,7 +255,9 @@ function evaluateRule(
     matchReason: formatMatchReason(matchedCategories),
     proofReason: formatProofReason({
       proofStatus,
-      requiredProof,
+      requiredProof: validRequiredProof.length > 0 ? validRequiredProof : requiredProof,
+      invalidProofKinds: requiredProofInfo.invalid,
+      malformedRequiredProof: requiredProofInfo.malformed,
       satisfiedProof,
       suggestedCommand
     }),
@@ -305,13 +342,17 @@ function matchedCategoriesForRule(
 }
 
 function determineRequirementProofStatus(
-  requiredProof: VerificationProofKind[],
+  requiredProofInfo: ParsedRequiredProof,
   options: EvaluateProjectReviewContractOptions,
   satisfiedRun: PassedRequirementProof | undefined
 ): ReviewProofStatus {
-  if (requiredProof.length === 0) return "not_required";
+  if (requiredProofInfo.malformed) return "unknown";
+  if (requiredProofInfo.invalid.length > 0 && requiredProofInfo.valid.length === 0) {
+    return "unknown";
+  }
+  if (requiredProofInfo.valid.length === 0) return "not_required";
   if (satisfiedRun && satisfiedRun.proofStatus !== "stale") return satisfiedRun.proofStatus;
-  if (findFailedCommand(options.unresolvedFailedRuns, requiredProof)) return "failed";
+  if (findFailedCommand(options.unresolvedFailedRuns, requiredProofInfo.valid)) return "failed";
   return satisfiedRun?.proofStatus ?? "missing";
 }
 
@@ -463,7 +504,13 @@ function proofFreshnessForRequirementRun(
   options: Pick<EvaluateProjectReviewContractOptions, "currentProofSnapshot">
 ): "current" | "stale" | "covered" {
   if (!run.proofSnapshot) return "covered";
-  if (run.proofSnapshot.source !== "git_status" || !options.currentProofSnapshot) return "covered";
+  if (
+    run.proofSnapshot.source !== "git_status" ||
+    !options.currentProofSnapshot ||
+    options.currentProofSnapshot.source !== "git_status"
+  ) {
+    return "covered";
+  }
 
   const comparison = compareProofSnapshotToCurrent(run.proofSnapshot, options.currentProofSnapshot);
   if (comparison.current) return "current";
@@ -494,10 +541,21 @@ function formatMatchedFiles(files: string[]): string {
 function formatProofReason(input: {
   proofStatus: ReviewProofStatus;
   requiredProof: VerificationProofKind[];
+  invalidProofKinds?: string[] | undefined;
+  malformedRequiredProof?: boolean | undefined;
   satisfiedProof?: ProjectReviewSatisfiedProof | undefined;
   suggestedCommand?: string | undefined;
 }): string {
   if (input.proofStatus === "not_required") return "No automated proof required.";
+  if (input.proofStatus === "unknown") {
+    if (input.malformedRequiredProof) {
+      return "Required proof configuration is invalid; expected valid proof kinds.";
+    }
+    if (input.invalidProofKinds && input.invalidProofKinds.length > 0) {
+      return `Unrecognized required proof kind(s): ${input.invalidProofKinds.join(", ")}.`;
+    }
+    return "Proof status: unknown.";
+  }
   if (input.proofStatus === "missing") {
     return `No passing ${formatProofKinds(input.requiredProof)} proof recorded.`;
   }
@@ -534,20 +592,145 @@ function remainingReviewForRequirement(input: {
   return remaining;
 }
 
-function normalizedProofKinds(kinds: VerificationProofKind[]): VerificationProofKind[] {
-  const allowed = new Set<VerificationProofKind>([
-    "test",
-    "build",
-    "typecheck",
-    "lint",
-    "install",
-    "unknown"
-  ]);
-  return uniqueStrings(kinds.filter((kind) => allowed.has(kind))) as VerificationProofKind[];
+interface ParsedRequiredProof {
+  output: VerificationProofKind[];
+  valid: VerificationProofKind[];
+  invalid: string[];
+  malformed: boolean;
 }
 
-function normalizedStrings(values: string[]): string[] {
-  return uniqueStrings(values.map((value) => value.trim()).filter(Boolean));
+function normalizeProjectReviewRule(
+  rule: unknown,
+  index: number
+): ProjectReviewContractRule | null {
+  if (!isPlainObject(rule)) return null;
+  if (!Array.isArray(rule.categories)) return null;
+
+  const categories = normalizedStrings(rule.categories) as RiskCategory[];
+  if (categories.length === 0) return null;
+
+  const id =
+    typeof rule.id === "string" && rule.id.trim().length > 0
+      ? rule.id.trim()
+      : `rule-${index + 1}`;
+  const label =
+    typeof rule.label === "string" && rule.label.trim().length > 0
+      ? rule.label.trim()
+      : `Review rule ${index + 1}`;
+  const severity =
+    typeof rule.severity === "string" &&
+    allowedSeverities.has(rule.severity as NonNullable<ProjectReviewContractRule["severity"]>)
+      ? (rule.severity as NonNullable<ProjectReviewContractRule["severity"]>)
+      : "warning";
+
+  const normalized: ProjectReviewContractRule = {
+    id,
+    label,
+    categories,
+    severity
+  };
+
+  if (rule.requiredProof !== undefined) {
+    normalized.requiredProof = normalizeRequiredProofConfig(rule.requiredProof);
+  }
+
+  const manualReview = normalizeManualReview(rule.manualReview);
+  if (manualReview.length > 0) normalized.manualReview = manualReview;
+
+  if (typeof rule.message === "string" && rule.message.trim().length > 0) {
+    normalized.message = rule.message.trim();
+  }
+
+  return normalized;
+}
+
+function normalizeRequiredProofConfig(raw: unknown): VerificationProofKind[] {
+  if (Array.isArray(raw)) {
+    if (raw.length === 0) return [];
+    const values = normalizedStrings(raw);
+    return values.length > 0 ? (values as VerificationProofKind[]) : ["unknown"];
+  }
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    return trimmed ? [trimmed as VerificationProofKind] : ["unknown"];
+  }
+  return ["unknown"];
+}
+
+function parseRequiredProof(raw: unknown): ParsedRequiredProof {
+  if (raw === undefined) {
+    return { output: [], valid: [], invalid: [], malformed: false };
+  }
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      return { output: ["unknown"], valid: [], invalid: [], malformed: true };
+    }
+    if (allowedProofKinds.has(trimmed as VerificationProofKind) && trimmed !== "unknown") {
+      const kind = trimmed as VerificationProofKind;
+      return { output: [kind], valid: [kind], invalid: [], malformed: false };
+    }
+    return { output: [trimmed as VerificationProofKind], valid: [], invalid: [trimmed], malformed: false };
+  }
+  if (!Array.isArray(raw)) {
+    return { output: ["unknown"], valid: [], invalid: [], malformed: true };
+  }
+  if (raw.length === 0) {
+    return { output: [], valid: [], invalid: [], malformed: false };
+  }
+
+  const valid: VerificationProofKind[] = [];
+  const invalid: string[] = [];
+  let hasMalformedItem = false;
+
+  for (const item of raw) {
+    if (typeof item !== "string") {
+      hasMalformedItem = true;
+      continue;
+    }
+    const trimmed = item.trim();
+    if (!trimmed) {
+      hasMalformedItem = true;
+      continue;
+    }
+    if (allowedProofKinds.has(trimmed as VerificationProofKind) && trimmed !== "unknown") {
+      valid.push(trimmed as VerificationProofKind);
+    } else {
+      invalid.push(trimmed);
+    }
+  }
+
+  const uniqueValid = uniqueStrings(valid) as VerificationProofKind[];
+  const uniqueInvalid = uniqueStrings(invalid);
+  const output = [...uniqueValid, ...uniqueInvalid] as VerificationProofKind[];
+
+  if (output.length === 0) {
+    return { output: ["unknown"], valid: [], invalid: [], malformed: hasMalformedItem };
+  }
+  return { output, valid: uniqueValid, invalid: uniqueInvalid, malformed: false };
+}
+
+function normalizeManualReview(raw: unknown): string[] {
+  if (Array.isArray(raw)) return normalizedStrings(raw);
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    return trimmed ? [trimmed] : [];
+  }
+  return [];
+}
+
+function normalizedStrings(values: unknown[]): string[] {
+  if (!Array.isArray(values)) return [];
+  return uniqueStrings(
+    values
+      .filter((value): value is string => typeof value === "string")
+      .map((value) => value.trim())
+      .filter(Boolean)
+  );
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
 function uniqueStrings(values: string[]): string[] {
