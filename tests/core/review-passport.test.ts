@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTempRepo } from "../helpers/temp.js";
 import {
   createReviewPassport,
   renderReviewPassportMarkdown,
+  reviewPassportArtifactPaths,
   stableStringify,
   verifyReviewPassportArtifacts,
   writeReviewPassportArtifacts
@@ -343,6 +344,395 @@ describe("review passport", () => {
     const reportFiles = await readdir(join(repoRoot, ".agentflight", "reports"));
     expect(reportFiles.filter((file) => file.endsWith(".tmp") || file.endsWith(".lock"))).toEqual(
       []
+    );
+  });
+});
+
+describe("verifyReviewPassportArtifacts", () => {
+  async function writeValidFixture(options?: {
+    verification?: VerificationSummary;
+    baseframeResult?: AgentFlightResultV1;
+  }) {
+    const repoRoot = await createTempRepo();
+    const verification = options?.verification ?? sampleVerification();
+    const session: AgentFlightSession = {
+      ...sampleSession(),
+      verificationRuns: verification.runs
+    };
+    const passport = createReviewPassport({
+      generatedAt: new Date("2026-06-27T21:00:00.000Z"),
+      producerVersion: "0.16.5",
+      session,
+      changedFiles: ["src/auth/reset.ts"],
+      risk: sampleRisk(),
+      verification,
+      review: sampleReview(),
+      artifacts: sampleArtifacts(),
+      baseframeResult: options?.baseframeResult
+    });
+    const paths = await writeReviewPassportArtifacts({ repoRoot, passport });
+    return { repoRoot, session, passport, paths };
+  }
+
+  it("returns checked: false when no passport artifacts exist and none were recorded", async () => {
+    const repoRoot = await createTempRepo();
+    const result = await verifyReviewPassportArtifacts({
+      repoRoot,
+      session: sampleSession()
+    });
+    expect(result).toEqual({ ok: true, checked: false, findings: [], relatedFiles: [] });
+  });
+
+  it("fails when passport artifacts are missing after review_passport_generated was recorded", async () => {
+    const repoRoot = await createTempRepo();
+    const session: AgentFlightSession = {
+      ...sampleSession(),
+      events: [
+        {
+          id: "event-1",
+          type: "review_passport_generated",
+          timestamp: "2026-06-27T21:00:00.000Z",
+          title: "Generated review passport."
+        }
+      ]
+    };
+    const result = await verifyReviewPassportArtifacts({ repoRoot, session });
+    expect(result.ok).toBe(false);
+    expect(result.checked).toBe(true);
+    expect(result.findings[0]).toContain("Review Passport artifacts are missing");
+  });
+
+  it("passes clean verification including CRLF Markdown line endings", async () => {
+    const { repoRoot, session, paths } = await writeValidFixture({
+      baseframeResult: sampleBaseframeResult()
+    });
+    const markdown = await readFile(paths.markdownPath, "utf8");
+    await writeFile(paths.markdownPath, markdown.replaceAll("\n", "\r\n"), "utf8");
+
+    const result = await verifyReviewPassportArtifacts({
+      repoRoot,
+      session,
+      riskLevel: "high",
+      changedFiles: ["./src\\auth\\reset.ts"]
+    });
+    expect(result.ok).toBe(true);
+    expect(result.checked).toBe(true);
+    expect(result.findings).toEqual([]);
+  });
+
+  it("fails when Markdown exists without matching JSON", async () => {
+    const repoRoot = await createTempRepo();
+    const session = sampleSession();
+    const paths = reviewPassportArtifactPaths(repoRoot, session.id);
+    await mkdir(join(repoRoot, ".agentflight", "reports"), { recursive: true });
+    await writeFile(paths.markdownPath, "# AgentFlight Review Passport\n", "utf8");
+
+    const result = await verifyReviewPassportArtifacts({ repoRoot, session });
+    expect(result.ok).toBe(false);
+    expect(result.findings[0]).toContain("without matching Review Passport JSON");
+  });
+
+  it("fails when JSON exists without matching Markdown", async () => {
+    const { repoRoot, session, paths } = await writeValidFixture();
+    await rm(paths.markdownPath);
+
+    const result = await verifyReviewPassportArtifacts({ repoRoot, session });
+    expect(result.ok).toBe(false);
+    expect(result.findings[0]).toContain("without matching Review Passport Markdown");
+  });
+
+  it("fails on invalid/unreadable JSON", async () => {
+    const { repoRoot, session, paths } = await writeValidFixture();
+    await writeFile(paths.jsonPath, "{not-valid-json", "utf8");
+
+    const result = await verifyReviewPassportArtifacts({ repoRoot, session });
+    expect(result.ok).toBe(false);
+    expect(result.findings[0]).toContain("unreadable or invalid JSON");
+  });
+
+  it.each([
+    [
+      "wrong hashAlgorithm",
+      (passport: Record<string, unknown>) => {
+        (passport.integrity as Record<string, unknown>).hashAlgorithm = "md5";
+      }
+    ],
+    [
+      "non-array integrity.inputs",
+      (passport: Record<string, unknown>) => {
+        (passport.integrity as Record<string, unknown>).inputs = {};
+      }
+    ],
+    [
+      "missing fingerprintHash",
+      (passport: Record<string, unknown>) => {
+        delete (passport.integrity as Record<string, unknown>).fingerprintHash;
+      }
+    ],
+    [
+      "missing readiness",
+      (passport: Record<string, unknown>) => {
+        delete passport.readiness;
+      }
+    ],
+    [
+      "non-string session.task",
+      (passport: Record<string, unknown>) => {
+        (passport.session as Record<string, unknown>).task = 123;
+      }
+    ],
+    [
+      "non-array changedFiles",
+      (passport: Record<string, unknown>) => {
+        passport.changedFiles = "src/auth/reset.ts";
+      }
+    ],
+    [
+      "non-string changedFiles element",
+      (passport: Record<string, unknown>) => {
+        passport.changedFiles = [42];
+      }
+    ],
+    [
+      "missing risk",
+      (passport: Record<string, unknown>) => {
+        delete passport.risk;
+      }
+    ],
+    [
+      "malformed verification.runs entry",
+      (passport: Record<string, unknown>) => {
+        (passport.verification as Record<string, unknown>).runs = [null];
+      }
+    ],
+    [
+      "missing proofGaps",
+      (passport: Record<string, unknown>) => {
+        delete passport.proofGaps;
+      }
+    ],
+    [
+      "malformed reviewFocus reasons",
+      (passport: Record<string, unknown>) => {
+        (passport.reviewFocus as Array<Record<string, unknown>>)[0]!.reasons = "not-an-array";
+      }
+    ],
+    [
+      "malformed artifacts entry",
+      (passport: Record<string, unknown>) => {
+        (passport.artifacts as Array<Record<string, unknown>>)[0]!.path = 999;
+      }
+    ],
+    [
+      "malformed baseframe.gates",
+      (passport: Record<string, unknown>) => {
+        (passport.baseframe as Record<string, unknown>).gates = "invalid";
+      }
+    ]
+  ])("returns invalid-schema finding for %s without blaming Markdown", async (_label, mutate) => {
+    const { repoRoot, session, paths } = await writeValidFixture({
+      baseframeResult: sampleBaseframeResult()
+    });
+    const parsed = JSON.parse(await readFile(paths.jsonPath, "utf8")) as Record<string, unknown>;
+    mutate(parsed);
+    await writeFile(paths.jsonPath, `${JSON.stringify(parsed, null, 2)}\n`, "utf8");
+
+    const result = await verifyReviewPassportArtifacts({ repoRoot, session });
+    expect(result.ok).toBe(false);
+    expect(result.findings).toEqual([
+      "Review Passport JSON has invalid schema or missing integrity metadata."
+    ]);
+    expect(result.findings.join(" ")).not.toContain("Markdown is unreadable");
+  });
+
+  it("detects fingerprintHash mismatch", async () => {
+    const { repoRoot, session, paths } = await writeValidFixture();
+    const parsed = JSON.parse(await readFile(paths.jsonPath, "utf8"));
+    parsed.integrity.fingerprintHash = "0".repeat(64);
+    await writeFile(paths.jsonPath, `${JSON.stringify(parsed, null, 2)}\n`, "utf8");
+
+    const result = await verifyReviewPassportArtifacts({ repoRoot, session });
+    expect(result.ok).toBe(false);
+    expect(result.findings).toEqual(
+      expect.arrayContaining([expect.stringContaining("fingerprintHash does not match")])
+    );
+  });
+
+  it.each([
+    [
+      "changedFiles",
+      (passport: Record<string, unknown>) => {
+        passport.changedFiles = ["src/other.ts"];
+      }
+    ],
+    [
+      "readiness",
+      (passport: Record<string, unknown>) => {
+        (passport.readiness as Record<string, unknown>).label = "Ready for review";
+      }
+    ],
+    [
+      "proofGaps",
+      (passport: Record<string, unknown>) => {
+        passport.proofGaps = [];
+      }
+    ],
+    [
+      "artifacts",
+      (passport: Record<string, unknown>) => {
+        passport.artifacts = [];
+      }
+    ],
+    [
+      "baseframe",
+      (passport: Record<string, unknown>) => {
+        (passport.baseframe as Record<string, unknown>).readiness = "ready_for_review";
+      }
+    ]
+  ])("detects integrity.inputs tampering in %s", async (_field, mutate) => {
+    const { repoRoot, session, paths } = await writeValidFixture({
+      baseframeResult: sampleBaseframeResult()
+    });
+    const parsed = JSON.parse(await readFile(paths.jsonPath, "utf8")) as Record<string, unknown>;
+    mutate(parsed);
+    await writeFile(paths.jsonPath, `${JSON.stringify(parsed, null, 2)}\n`, "utf8");
+
+    const result = await verifyReviewPassportArtifacts({ repoRoot, session });
+    expect(result.ok).toBe(false);
+    expect(result.findings).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("content does not match recorded integrity inputs")
+      ])
+    );
+  });
+
+  it("detects mutated verification.unresolvedFailed and verification.resolvedFailed counts", async () => {
+    const failedVerification: VerificationSummary = {
+      passed: 0,
+      failed: 1,
+      unresolvedFailed: 1,
+      resolvedFailed: 0,
+      unresolvedFailedRuns: [],
+      missingCommands: [],
+      gaps: [],
+      readiness: "Blocked",
+      nextAction: "Fix the failed test.",
+      runs: [
+        {
+          id: "verification-1",
+          command: "npm test",
+          status: "failed",
+          exitCode: 1,
+          startedAt: "2026-06-27T20:55:00.000Z",
+          finishedAt: "2026-06-27T20:55:01.000Z",
+          durationMs: 1000,
+          stdoutPath: ".agentflight/evidence/stdout.txt",
+          stderrPath: ".agentflight/evidence/stderr.txt"
+        }
+      ]
+    };
+    const { repoRoot, session, paths } = await writeValidFixture({
+      verification: failedVerification
+    });
+    const parsed = JSON.parse(await readFile(paths.jsonPath, "utf8"));
+    parsed.verification.unresolvedFailed = 0;
+    parsed.verification.resolvedFailed = 1;
+    await writeFile(paths.jsonPath, `${JSON.stringify(parsed, null, 2)}\n`, "utf8");
+
+    const result = await verifyReviewPassportArtifacts({ repoRoot, session });
+    expect(result.ok).toBe(false);
+    expect(result.findings).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          "verification counts (0 passed, 1 failed, 0 unresolved, 1 resolved) do not match recorded runs (0 passed, 1 failed, 1 unresolved, 0 resolved)"
+        )
+      ])
+    );
+  });
+
+  it("detects riskLevel, changedFiles, and summary mismatches", async () => {
+    const { repoRoot, session, paths } = await writeValidFixture();
+    const parsed = JSON.parse(await readFile(paths.jsonPath, "utf8"));
+    parsed.summary = "Tampered summary";
+    await writeFile(paths.jsonPath, `${JSON.stringify(parsed, null, 2)}\n`, "utf8");
+
+    const result = await verifyReviewPassportArtifacts({
+      repoRoot,
+      session,
+      riskLevel: "low",
+      changedFiles: ["src/other.ts"]
+    });
+    expect(result.ok).toBe(false);
+    expect(result.findings).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("risk level (high) does not match current session risk (low)"),
+        expect.stringContaining("changedFiles do not match the current session diff"),
+        expect.stringContaining("summary does not match passport fields")
+      ])
+    );
+  });
+
+  it("detects session metadata mismatch against options.session", async () => {
+    const { repoRoot, session } = await writeValidFixture();
+    const mismatchedSession: AgentFlightSession = {
+      ...session,
+      task: { title: "Different task title" }
+    };
+
+    const result = await verifyReviewPassportArtifacts({
+      repoRoot,
+      session: mismatchedSession
+    });
+    expect(result.ok).toBe(false);
+    expect(result.findings).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("session metadata does not match active session")
+      ])
+    );
+  });
+
+  it("detects verification run count and field mismatches against options.session", async () => {
+    const { repoRoot, session } = await writeValidFixture();
+
+    const missingRun = await verifyReviewPassportArtifacts({
+      repoRoot,
+      session: { ...session, verificationRuns: [] }
+    });
+    expect(missingRun.ok).toBe(false);
+    expect(missingRun.findings).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("verification run count (1) does not match active session (0)")
+      ])
+    );
+
+    const changedRun = await verifyReviewPassportArtifacts({
+      repoRoot,
+      session: {
+        ...session,
+        verificationRuns: [{ ...session.verificationRuns![0]!, command: "npm run lint" }]
+      }
+    });
+    expect(changedRun.ok).toBe(false);
+    expect(changedRun.findings).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("verification run #1 does not match active session")
+      ])
+    );
+  });
+
+  it("detects modified Markdown content", async () => {
+    const { repoRoot, session, paths } = await writeValidFixture();
+    const markdown = await readFile(paths.markdownPath, "utf8");
+    await writeFile(paths.markdownPath, `${markdown}\n## Tampered\n`, "utf8");
+
+    const result = await verifyReviewPassportArtifacts({ repoRoot, session });
+    expect(result.ok).toBe(false);
+    expect(result.findings).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          "Review Passport Markdown was modified and does not match the Review Passport JSON."
+        )
+      ])
     );
   });
 });

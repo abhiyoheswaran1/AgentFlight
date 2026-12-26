@@ -590,16 +590,7 @@ export async function verifyReviewPassportArtifacts(
     return { ok: false, checked: true, findings, relatedFiles };
   }
 
-  if (
-    !passport ||
-    typeof passport !== "object" ||
-    passport.schemaVersion !== "1.0" ||
-    passport.kind !== "agentflight-review-passport" ||
-    !passport.integrity ||
-    passport.integrity.hashAlgorithm !== "sha256" ||
-    !Array.isArray(passport.integrity.inputs) ||
-    typeof passport.integrity.fingerprintHash !== "string"
-  ) {
+  if (!hasValidReviewPassportSchema(passport)) {
     findings.push("Review Passport JSON has invalid schema or missing integrity metadata.");
     return { ok: false, checked: true, findings, relatedFiles };
   }
@@ -739,6 +730,117 @@ export async function verifyReviewPassportArtifacts(
     findings,
     relatedFiles
   };
+}
+
+function hasValidReviewPassportSchema(value: unknown): value is ReviewPassportV1 {
+  if (!isRecord(value)) return false;
+  if (value.schemaVersion !== "1.0" || value.kind !== "agentflight-review-passport") return false;
+  if (
+    !isRecord(value.integrity) ||
+    value.integrity.hashAlgorithm !== "sha256" ||
+    !Array.isArray(value.integrity.inputs) ||
+    typeof value.integrity.fingerprintHash !== "string"
+  ) {
+    return false;
+  }
+  if (
+    !isRecord(value.session) ||
+    typeof value.session.id !== "string" ||
+    typeof value.session.task !== "string"
+  ) {
+    return false;
+  }
+  if (
+    !isRecord(value.readiness) ||
+    typeof value.readiness.label !== "string" ||
+    typeof value.readiness.nextAction !== "string"
+  ) {
+    return false;
+  }
+  if (!isStringArray(value.changedFiles)) return false;
+  if (!isRecord(value.risk) || typeof value.risk.level !== "string") return false;
+  if (
+    !isRecord(value.verification) ||
+    typeof value.verification.passed !== "number" ||
+    typeof value.verification.failed !== "number" ||
+    typeof value.verification.unresolvedFailed !== "number" ||
+    typeof value.verification.resolvedFailed !== "number" ||
+    !Array.isArray(value.verification.runs) ||
+    !value.verification.runs.every(
+      (run) =>
+        isRecord(run) &&
+        typeof run.command === "string" &&
+        (run.status === "passed" || run.status === "failed") &&
+        (run.exitCode === null || typeof run.exitCode === "number") &&
+        typeof run.startedAt === "string" &&
+        typeof run.finishedAt === "string"
+    )
+  ) {
+    return false;
+  }
+  if (
+    !Array.isArray(value.proofGaps) ||
+    !value.proofGaps.every(
+      (gap) =>
+        isRecord(gap) &&
+        typeof gap.severity === "string" &&
+        typeof gap.message === "string" &&
+        isOptionalString(gap.suggestedCommand)
+    )
+  ) {
+    return false;
+  }
+  if (
+    !Array.isArray(value.reviewFocus) ||
+    !value.reviewFocus.every(
+      (item) =>
+        isRecord(item) &&
+        typeof item.path === "string" &&
+        isStringArray(item.reasons) &&
+        isOptionalString(item.suggestedCommand)
+    )
+  ) {
+    return false;
+  }
+  if (
+    !Array.isArray(value.artifacts) ||
+    !value.artifacts.every(
+      (artifact) =>
+        isRecord(artifact) &&
+        typeof artifact.kind === "string" &&
+        typeof artifact.path === "string"
+    )
+  ) {
+    return false;
+  }
+  if (value.baseframe !== undefined) {
+    if (
+      !isRecord(value.baseframe) ||
+      typeof value.baseframe.taskId !== "string" ||
+      typeof value.baseframe.readiness !== "string" ||
+      typeof value.baseframe.resultPath !== "string" ||
+      !Array.isArray(value.baseframe.gates) ||
+      !value.baseframe.gates.every(
+        (gate) =>
+          isRecord(gate) && typeof gate.status === "string" && typeof gate.command === "string"
+      )
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === "string");
+}
+
+function isOptionalString(value: unknown): value is string | undefined {
+  return value === undefined || typeof value === "string";
 }
 
 function normalizeSortedFileSet(files: string[]): string[] {
