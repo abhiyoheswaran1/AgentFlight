@@ -297,12 +297,103 @@ describe("proof calibration", () => {
       JSON.stringify({ id: "af-missing-git", task: { title: "Missing git" } }),
       "utf8"
     );
+    await writeFile(
+      join(sessionsPath, "af-null-run.json"),
+      JSON.stringify({
+        id: "af-null-run",
+        git: { branch: "main", commit: "abc123", dirty: true, changedFiles: ["src/a.ts"] },
+        verificationRuns: [null]
+      }),
+      "utf8"
+    );
+    await writeFile(
+      join(sessionsPath, "af-bad-run-command.json"),
+      JSON.stringify({
+        id: "af-bad-run-command",
+        git: { branch: "main", commit: "abc123", dirty: true, changedFiles: ["src/a.ts"] },
+        verificationRuns: [{ status: "passed", command: 123 }]
+      }),
+      "utf8"
+    );
+    await writeFile(
+      join(sessionsPath, "af-receipt-missing-snapshot.json"),
+      JSON.stringify({
+        id: "af-receipt-missing-snapshot",
+        git: { branch: "main", commit: "abc123", dirty: true, changedFiles: ["src/a.ts"] },
+        reviewReceipts: [{ decision: "accepted" }]
+      }),
+      "utf8"
+    );
+    await writeFile(
+      join(sessionsPath, "af-null-event.json"),
+      JSON.stringify({
+        id: "af-null-event",
+        git: { branch: "main", commit: "abc123", dirty: true, changedFiles: ["src/a.ts"] },
+        events: [null]
+      }),
+      "utf8"
+    );
     await writeSession(repoRoot, readySession({ id: "af-valid-1", commands: ["npm test"] }));
 
     const history = await loadProofCalibrationHistory(repoRoot);
 
     expect(history.sessions.map((s) => s.id)).toEqual(["af-valid-1"]);
-    expect(history.skipped).toHaveLength(4);
+    expect(history.skipped).toHaveLength(8);
+  });
+
+  it("excludes ready sessions overridden by a newer blocked or needs_changes receipt", async () => {
+    const repoRoot = await createTempRepo();
+    const sessionsPath = join(repoRoot, ".agentflight", "sessions");
+    await mkdir(sessionsPath, { recursive: true });
+
+    const blockedAfterReady = withReviewReceipt(
+      readySession({ id: "af-blocked-receipt", commands: ["npm test", "npm run e2e:auth"] }),
+      "blocked",
+      "2026-06-14T12:20:00.000Z"
+    );
+    const needsChangesAfterReady = withReviewReceipt(
+      readySession({
+        id: "af-needs-changes-receipt",
+        commands: ["npm test", "npm run e2e:auth"]
+      }),
+      "needs_changes",
+      "2026-06-14T12:20:00.000Z"
+    );
+    const readyAfterBlocked = {
+      ...withReviewReceipt(
+        readySession({ id: "af-superseded-block", commands: ["npm test", "npm run e2e:auth"] }),
+        "blocked",
+        "2026-06-14T12:05:00.000Z"
+      )
+    };
+    const validReady = readySession({
+      id: "af-valid-ready",
+      commands: ["npm test", "npm run e2e:auth"]
+    });
+
+    await writeSession(repoRoot, blockedAfterReady);
+    await writeSession(repoRoot, needsChangesAfterReady);
+    await writeSession(repoRoot, readyAfterBlocked);
+    await writeSession(repoRoot, validReady);
+
+    const history = await loadProofCalibrationHistory(repoRoot);
+    expect(history.sessions.map((s) => s.id).sort()).toEqual([
+      "af-superseded-block",
+      "af-valid-ready"
+    ]);
+
+    const calibration = buildProofCalibration({
+      currentSessionId: "af-current",
+      changedFiles: ["src/auth/session.ts"],
+      verificationRuns: [verificationRun("npm test", "passed")],
+      verificationCommands: ["npm test", "npm run e2e:auth"],
+      historicalSessions: [blockedAfterReady, needsChangesAfterReady, validReady]
+    });
+    expect(calibration).toMatchObject({
+      state: "no_history",
+      similarReadySessions: 1,
+      suggestions: []
+    });
   });
 });
 
@@ -340,6 +431,35 @@ function acceptedSession(options: {
           verificationPassed: options.commands.length,
           verificationFailed: 0,
           artifactPath: `.agentflight/reports/${options.id}-handoff.md`,
+          proofSnapshot: proofSnapshot(changedFiles)
+        }
+      }
+    ]
+  };
+}
+
+function withReviewReceipt(
+  session: AgentFlightSession,
+  decision: "blocked" | "needs_changes",
+  recordedAt: string
+): AgentFlightSession {
+  const changedFiles = session.git.changedFiles;
+  return {
+    ...session,
+    reviewReceipts: [
+      {
+        id: `receipt-${session.id}`,
+        decision,
+        recordedAt,
+        summary: `Reviewer marked handoff as ${decision}.`,
+        snapshot: {
+          branch: "main",
+          gitCommit: "abc123",
+          changedFiles,
+          readinessState: "ready_for_review",
+          verificationPassed: session.verificationRuns?.length ?? 0,
+          verificationFailed: 0,
+          artifactPath: `.agentflight/reports/${session.id}-handoff.md`,
           proofSnapshot: proofSnapshot(changedFiles)
         }
       }

@@ -192,28 +192,73 @@ async function loadSessionFile(path: string): Promise<LoadedSessionFile> {
   }
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isValidArrayOf(value: unknown, predicate: (entry: unknown) => boolean): boolean {
+  return Array.isArray(value) && value.every(predicate);
+}
+
+function isValidEventEntry(entry: unknown): boolean {
+  return isRecord(entry) && typeof entry.type === "string";
+}
+
+function isValidVerificationRunEntry(entry: unknown): boolean {
+  return isRecord(entry) && typeof entry.command === "string" && typeof entry.status === "string";
+}
+
+function isValidReviewReceiptEntry(entry: unknown): boolean {
+  return (
+    isRecord(entry) &&
+    typeof entry.decision === "string" &&
+    isRecord(entry.snapshot) &&
+    Array.isArray(entry.snapshot.changedFiles) &&
+    entry.snapshot.changedFiles.every((file) => typeof file === "string")
+  );
+}
+
 function isValidHistoricalSessionShape(value: unknown): value is AgentFlightSession {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  const record = value as Record<string, unknown>;
-  if (typeof record.id !== "string") return false;
-  if (typeof record.git !== "object" || record.git === null || Array.isArray(record.git)) {
+  if (!isRecord(value)) return false;
+  if (typeof value.id !== "string") return false;
+  if (!isRecord(value.git)) return false;
+  if (value.events !== undefined && !isValidArrayOf(value.events, isValidEventEntry)) {
     return false;
   }
-  if (record.events !== undefined && !Array.isArray(record.events)) return false;
-  if (record.verificationRuns !== undefined && !Array.isArray(record.verificationRuns)) {
+  if (
+    value.verificationRuns !== undefined &&
+    !isValidArrayOf(value.verificationRuns, isValidVerificationRunEntry)
+  ) {
     return false;
   }
-  if (record.reviewReceipts !== undefined && !Array.isArray(record.reviewReceipts)) return false;
+  if (
+    value.reviewReceipts !== undefined &&
+    !isValidArrayOf(value.reviewReceipts, isValidReviewReceiptEntry)
+  ) {
+    return false;
+  }
   return true;
 }
 
 function isReadyHistoricalSession(session: AgentFlightSession): boolean {
   const latestReview = getLatestRecordedReviewSummary(session);
+  if (latestReview?.state !== "ready_for_review") return false;
+  if (hasActiveBlockingReviewReceipt(session, latestReview.generatedAt)) return false;
   const boundary = historicalCalibrationBoundary(session, latestReview);
-  return (
-    latestReview?.state === "ready_for_review" &&
-    passedProofCommands(getVerificationRuns(session), boundary.cutoffAt).length > 0
-  );
+  return passedProofCommands(getVerificationRuns(session), boundary.cutoffAt).length > 0;
+}
+
+function hasActiveBlockingReviewReceipt(
+  session: AgentFlightSession,
+  latestReviewGeneratedAt: string
+): boolean {
+  const receipt = getLatestReviewReceipt(session);
+  if (!receipt || (receipt.decision !== "blocked" && receipt.decision !== "needs_changes")) {
+    return false;
+  }
+  const receiptTime = Date.parse(receipt.recordedAt);
+  const reviewTime = Date.parse(latestReviewGeneratedAt);
+  return !(Number.isFinite(reviewTime) && Number.isFinite(receiptTime) && reviewTime > receiptTime);
 }
 
 function compareHistoricalSessions(left: AgentFlightSession, right: AgentFlightSession): number {
@@ -247,7 +292,11 @@ function historicalCalibrationBoundary(
   latestReview = getLatestRecordedReviewSummary(session)
 ): HistoricalCalibrationBoundary {
   const receipt = getLatestReviewReceipt(session);
-  if (receipt?.decision === "accepted") {
+  if (
+    receipt?.decision === "accepted" &&
+    isRecord(receipt.snapshot) &&
+    Array.isArray(receipt.snapshot.changedFiles)
+  ) {
     return {
       acceptedReceipt: true,
       cutoffAt: receipt.recordedAt,
@@ -350,7 +399,13 @@ function historicalChangedFiles(
 function passedProofCommands(runs: VerificationRun[], cutoffAt?: string | undefined): string[] {
   return uniqueStrings(
     runs
-      .filter((run) => run.status === "passed" && isRunAtOrBeforeBoundary(run, cutoffAt))
+      .filter(
+        (run) =>
+          isRecord(run) &&
+          run.status === "passed" &&
+          typeof run.command === "string" &&
+          isRunAtOrBeforeBoundary(run, cutoffAt)
+      )
       .map((run) => run.command.trim().replace(/\s+/g, " "))
       .filter((command) => command.length > 0 && !isAgentFlightReadoutCommand(command))
   );
