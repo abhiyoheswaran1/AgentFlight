@@ -39,6 +39,7 @@ import { assertSafeSessionId } from "../core/session-id.js";
 import {
   getLatestRecordedReviewSummary,
   getLatestSessionEvent,
+  isValidSessionShape,
   reviewSummaryMatchesCurrentWork
 } from "../core/session.js";
 import { buildVerificationSummary } from "../core/verification.js";
@@ -393,13 +394,20 @@ export async function readCurrentSession(repoRoot: string): Promise<AgentFlightS
     );
   }
 
-  const session = await readJsonFile<AgentFlightSession>(currentSessionPath);
+  const session = await readJsonFile<unknown>(currentSessionPath);
+  if (!isValidSessionShape(session)) {
+    throw new Error(
+      "Invalid AgentFlight current session file (.agentflight/current/session.json). Expected an object with id, startedAt, task.title, and git fields."
+    );
+  }
   assertSafeSessionId(session.id);
   return session;
 }
 
 function formatDuration(startedAt: string, now: Date): string {
-  const elapsedMs = Math.max(0, now.getTime() - new Date(startedAt).getTime());
+  const startedMs = new Date(startedAt).getTime();
+  if (Number.isNaN(startedMs)) return "unknown";
+  const elapsedMs = Math.max(0, now.getTime() - startedMs);
   const minutes = Math.floor(elapsedMs / 60_000);
   if (minutes < 1) return "less than a minute";
   if (minutes === 1) return "1 minute";

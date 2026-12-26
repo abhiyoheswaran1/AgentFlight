@@ -86,11 +86,11 @@ const historyStateAliases = new Map<string, HistoryStateFilter>([
 
 function normalizeHistoryFilters(options: HistoryCommandOptions): NormalizedHistoryFilters {
   const rawTask = normalizeOptionalText(options.task);
-  const rawState = normalizeOptionalText(options.state);
+  const rawState = options.state !== undefined ? options.state.trim() : null;
 
   return {
     task: rawTask ? rawTask.toLocaleLowerCase() : null,
-    state: rawState ? normalizeHistoryState(rawState) : null,
+    state: options.state !== undefined ? normalizeHistoryState(options.state) : null,
     rawTask,
     rawState
   };
@@ -289,7 +289,9 @@ function applyHistoryFilters(
 
 function matchesTaskFilter(session: SessionSummary, taskFilter: string | null): boolean {
   if (!taskFilter) return true;
-  return session.taskTitle.toLocaleLowerCase().includes(taskFilter);
+  return (
+    typeof session.taskTitle === "string" && session.taskTitle.toLocaleLowerCase().includes(taskFilter)
+  );
 }
 
 function matchesStateFilter(
@@ -339,10 +341,13 @@ async function formatReviewReceipt(
   currentChangedFiles: string[] | null
 ): Promise<string> {
   const receipt = session.latestReviewReceipt;
-  if (!receipt) return "Review receipt: not recorded";
+  if (!receipt || typeof receipt.decision !== "string" || typeof receipt.recordedAt !== "string") {
+    return "Review receipt: not recorded";
+  }
   const state = await evaluateHistoryReceiptState(repoRoot, receipt, currentChangedFiles);
+  const summary = typeof receipt.summary === "string" ? receipt.summary : "";
   return `Review receipt: ${receipt.decision.replaceAll("_", " ")} (${state}) at ${receipt.recordedAt}
-  ${receipt.summary}`;
+  ${summary}`;
 }
 
 async function evaluateHistoryReceiptState(
@@ -351,17 +356,20 @@ async function evaluateHistoryReceiptState(
   currentChangedFiles: string[] | null
 ): Promise<string> {
   if (receipt.decision !== "accepted") return receipt.decision.replaceAll("_", " ");
-  const changedFiles = currentChangedFiles ?? receipt.snapshot.changedFiles;
+  const snapshot = receipt.snapshot;
+  if (!snapshot || typeof snapshot !== "object") return "stale";
+  const receiptChangedFiles = Array.isArray(snapshot.changedFiles) ? snapshot.changedFiles : [];
+  const changedFiles = currentChangedFiles ?? receiptChangedFiles;
   if (changedFiles.length === 0) return "current";
-  if (!receipt.snapshot.proofSnapshot) return "stale";
+  if (!snapshot.proofSnapshot) return "stale";
 
   const currentSnapshot = await buildProofSnapshot({
     repoRoot,
     changedFiles,
     capturedAt: new Date().toISOString(),
-    gitCommit: receipt.snapshot.gitCommit
+    gitCommit: snapshot.gitCommit
   });
-  return compareProofSnapshotToCurrent(receipt.snapshot.proofSnapshot, currentSnapshot).current
+  return compareProofSnapshotToCurrent(snapshot.proofSnapshot, currentSnapshot).current
     ? "current"
     : "stale";
 }
